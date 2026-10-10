@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 006_solicitudes_parada.sql
 --
--- Capa participativa "TuRuta": peticiones ciudadanas de paradas o líneas de
+-- Capa participativa "TrazoGraph": peticiones ciudadanas de paradas o líneas de
 -- bus. A diferencia de `nodos_flexibles` (que son paradas YA existentes y
 -- útiles para rutear), una solicitud es un pedido que queda pendiente de
 -- revisión por la comunidad/administrador.

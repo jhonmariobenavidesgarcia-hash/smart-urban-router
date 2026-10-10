@@ -1,4 +1,4 @@
-# DEPLOY.md — Despliegue de TuRuta (Supabase + Railway + Netlify)
+# DEPLOY.md — Despliegue de TrazoGraph (Supabase + Railway + Netlify)
 
 Guía paso a paso para publicar el sistema completo. Orden recomendado:
 **1) Base de datos → 2) GitHub → 3) Backend (Railway) → 4) Frontend (Netlify)**.
@@ -38,7 +38,7 @@ Crea un repositorio **vacío** en GitHub y luego:
 
 ```powershell
 cd "C:\Users\jhonm\Downloads\Proyecto de ADIS\smart-urban-router"
-git remote add origin https://github.com/TU_USUARIO/turuta.git
+git remote add origin https://github.com/TU_USUARIO/trazograph.git
 git branch -M main
 git push -u origin main
 ```
@@ -50,7 +50,7 @@ git push -u origin main
 
 ## 3) Backend — Railway
 
-1. **New Project → Deploy from GitHub repo** y elige `turuta`.
+1. **New Project → Deploy from GitHub repo** y elige `trazograph`.
 2. Railway detecta Python (Nixpacks) con `Procfile` + `.python-version`.
    No toques comandos: `railway.json` define el arranque y el healthcheck.
 3. En **Variables** del servicio:
@@ -61,7 +61,7 @@ git push -u origin main
    | `CORS_ALLOW_CREDENTIALS` | `false` |
    | `NODO_CERCANO_RADIO_METROS` | `500.0` |
 4. En **Settings → Networking → Generate Domain**: obtén la URL pública.
-   Puedes añadir un dominio `turuta-api.up.railway.app` o similar.
+   Puedes añadir un dominio `trazograph-api.up.railway.app` o similar.
 5. Verifica: `https://TU-API.up.railway.app/health` → `{"status":"ok"}`.
 
 > Nota: el arranque carga el grafo desde Supabase; si `DATABASE_URL` está mal,
@@ -71,12 +71,12 @@ git push -u origin main
 
 ## 4) Frontend — Netlify
 
-1. **Add new site → Import from GitHub** y elige `turuta`.
+1. **Add new site → Import from GitHub** y elige `trazograph`.
 2. Build: Netlify usa `netlify.toml` (publica `gui/static`). No requiere comando de build extra.
 3. En **Site configuration → Environment variables** agrega:
    | Variable | Valor |
    |----------|-------|
-   | `TURUTA_API_BASE` | `https://TU-API.up.railway.app` |
+   | `TRAZAGRAPH_API_BASE` | `https://TU-API.up.railway.app` |
 4. **Deploy**. El build escribe `config.js` con esa URL.
 5. Abre `https://TU-SITIO.netlify.app` → carga el mapa y el asistente 💬.
 
@@ -101,6 +101,6 @@ git push -u origin main
 |---------|------------------|
 | Railway reinicia en bucle | `DATABASE_URL` incorrecta o sin migraciones aplicadas |
 | Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio de Netlify (sin `/` final) |
-| Netlify llama a `localhost` | Falta `TURUTA_API_BASE` o no re-desplegaste tras añadirla |
+| Netlify llama a `localhost` | Falta `TRAZAGRAPH_API_BASE` o no re-desplegaste tras añadirla |
 | `prepared statement` / pooler | Usa puerto 5432 (Session) o 6543 (Transaction); ambos soportados |
 | `CREATE EXTENSION postgis` denegado | Habilítala desde el panel de Supabase (Database → Extensions) |

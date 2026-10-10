@@ -203,7 +203,7 @@ def _solicitud_falsa(**cambios) -> dict:
         "lon": -71.60,
         "radio_metros": 400.0,
         "estado": "PENDIENTE",
-        "alias": "Vecino TuRuta",
+        "alias": "Vecino TrazoGraph",
         "apoyos": 0,
         "creado_en": "2026-01-01T00:00:00+00:00",
     }

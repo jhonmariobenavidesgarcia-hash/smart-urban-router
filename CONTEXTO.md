@@ -1,4 +1,4 @@
-# CONTEXTO.md — Smart Urban Router (TuRuta)
+# CONTEXTO.md — Smart Urban Router (TrazoGraph)
 
 Documento de referencia rápida para retomar el proyecto sin releer todo el
 código. Complementa (no reemplaza) al `README.md`.
@@ -89,8 +89,8 @@ si recibe `origen_id`/`destino_id`, calcula y resume la ruta en lenguaje humano.
 
 ## 6. Cómo abrir / verificar
 
-- **Local**: doble clic en `abrir_turuta.bat` → `http://127.0.0.1:8000/gui/`.
-- **Red local (móvil)**: `abrir_turuta_red.bat` → `http://TU-IP:8000/gui/`.
+- **Local**: doble clic en `abrir_trazograph.bat` → `http://127.0.0.1:8000/gui/`.
+- **Red local (móvil)**: `abrir_trazograph_red.bat` → `http://TU-IP:8000/gui/`.
 - **Tests**: `.\.venv\Scripts\python.exe -m pytest tests/ -q` (90 pasan sin BD).
 - **Migraciones**: `python scripts/aplicar_migraciones.py` (opciones `--listar`,
   `--forzar`, `--reiniciar --si`, `--url`).

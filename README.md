@@ -1,4 +1,4 @@
-# Smart Urban Router — TuRuta
+# Smart Urban Router — TrazoGraph
 
 Plataforma ligera de optimización de rutas peatonales + transporte público
 (estilo "Mini-Citymapper" maracucho), con motor de grafos D'Esopo-Pape en RAM,
@@ -21,8 +21,8 @@ smart-urban-router/
 ├── Procfile                    # Comando de arranque (Railway/Nixpacks)
 ├── .python-version             # Versión de Python para el build en Railway
 ├── .gitignore                  # Protege .env y .venv de subirse al repo
-├── abrir_turuta.bat            # Lanzador local (levanta API + abre navegador)
-├── abrir_turuta_red.*          # Lanzador para verla desde el teléfono (WiFi)
+├── abrir_trazograph.bat            # Lanzador local (levanta API + abre navegador)
+├── abrir_trazograph_red.*          # Lanzador para verla desde el teléfono (WiFi)
 │
 ├── infra/docker-compose.yml    # Postgres 16 + PostGIS 3.4 con un comando
 │
@@ -86,11 +86,11 @@ smart-urban-router/
 
 La GUI **nunca** debe abrirse como archivo `.html` directo: necesita el backend.
 
-**Opción A — doble clic:** ejecuta `abrir_turuta.bat`. Levanta la API si no
+**Opción A — doble clic:** ejecuta `abrir_trazograph.bat`. Levanta la API si no
 está corriendo y abre el navegador en `http://127.0.0.1:8000/gui/`.
 
-**Opción B — desde el teléfono (misma WiFi):** ejecuta `abrir_turuta_red.bat`
-(usa `abrir_turuta_red.ps1`). Muestra la IP local y abre
+**Opción B — desde el teléfono (misma WiFi):** ejecuta `abrir_trazograph_red.bat`
+(usa `abrir_trazograph_red.ps1`). Muestra la IP local y abre
 `http://TU-IP:8000/gui/`; puedes abrir ese enlace desde el móvil.
 
 **Opción C — manual:**
@@ -145,10 +145,10 @@ cd infra; docker compose up -d; cd ..
      - `CORS_ORIGINS` = `https://TU-SITIO.netlify.app`
      - `CORS_ALLOW_CREDENTIALS` = `false`
      - `NODO_CERCANO_RADIO_METROS` = `500.0`
-   - Anota la URL pública del servicio (p. ej. `https://turuta-api.up.railway.app`).
+   - Anota la URL pública del servicio (p. ej. `https://trazograph-api.up.railway.app`).
 3. **Frontend — Netlify**
    - Nuevo sitio → conecta el mismo repo. `netlify.toml` publica `gui/static`.
-   - Variable de entorno: `TURUTA_API_BASE = https://turuta-api.up.railway.app`
+   - Variable de entorno: `TRAZAGRAPH_API_BASE = https://trazograph-api.up.railway.app`
      (el build la escribe en `config.js`). También funciona con arrastrar y
      soltar la carpeta `gui/static` editando `config.js` a mano.
 

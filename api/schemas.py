@@ -196,7 +196,7 @@ class EstadoRedResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Capa social / seguridad (Fase participativa "TuRuta")
+# Capa social / seguridad (Fase participativa "TrazoGraph")
 # ---------------------------------------------------------------------------
 
 class ZonaPrecaucionOut(BaseModel):

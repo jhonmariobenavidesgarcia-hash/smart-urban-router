@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================
-REM  TuRuta - abre la interfaz web correctamente.
+REM  TrazoGraph - abre la interfaz web correctamente.
 REM  Levanta la API si no esta corriendo y abre el navegador
 REM  en http://127.0.0.1:8000/gui/ (NUNCA abras el .html directo).
 REM ============================================================
@@ -20,12 +20,12 @@ if not exist "%PY%" (
 REM --- Si la API ya responde, no la levantamos de nuevo. ---
 powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8000/health' -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
 if errorlevel 1 (
-  echo Levantando la API de TuRuta en una ventana nueva...
-  start "TuRuta API" cmd /k "%PY% -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
+  echo Levantando la API de TrazoGraph en una ventana nueva...
+  start "TrazoGraph API" cmd /k "%PY% -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
   echo Esperando a que arranque...
   timeout /t 7 /nobreak >nul
 )
 
-echo Abriendo TuRuta en el navegador: %URL%
+echo Abriendo TrazoGraph en el navegador: %URL%
 start "" "%URL%"
 endlocal

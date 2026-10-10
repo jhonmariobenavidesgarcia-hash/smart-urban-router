@@ -1,5 +1,5 @@
 /*
- * gui/static/app.js — Cliente web de TuRuta (prototipo).
+ * gui/static/app.js — Cliente web de TrazoGraph (prototipo).
  * Código 100% original. Leaflet + OpenStreetMap (libres, sin Google).
  * Habla únicamente con la API REST propia. Incluye capa participativa:
  * reportes comunitarios, zonas de cuidado, feed geolocalizado y perfil
@@ -8,8 +8,8 @@
 "use strict";
 
 // Base de la API: mismo origen por defecto; en producción (Netlify) se define
-// window.TURUTA_API_BASE desde config.js para apuntar al backend en Railway.
-const API = (window.TURUTA_API_BASE || "").replace(/\/+$/, "");
+// window.TRAZAGRAPH_API_BASE desde config.js para apuntar al backend en Railway.
+const API = (window.TRAZAGRAPH_API_BASE || "").replace(/\/+$/, "");
 const RADIO_BUSQUEDA_METROS = 1500;
 const RADIO_FEED_KM = 3;
 
@@ -39,10 +39,10 @@ const estado = {
 const $ = (id) => document.getElementById(id);
 
 function obtenerUsuarioId() {
-  let id = Number(localStorage.getItem("turuta_usuario_id"));
+  let id = Number(localStorage.getItem("trazograph_usuario_id"));
   if (!id) {
     id = Math.floor(100000 + Math.random() * 900000);
-    localStorage.setItem("turuta_usuario_id", String(id));
+    localStorage.setItem("trazograph_usuario_id", String(id));
   }
   return id;
 }
@@ -449,7 +449,7 @@ async function enviarReporte(tipo) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tipo_alerta: tipo, lat: u.lat, lon: u.lon, descripcion,
-        usuario_id: estado.usuarioId, alias: "Vecino TuRuta",
+        usuario_id: estado.usuarioId, alias: "Vecino TrazoGraph",
       }),
     });
     $("modal-reporte").classList.add("oculto");
@@ -660,7 +660,7 @@ async function enviarSolicitud() {
     linea_deseada: $("txt-linea-deseada").value.trim() || null,
     referencia: $("txt-referencia").value.trim() || null,
     usuario_id: estado.usuarioId,
-    alias: "Vecino TuRuta",
+    alias: "Vecino TrazoGraph",
   };
   if (u) { payload.lat = u.lat; payload.lon = u.lon; }
   try {
@@ -690,7 +690,7 @@ function alternarChat(abrir) {
   if (visible) {
     if (!chatIniciado) {
       chatIniciado = true;
-      agregarMensajeChat("¡Hola! Soy el asistente de TuRuta. ¿En qué te ayudo?", "bot");
+      agregarMensajeChat("¡Hola! Soy el asistente de TrazoGraph. ¿En qué te ayudo?", "bot");
       cargarFaq();
     }
     $("chat-texto").focus();
@@ -819,7 +819,7 @@ $("btn-mi-ubicacion").addEventListener("click", () => {
 $("btn-tema").addEventListener("click", () => {
   const nuevo = document.body.dataset.tema === "oscuro" ? "claro" : "oscuro";
   document.body.dataset.tema = nuevo;
-  localStorage.setItem("turuta_tema", nuevo);
+  localStorage.setItem("trazograph_tema", nuevo);
 });
 
 $("buscador").addEventListener("click", abrirBusqueda);
@@ -835,6 +835,6 @@ document.addEventListener("click", (e) => {
 $("asa-hoja").addEventListener("click", () => $("hoja").classList.toggle("compacta"));
 
 // ------------------------------------------------------------- arranque
-document.body.dataset.tema = localStorage.getItem("turuta_tema") || "oscuro";
+document.body.dataset.tema = localStorage.getItem("trazograph_tema") || "oscuro";
 cambiarTab("mapa");
 cargarDatos();

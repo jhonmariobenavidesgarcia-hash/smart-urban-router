@@ -1,7 +1,7 @@
 # =============================================================================
-#  abrir_turuta_red.ps1 — Abre TuRuta para verla desde el teléfono u otra PC
+#  abrir_trazograph_red.ps1 — Abre TrazoGraph para verla desde el teléfono u otra PC
 #  en la misma red (WiFi). Deja la API escuchando en 0.0.0.0 y muestra el enlace.
-#  Se lanza con doble clic en "abrir_turuta_red.bat".
+#  Se lanza con doble clic en "abrir_trazograph_red.bat".
 # =============================================================================
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +39,7 @@ if ($conexion) {
 }
 
 if (-not $escuchandoEnTodas) {
-    Write-Host "Levantando la API de TuRuta en 0.0.0.0:8000 ..."
+    Write-Host "Levantando la API de TrazoGraph en 0.0.0.0:8000 ..."
     Start-Process -FilePath $py `
         -ArgumentList '-m', 'uvicorn', 'api.main:app', '--host', '0.0.0.0', '--port', '8000' `
         -WorkingDirectory $raiz
@@ -50,12 +50,12 @@ if (-not $escuchandoEnTodas) {
 $url = "http://${ip}:8000/gui/"
 Write-Host ""
 Write-Host "=========================================================" -ForegroundColor DarkGray
-Write-Host " TuRuta accesible en tu red local:" -ForegroundColor Green
+Write-Host " TrazoGraph accesible en tu red local:" -ForegroundColor Green
 Write-Host "   $url" -ForegroundColor Cyan
 Write-Host " Abre ese mismo enlace en el telefono (misma WiFi)." -ForegroundColor Gray
 Write-Host "=========================================================" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "Si el telefono no abre, ejecuta UNA vez como Administrador:" -ForegroundColor Yellow
-Write-Host '  netsh advfirewall firewall add rule name="TuRuta 8000" dir=in action=allow protocol=TCP localport=8000'
+Write-Host '  netsh advfirewall firewall add rule name="TrazoGraph 8000" dir=in action=allow protocol=TCP localport=8000'
 Write-Host ""
 Start-Process $url

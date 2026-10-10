@@ -4,7 +4,7 @@ api/routers/asistente.py
 Responsabilidad ÚNICA: exponer el asistente conversacional web del sistema
 (controladores HTTP). No usa ningún proveedor externo ni modelo en la nube:
 es un intérprete de intenciones por reglas/palabras clave sobre una base de
-conocimiento (preguntas frecuentes) del dominio TuRuta, más la capacidad de
+conocimiento (preguntas frecuentes) del dominio TrazoGraph, más la capacidad de
 disparar un cálculo de ruta real (incluido el enrutado multinodo) cuando el
 cliente ya aportó los nodos de origen/destino.
 
@@ -287,7 +287,7 @@ async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
         return AsistenteResponse(
             intencion=intencion,
             respuesta=(
-                "¡Hola! Soy el asistente de TuRuta. Te ayudo a planificar tu "
+                "¡Hola! Soy el asistente de TrazoGraph. Te ayudo a planificar tu "
                 "recorrido, entender tarifas y conocer el estado de la red. "
                 "¿Qué necesitas?"
             ),

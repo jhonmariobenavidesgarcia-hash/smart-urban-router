@@ -1,7 +1,7 @@
 """
 api/routers/social.py
 
-Responsabilidad ÚNICA: exponer la capa participativa "TuRuta":
+Responsabilidad ÚNICA: exponer la capa participativa "TrazoGraph":
   - GET  /zonas-precaucion   polígonos de cuidado
   - POST /zona-precaucion    registra una zona y propaga su riesgo a tramos
   - POST /reportar-evento    alerta ciudadana (palo de agua, tranca, etc.)

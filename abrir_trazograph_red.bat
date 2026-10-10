@@ -1,8 +1,8 @@
 @echo off
 REM ============================================================
-REM  Abre TuRuta para verla desde el TELEFONO u otra PC
+REM  Abre TrazoGraph para verla desde el TELEFONO u otra PC
 REM  en la misma red WiFi. Muestra el enlace http://TU-IP:8000/gui/
 REM ============================================================
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0abrir_turuta_red.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0abrir_trazograph_red.ps1"
 echo.
 pause
