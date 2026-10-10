@@ -1,0 +1,147 @@
+"""
+tests/test_api_asistente.py
+
+Pruebas del asistente conversacional web (api/routers/asistente.py). Igual que
+las pruebas de /calcular-ruta, no requieren PostgreSQL: se inyecta un grafo de
+prueba en `api.state.graph_cache`. La detección de intenciones es pura y se
+prueba de forma aislada.
+"""
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from api.main import app
+from api.routers.asistente import detectar_intencion
+from api.state import graph_cache
+from core.models import Arista, ModoTransporte
+
+
+@pytest.fixture(autouse=True)
+async def _grafo_de_prueba():
+    grafo = {
+        1: [
+            Arista(destino_id=2, peso=5.0, modo=ModoTransporte.PIE),
+            Arista(destino_id=4, peso=1.0, modo=ModoTransporte.PIE),
+        ],
+        2: [Arista(destino_id=3, peso=2.0, modo=ModoTransporte.PIE)],
+        4: [Arista(destino_id=3, peso=1.0, modo=ModoTransporte.AUTOBUS)],
+        3: [],
+    }
+    await graph_cache.set(grafo)
+    yield
+
+
+@pytest.mark.parametrize(
+    "texto,esperada",
+    [
+        ("Hola, buenas tardes", "saludo"),
+        ("¿Cuánto cuesta el pasaje?", "tarifa"),
+        ("Quiero ir por una zona segura", "seguridad"),
+        ("¿A qué hora hay más tranca?", "hora_pico"),
+        ("Cómo llego a La Chinita", "ruta"),
+        ("Quiero reportar una vía inundada", "reportar"),
+        ("Puedo pedir una parada nueva", "parada"),
+        ("xyzqwerty", "desconocida"),
+    ],
+)
+def test_detectar_intencion(texto: str, esperada: str) -> None:
+    assert detectar_intencion(texto) == esperada
+
+
+@pytest.mark.asyncio
+async def test_faq_lista_preguntas() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.get("/asistente/faq")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert len(cuerpo) > 0
+    assert {"id", "pregunta", "respuesta"} <= set(cuerpo[0].keys())
+
+
+@pytest.mark.asyncio
+async def test_saludo_responde_con_sugerencias() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post("/asistente", json={"texto": "hola"})
+
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 200
+    assert cuerpo["intencion"] == "saludo"
+    assert len(cuerpo["sugerencias"]) > 0
+
+
+@pytest.mark.asyncio
+async def test_pregunta_tarifa_usa_la_faq() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente", json={"texto": "¿cuánto cobran el pasaje?"}
+        )
+
+    cuerpo = respuesta.json()
+    assert cuerpo["intencion"] == "tarifa"
+    assert "pasaje" in cuerpo["respuesta"].lower()
+
+
+@pytest.mark.asyncio
+async def test_ruta_sin_coordenadas_pide_origen_destino() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente", json={"texto": "cómo llego a mi casa"}
+        )
+
+    cuerpo = respuesta.json()
+    assert cuerpo["intencion"] == "ruta"
+    assert "origen" in cuerpo["respuesta"].lower()
+
+
+@pytest.mark.asyncio
+async def test_ruta_con_nodos_calcula_y_resume() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente",
+            json={"texto": "cómo llego", "origen_id": 1, "destino_id": 3},
+        )
+
+    cuerpo = respuesta.json()
+    assert cuerpo["intencion"] == "ruta"
+    assert cuerpo["datos"]["nodos_ruta"] == [1, 4, 3]
+    assert cuerpo["datos"]["distancia_total_min"] == 2.0
+    assert "rápida" in cuerpo["respuesta"]
+
+
+@pytest.mark.asyncio
+async def test_ruta_con_waypoints_fuerza_el_desvio() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente",
+            json={
+                "texto": "cómo llego pasando por el centro",
+                "origen_id": 1,
+                "destino_id": 3,
+                "waypoints": [2],
+            },
+        )
+
+    cuerpo = respuesta.json()
+    assert cuerpo["datos"]["nodos_ruta"] == [1, 2, 3]
+    assert cuerpo["datos"]["distancia_total_min"] == pytest.approx(7.0)
+
+
+@pytest.mark.asyncio
+async def test_estado_reporta_conteos_del_grafo() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente", json={"texto": "estado de la red"}
+        )
+
+    cuerpo = respuesta.json()
+    assert cuerpo["intencion"] == "estado"
+    assert cuerpo["datos"]["grafo"]["nodos"] == 4
+    assert cuerpo["datos"]["grafo"]["tramos"] == 4

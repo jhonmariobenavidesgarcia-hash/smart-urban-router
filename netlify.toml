@@ -1,0 +1,32 @@
+# ============================================================================
+# netlify.toml — despliegue del frontend (TuRuta GUI) en Netlify
+#
+# El frontend es 100% estático (gui/static). No requiere empaquetado: Netlify
+# solo copia los archivos y, durante el build, escribe config.js con la URL del
+# backend en Railway tomada de la variable de entorno TURUTA_API_BASE.
+#
+# Configura en Netlify → Site settings → Environment variables:
+#     TURUTA_API_BASE = https://turuta-api.up.railway.app
+# ============================================================================
+
+[build]
+  publish = "gui/static"
+  command = "printf \"window.TURUTA_API_BASE = '%s';\\n\" \"$TURUTA_API_BASE\" > gui/static/config.js"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Los estáticos con hash/caché larga (Leaflet/OSM se sirven externos).
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"

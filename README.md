@@ -1,0 +1,159 @@
+# Smart Urban Router — TuRuta
+
+Plataforma ligera de optimización de rutas peatonales + transporte público
+(estilo "Mini-Citymapper" maracucho), con motor de grafos D'Esopo-Pape en RAM,
+backend FastAPI, persistencia geoespacial PostGIS, interfaz web (Leaflet +
+OpenStreetMap) y asistente conversacional propio (IA local, sin nube).
+
+> 📄 Ver [`CONTEXTO.md`](./CONTEXTO.md) para el resumen ejecutivo de
+> arquitectura, diagramas de flujo y contratos de la API.
+
+## Estructura del proyecto
+
+```
+smart-urban-router/
+│
+├── requirements.txt            # Dependencias del backend (Python)
+├── pytest.ini                  # Configuración de pytest (asyncio_mode=auto)
+├── .env.example                # Variables de entorno de ejemplo (copiar a .env)
+├── netlify.toml                # Despliegue del frontend (Netlify)
+├── railway.json                # Despliegue del backend (Railway)
+├── Procfile                    # Comando de arranque (Railway/Nixpacks)
+├── .python-version             # Versión de Python para el build en Railway
+├── .gitignore                  # Protege .env y .venv de subirse al repo
+├── abrir_turuta.bat            # Lanzador local (levanta API + abre navegador)
+├── abrir_turuta_red.*          # Lanzador para verla desde el teléfono (WiFi)
+│
+├── infra/docker-compose.yml    # Postgres 16 + PostGIS 3.4 con un comando
+│
+├── config/settings.py          # CAPA 0 — Configuración (Pydantic Settings)
+│
+├── core/                       # CAPA 2 — Motor matemático (D'Esopo-Pape)
+│   ├── models.py               #   dataclasses: Arista, Grafo, RouteResult
+│   ├── solver.py               #   calcular_ruta() + calcular_ruta_multinodo()
+│   └── riesgo.py               #   heurística de seguridad peatonal
+│
+├── database/                   # CAPA 1 — Persistencia (PostgreSQL + PostGIS)
+│   ├── connection.py           #   engine/sessions async + carga del grafo (TLS en nube)
+│   ├── orm_models.py           #   Nodo, Tramo, ReporteTrafico, HistorialConsulta…
+│   ├── geo_queries.py          #   KNN PostGIS: nodo más cercano
+│   ├── *_repository.py         #   tráfico, catastros, social, consultas
+│   └── sql/                     #   DDL + seeds (001…007), SQL plano idempotente
+│
+├── ai/                         # CAPA 3 — IA local (sin nube)
+│   ├── dynamic_weights.py      #   peso_dinamico por congestión + clima
+│   └── prediccion.py           #   factor horario/E TA + resumen del estado de red
+│
+├── api/                        # CAPA 4 — API REST (FastAPI)
+│   ├── main.py                 #   app + lifespan + CORS + gui estática
+│   ├── schemas.py              #   contratos Pydantic request/response
+│   ├── state.py                #   GraphCache (grafo en RAM, asyncio.Lock)
+│   ├── enrich.py               #   tramos dibujables + tarifas + resumen humano
+│   └── routers/
+│       ├── rutas.py            #   POST /calcular-ruta (con waypoints)
+│       ├── nodos.py            #   GET  /nodo-cercano
+│       ├── trafico.py          #   POST /actualizar-trafico
+│       ├── catastro.py         #   /nodos /tramos /lineas /estado-red …
+│       ├── ia.py               #   /estimar-tiempo
+│       ├── social.py           #   reportes, paradas flexibles, solicitudes, perfil
+│       └── asistente.py        #   GET /asistente/faq · POST /asistente
+│
+├── gui/static/                 # CAPA 5 — Frontend (HTML+CSS+JS, Leaflet)
+│   ├── index.html · style.css · app.js
+│   └── config.js               #   base de la API (mismo origen o la de Railway)
+│
+├── scripts/
+│   ├── aplicar_migraciones.py  #   aplica database/sql/*.sql (local o nube)
+│   ├── benchmark_solver.py     #   micro-benchmark del solver
+│   └── generar_demo_maracaibo.py
+│
+└── tests/                      # 90 pruebas (unitarias + integración sin BD real)
+```
+
+## Convención de responsabilidades (para que nada se mezcle)
+
+| Carpeta      | Responsabilidad única                                          | Nunca debe contener                         |
+|--------------|----------------------------------------------------------------|---------------------------------------------|
+| `config/`    | Leer variables de entorno / configuración global                | Lógica de negocio, queries SQL              |
+| `core/`      | Algoritmos puros en RAM (sin I/O, sin BD, sin red)              | `import asyncpg`, `import fastapi`          |
+| `database/`  | Acceso a datos (engine, sesiones, modelos ORM, carga de grafo)  | Lógica del solver, endpoints HTTP           |
+| `ai/`        | Cálculo/estimación de `peso_dinamico` y ETA                     | Acceso directo a BD (recibe/devuelve datos) |
+| `api/`       | Endpoints HTTP, validación de requests, orquestación de capas   | Lógica del algoritmo, SQL crudo             |
+| `gui/`       | Interfaz web: mapa, paneles, asistente de chat                 | Lógica de negocio, acceso directo a BD      |
+| `tests/`     | Pruebas unitarias/integración                                   | Código de producción                        |
+
+## Cómo abrir el sistema (uso local)
+
+La GUI **nunca** debe abrirse como archivo `.html` directo: necesita el backend.
+
+**Opción A — doble clic:** ejecuta `abrir_turuta.bat`. Levanta la API si no
+está corriendo y abre el navegador en `http://127.0.0.1:8000/gui/`.
+
+**Opción B — desde el teléfono (misma WiFi):** ejecuta `abrir_turuta_red.bat`
+(usa `abrir_turuta_red.ps1`). Muestra la IP local y abre
+`http://TU-IP:8000/gui/`; puedes abrir ese enlace desde el móvil.
+
+**Opción C — manual:**
+```powershell
+# 1) Base de datos (una vez): Postgres + PostGIS
+cd infra; docker compose up -d; cd ..
+# 2) Esquema + datos (una vez)
+.\.venv\Scripts\python.exe scripts\aplicar_migraciones.py
+# 3) Documentos interactivos de la API
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+# 4) Abrir http://localhost:8000/gui/   (docs en /docs)
+```
+
+## Qué hace la interfaz
+
+- **Mapa** (Leaflet + OSM) con paradas, tramos, líneas y zonas de cuidado.
+- **Planificador**: toca el mapa para fijar origen y destino (se ajustan a la
+  parada más cercana) y **añade paradas intermedias** con “➕ Añadir parada
+  intermedia” (ruteo multinodo).
+- **Perfiles de ruta**: ⚡ Más Rápida y 🛡️ Más Segura, con advertencias.
+- **Asistente 💬**: chat que responde preguntas frecuentes (tarifas, seguridad,
+  tráfico, reportes, paradas) y calcula la ruta actual del mapa.
+- **Comunidad**: reportar eventos, paradas “a la voz”, feed cercano y
+  solicitudes de parada/línea con apoyo.
+
+## Cómo correr las pruebas automatizadas
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/ -q
+```
+90 tests corren **sin Postgres real**: se inyecta un grafo en
+`api.state.graph_cache` y se mockean las capas `database` cuando hace falta.
+
+## Despliegue en la nube (Supabase + Railway + Netlify)
+
+1. **Base de datos — Supabase (Postgres + PostGIS)**
+   - Crea el proyecto y habilita PostGIS: SQL Editor →
+     `CREATE EXTENSION IF NOT EXISTS postgis;`
+   - Copia la *Connection string* (Project Settings → Database). Para Railway
+     usa el **Session pooler** (puerto 5432) y añade `?ssl=require`.
+   - Aplica el esquema desde tu máquina (el runner fuerza TLS y desactiva el
+     statement cache si el puerto es el 6543 del transaction pooler):
+     ```powershell
+     $env:DATABASE_URL = "postgresql+asyncpg://postgres.REF:PASS@aws-0-xx.pooler.supabase.com:5432/postgres?ssl=require"
+     .\.venv\Scripts\python.exe scripts\aplicar_migraciones.py
+     ```
+2. **Backend — Railway**
+   - Nuevo proyecto → *Deploy from GitHub repo* (o `railway up` con la CLI).
+   - Railway detecta Python con `Procfile`, `.python-version` y `railway.json`.
+   - Variables de entorno del servicio:
+     - `DATABASE_URL` = la cadena de Supabase (con `?ssl=require`).
+     - `CORS_ORIGINS` = `https://TU-SITIO.netlify.app`
+     - `CORS_ALLOW_CREDENTIALS` = `false`
+     - `NODO_CERCANO_RADIO_METROS` = `500.0`
+   - Anota la URL pública del servicio (p. ej. `https://turuta-api.up.railway.app`).
+3. **Frontend — Netlify**
+   - Nuevo sitio → conecta el mismo repo. `netlify.toml` publica `gui/static`.
+   - Variable de entorno: `TURUTA_API_BASE = https://turuta-api.up.railway.app`
+     (el build la escribe en `config.js`). También funciona con arrastrar y
+     soltar la carpeta `gui/static` editando `config.js` a mano.
+
+### ⚠️ Nota sobre `CREATE EXTENSION postgis`
+Crear la extensión requiere superusuario. Con `infra/docker-compose.yml` el
+usuario ya es superusuario. En Supabase, habilita `postgis` una vez desde el
+panel (Database → Extensions) o con el SQL de arriba; luego corre las
+migraciones normalmente.

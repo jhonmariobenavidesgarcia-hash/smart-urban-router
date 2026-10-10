@@ -1,0 +1,28 @@
+# --- Entornos virtuales ---------------------------------------------------
+.venv/
+venv/
+env/
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Secretos (NUNCA subir credenciales) ----------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Despliegue / editor / SO ---------------------------------------------
+.railway/
+.netlify/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

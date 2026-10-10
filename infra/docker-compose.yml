@@ -1,0 +1,34 @@
+# infra/docker-compose.yml
+#
+# Levanta una instancia local de PostgreSQL 16 + PostGIS 3.4 para desarrollo.
+# No usar esta configuración en producción tal cual (contraseña de ejemplo).
+#
+# Uso:
+#   cd infra
+#   docker compose up -d
+#   psql "postgresql://smart_urban_router:smart_urban_router@localhost:5432/smart_urban_router" \
+#       -f ../database/sql/001_schema.sql
+#   psql "postgresql://smart_urban_router:smart_urban_router@localhost:5432/smart_urban_router" \
+#       -f ../database/sql/002_seed_ejemplo.sql
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: smart-urban-router-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smart_urban_router
+      POSTGRES_PASSWORD: smart_urban_router
+      POSTGRES_DB: smart_urban_router
+    ports:
+      - "5432:5432"
+    volumes:
+      - smart_urban_router_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smart_urban_router"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  smart_urban_router_data:
