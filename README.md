@@ -147,10 +147,11 @@ cd infra; docker compose up -d; cd ..
      - `NODO_CERCANO_RADIO_METROS` = `500.0`
    - Anota la URL pública del servicio (p. ej. `https://trazograph-api.up.railway.app`).
 3. **Frontend — Netlify**
-   - Nuevo sitio → conecta el mismo repo. `netlify.toml` publica `gui/static`.
-   - Variable de entorno: `TRAZAGRAPH_API_BASE = https://trazograph-api.up.railway.app`
-     (el build la escribe en `config.js`). También funciona con arrastrar y
-     soltar la carpeta `gui/static` editando `config.js` a mano.
+   - Nuevo sitio → conecta el mismo repo. `netlify.toml` publica `gui/static`
+     **sin comando de build** (así Netlify no intenta instalar Python/Rust).
+   - **No requiere variables de entorno**: `gui/static/config.js` resuelve el
+     backend en runtime (Railway cuando no se sirve desde local/LAN). Para
+     apuntar a otro backend, edita ese archivo.
 
 ### ⚠️ Nota sobre `CREATE EXTENSION postgis`
 Crear la extensión requiere superusuario. Con `infra/docker-compose.yml` el

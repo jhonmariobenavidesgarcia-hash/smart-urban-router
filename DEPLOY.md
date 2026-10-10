@@ -71,17 +71,17 @@ git push -u origin main
 
 ## 4) Frontend — Netlify
 
-1. **Add new site → Import from GitHub** y elige `trazograph`.
-2. Build: Netlify usa `netlify.toml` (publica `gui/static`). No requiere comando de build extra.
-3. En **Site configuration → Environment variables** agrega:
-   | Variable | Valor |
-   |----------|-------|
-   | `TRAZAGRAPH_API_BASE` | `https://TU-API.up.railway.app` |
-4. **Deploy**. El build escribe `config.js` con esa URL.
-5. Abre `https://TU-SITIO.netlify.app` → carga el mapa y el asistente 💬.
+1. **Add new site → Import from GitHub** y elige `smart-urban-router`.
+2. **Build command: déjalo VACÍO**. **Publish directory: `gui/static`**
+   (lo toma de `netlify.toml`). Sin comando de build, Netlify no detecta ni
+   instala dependencias de Python (`requirements.txt`) ni Rust — eso vive solo
+   en Railway.
+3. **Deploy**. No hace falta configurar ninguna variable de entorno.
+4. Abre `https://TU-SITIO.netlify.app` → carga el mapa y el asistente 💬.
 
-> Alternativa sin repo: **Deploys → Deploy manually** arrastrando la carpeta
-> `gui/static`, pero antes edita `gui/static/config.js` con la URL de Railway.
+> La URL del backend se resuelve en **runtime** dentro de
+> `gui/static/config.js`: usa Railway cuando la GUI no se sirve desde local o
+> LAN. Para apuntar a otro backend, edita ese archivo y vuelve a desplegar.
 
 ---
 
@@ -101,6 +101,6 @@ git push -u origin main
 |---------|------------------|
 | Railway reinicia en bucle | `DATABASE_URL` incorrecta o sin migraciones aplicadas |
 | Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio de Netlify (sin `/` final) |
-| Netlify llama a `localhost` | Falta `TRAZAGRAPH_API_BASE` o no re-desplegaste tras añadirla |
+| La GUI en Netlify apunta a `localhost` | `gui/static/config.js` no resolvió el host; verifica ese archivo (fuera de local/LAN debe apuntar a Railway) |
 | `prepared statement` / pooler | Usa puerto 5432 (Session) o 6543 (Transaction); ambos soportados |
 | `CREATE EXTENSION postgis` denegado | Habilítala desde el panel de Supabase (Database → Extensions) |
