@@ -1,16 +1,20 @@
 # ============================================================================
 # netlify.toml — despliegue del frontend (TrazoGraph GUI) en Netlify
 #
-# El frontend es 100% estático (gui/static). NO hay comando de build: Netlify
-# publica la carpeta tal cual, evitando que detecte/instale dependencias de
-# Python (requirements.txt) o Rust, que solo viven en Railway.
+# El frontend es 100% estático (gui/static). NO hay comando de build.
+#
+# CLAVE: base = "gui". Netlify instala dependencias y ejecuta el build dentro
+# de ese directorio, así NO ve el requirements.txt de la raíz y no intenta
+# detectar/instalar Python ni Rust (eso vive solo en Railway). publish es
+# relativo a la base -> publica gui/static.
 #
 # La URL del backend se resuelve en runtime desde gui/static/config.js: usa el
 # backend de Railway cuando la GUI NO se sirve desde local/LAN (ver config.js).
 # ============================================================================
 
 [build]
-  publish = "gui/static"
+  base = "gui"
+  publish = "static"
 
 [[headers]]
   for = "/*"

@@ -72,12 +72,15 @@ git push -u origin main
 ## 4) Frontend — Netlify
 
 1. **Add new site → Import from GitHub** y elige `smart-urban-router`.
-2. **Build command: déjalo VACÍO**. **Publish directory: `gui/static`**
-   (lo toma de `netlify.toml`). Sin comando de build, Netlify no detecta ni
-   instala dependencias de Python (`requirements.txt`) ni Rust — eso vive solo
-   en Railway.
+2. **No toques nada en Build settings**: `netlify.toml` fija `base = "gui"` y
+   `publish = "static"` (→ publica `gui/static`) **sin comando de build**. Como
+   la base es `gui`, Netlify no ve el `requirements.txt` de la raíz y no
+   intenta detectar/instalar Python (`pydantic-core` + Rust) ni nada más.
 3. **Deploy**. No hace falta configurar ninguna variable de entorno.
 4. Abre `https://TU-SITIO.netlify.app` → carga el mapa y el asistente 💬.
+
+> Si Netlify ya tiene guardado un **Base directory** o **Build command** en la
+> UI, bórralos: los valores previos de la UI pueden chocar con `netlify.toml`.
 
 > La URL del backend se resuelve en **runtime** dentro de
 > `gui/static/config.js`: usa Railway cuando la GUI no se sirve desde local o
