@@ -77,7 +77,9 @@ git push -u origin main
    la base es `gui`, Netlify no ve el `requirements.txt` de la raíz y no
    intenta detectar/instalar Python (`pydantic-core` + Rust) ni nada más.
 3. **Deploy**. No hace falta configurar ninguna variable de entorno.
-4. Abre `https://TU-SITIO.netlify.app` → carga el mapa y el asistente 💬.
+4. Abre `https://TU-SITIO.netlify.app` → **portada** (`index.html`). El botón
+   *“Probar TrazoGraph”* abre la aplicación (`app.html`, mapa + asistente 💬).
+   Ambos viven en el mismo sitio; la app consulta el backend de Railway.
 
 > Si Netlify ya tiene guardado un **Base directory** o **Build command** en la
 > UI, bórralos: los valores previos de la UI pueden chocar con `netlify.toml`.

@@ -47,7 +47,7 @@ if (-not $escuchandoEnTodas) {
 }
 
 # --- 3. Mostrar el enlace y abrir el navegador ---
-$url = "http://${ip}:8000/gui/"
+$url = "http://${ip}:8000/gui/app.html"
 Write-Host ""
 Write-Host "=========================================================" -ForegroundColor DarkGray
 Write-Host " TrazoGraph accesible en tu red local:" -ForegroundColor Green

@@ -59,7 +59,8 @@ smart-urban-router/
 │       └── asistente.py        #   GET /asistente/faq · POST /asistente
 │
 ├── gui/static/                 # CAPA 5 — Frontend (HTML+CSS+JS, Leaflet)
-│   ├── index.html · style.css · app.js
+│   ├── index.html              #   portada (landing; CTA → app.html)
+│   ├── app.html · style.css · app.js   #   aplicación: mapa + asistente
 │   └── config.js               #   base de la API (mismo origen o la de Railway)
 │
 ├── scripts/

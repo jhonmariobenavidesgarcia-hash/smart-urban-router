@@ -2,13 +2,13 @@
 REM ============================================================
 REM  TrazoGraph - abre la interfaz web correctamente.
 REM  Levanta la API si no esta corriendo y abre el navegador
-REM  en http://127.0.0.1:8000/gui/ (NUNCA abras el .html directo).
+REM  en http://127.0.0.1:8000/gui/app.html (la portada esta en /gui/).
 REM ============================================================
 setlocal
 cd /d "%~dp0"
 
 set "PY=.venv\Scripts\python.exe"
-set "URL=http://127.0.0.1:8000/gui/"
+set "URL=http://127.0.0.1:8000/gui/app.html"
 
 if not exist "%PY%" (
   echo [ERROR] No se encontro el entorno virtual: %PY%
