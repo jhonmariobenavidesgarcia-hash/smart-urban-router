@@ -160,7 +160,8 @@ async def _reiniciar(conn: asyncpg.Connection) -> None:
         DO $$ DECLARE r RECORD;
         BEGIN
             FOR r IN (SELECT tablename FROM pg_tables
-                      WHERE schemaname = 'public') LOOP
+                      WHERE schemaname = 'public'
+                        AND tablename <> 'spatial_ref_sys') LOOP
                 EXECUTE 'DROP TABLE IF EXISTS public.' || quote_ident(r.tablename)
                         || ' CASCADE';
             END LOOP;
