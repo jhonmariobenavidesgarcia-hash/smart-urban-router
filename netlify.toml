@@ -33,3 +33,14 @@
   for = "/*.css"
   [headers.values]
     Cache-Control = "public, max-age=3600"
+
+# El HTML (portada y app) siempre fresco: evita versiones cacheadas al desplegar.
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

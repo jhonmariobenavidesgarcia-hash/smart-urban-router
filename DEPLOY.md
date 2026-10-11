@@ -88,6 +88,11 @@ git push -u origin main
 > `gui/static/config.js`: usa Railway cuando la GUI no se sirve desde local o
 > LAN. Para apuntar a otro backend, edita ese archivo y vuelve a desplegar.
 
+> **Pase Libre (demo):** el módulo de pases de 30 días vive en la portada
+> (`gui/static/index.html`) y se genera en el navegador (clave + QR guardados
+> en `localStorage`), **sin cobro real**. Para poner tus cuentas de cobro edita
+> el objeto `DATOS` dentro de ese archivo (Pago Móvil, Zelle, Binance, PayPal).
+
 ---
 
 ## 5) Verificación end-to-end
