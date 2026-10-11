@@ -92,7 +92,13 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 const capaTramos = L.layerGroup().addTo(mapa);
 const capaRiesgo = L.layerGroup().addTo(mapa);
 const capaZonas = L.layerGroup().addTo(mapa);
-const capaNodos = L.layerGroup().addTo(mapa);
+const capaNodos = L.markerClusterGroup({
+  maxClusterRadius: 55,
+  showCoverageOnHover: false,
+  spiderfyOnMaxZoom: true,
+  disableClusteringAtZoom: 16,
+  removeOutsideVisibleBounds: true,
+}).addTo(mapa);
 const capaFlexibles = L.layerGroup().addTo(mapa);
 const capaFeed = L.layerGroup().addTo(mapa);
 const capaRuta = L.layerGroup().addTo(mapa);
@@ -206,10 +212,10 @@ function elegirPunto(nodo) {
   pintarMarcadores();
   pintaSeleccion();
   if (estado.origen && estado.destino) {
-    cambiarTab("rutas");
     calcularRuta();
   } else {
     $("btn-calcular").disabled = true;
+    ocultarTarjetaRuta();
   }
 }
 
@@ -316,7 +322,9 @@ async function calcularRuta() {
     estado.ruta = datos;
     dibujarRuta(datos);
     pintaRuta(datos);
-    cambiarTab("rutas");
+    seleccionarPanel("rutas");
+    $("hoja").classList.add("compacta");
+    mostrarTarjetaRuta(datos);
   } catch (error) {
     toast("Sin ruta: " + error.message, 6000, "error");
   }
@@ -502,17 +510,46 @@ async function verPerfil() {
 }
 
 // ------------------------------------------------------------------- tabs
-function cambiarTab(nombre) {
+function seleccionarPanel(nombre) {
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("activo", b.dataset.tab === nombre));
   ["mapa", "rutas", "feed", "alertas"].forEach((p) => {
     $("panel-" + p).classList.toggle("oculto", p !== nombre);
   });
+}
+
+function cambiarTab(nombre) {
+  seleccionarPanel(nombre);
   $("hoja").classList.toggle("compacta", nombre === "mapa");
   if (nombre === "feed") cargarFeed();
   if (nombre === "alertas") {
     $("zonas-lista").scrollTop = 0;
     cargarSolicitudes();
   }
+}
+
+function mostrarTarjetaRuta(datos) {
+  $("tr-titulo").textContent = `${estado.origen.nombre} → ${estado.destino.nombre}`;
+  const partes = [`⏱️ ${minutos(datos.distancia_total_min)}`];
+  if (datos.tarifa_total_bolivares != null) partes.push(`💵 ${datos.tarifa_total_bolivares.toFixed(2)} Bs`);
+  partes.push(`📍 ${datos.tramos_ruta.length} tramos`);
+  $("tr-detalle").textContent = partes.join(" · ");
+  $("tarjeta-ruta").classList.remove("oculto");
+}
+
+function ocultarTarjetaRuta() {
+  $("tarjeta-ruta").classList.add("oculto");
+}
+
+// ------------------------------------------------------ menú desplegable
+function alternarMenu() {
+  const abrir = $("menu").classList.contains("oculto");
+  $("menu").classList.toggle("oculto", !abrir);
+  $("btn-menu").setAttribute("aria-expanded", String(abrir));
+}
+
+function cerrarMenu() {
+  $("menu").classList.add("oculto");
+  $("btn-menu").setAttribute("aria-expanded", "false");
 }
 
 function cambiarPerfil(perfil) {
@@ -752,13 +789,15 @@ async function enviarChat(texto) {
 }
 
 // --------------------------------------------------------------- eventos
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => cambiarTab(b.dataset.tab)));
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { cambiarTab(b.dataset.tab); cerrarMenu(); }));
 
 $("btn-cerrar-modal").addEventListener("click", () => $("modal-reporte").classList.add("oculto"));
 $("modal-reporte").addEventListener("click", (e) => { if (e.target.id === "modal-reporte") $("modal-reporte").classList.add("oculto"); });
 document.querySelectorAll(".btn-reporte").forEach((b) => b.addEventListener("click", () => enviarReporte(b.dataset.tipo)));
 
 $("btn-calcular").addEventListener("click", calcularRuta);
+$("btn-ver-detalle").addEventListener("click", () => { ocultarTarjetaRuta(); $("hoja").classList.remove("compacta"); seleccionarPanel("rutas"); });
+$("btn-cerrar-tarjeta").addEventListener("click", ocultarTarjetaRuta);
 $("btn-estimar").addEventListener("click", estimarEta);
 $("btn-reportar-evento").addEventListener("click", abrirModalReporte);
 $("btn-parada-flexible").addEventListener("click", registrarParadaFlexible);
@@ -771,14 +810,14 @@ $("btn-usar-centro").addEventListener("click", () => {
   pintaSolicitudUbicacion();
 });
 $("btn-refrescar-feed").addEventListener("click", cargarFeed);
-$("fab").addEventListener("click", abrirModalReporte);
+$("btn-reportar").addEventListener("click", () => { cerrarMenu(); abrirModalReporte(); });
 $("btn-add-waypoint").addEventListener("click", activarModoWaypoint);
-$("fab-chat").addEventListener("click", () => alternarChat(true));
+$("btn-asistente").addEventListener("click", () => { cerrarMenu(); alternarChat(true); });
 $("btn-cerrar-chat").addEventListener("click", () => alternarChat(false));
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); enviarChat(); });
 $("perfil-rapida").addEventListener("click", () => cambiarPerfil("rapida"));
 $("perfil-segura").addEventListener("click", () => cambiarPerfil("segura"));
-$("btn-perfil").addEventListener("click", verPerfil);
+$("btn-perfil").addEventListener("click", () => { cerrarMenu(); verPerfil(); });
 
 $("btn-limpiar").addEventListener("click", () => {
   estado.origen = estado.destino = null;
@@ -793,6 +832,7 @@ $("btn-limpiar").addEventListener("click", () => {
   pintarMarcadores();
   pintarWaypoints();
   pintaSeleccion();
+  ocultarTarjetaRuta();
 });
 
 $("btn-mi-ubicacion").addEventListener("click", () => {
@@ -820,16 +860,19 @@ $("btn-tema").addEventListener("click", () => {
   const nuevo = document.body.dataset.tema === "oscuro" ? "claro" : "oscuro";
   document.body.dataset.tema = nuevo;
   localStorage.setItem("trazograph_tema", nuevo);
+  cerrarMenu();
 });
 
-$("buscador").addEventListener("click", abrirBusqueda);
+$("btn-buscar").addEventListener("click", abrirBusqueda);
 $("txt-buscar").addEventListener("focus", abrirBusqueda);
 $("txt-buscar").addEventListener("input", renderBusqueda);
 $("btn-cerrar-busqueda").addEventListener("click", cerrarBusqueda);
+
+$("btn-menu").addEventListener("click", (e) => { e.stopPropagation(); alternarMenu(); });
+$("menu").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("#buscador") && !e.target.closest("#lista-busqueda")) {
-    cerrarBusqueda();
-  }
+  if (!e.target.closest("#menu") && !e.target.closest("#btn-menu")) cerrarMenu();
+  if (!e.target.closest("#lista-busqueda") && !e.target.closest("#btn-buscar")) cerrarBusqueda();
 });
 
 $("asa-hoja").addEventListener("click", () => $("hoja").classList.toggle("compacta"));
