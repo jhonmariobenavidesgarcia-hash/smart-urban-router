@@ -80,26 +80,41 @@ def _preparar_url_engine(url: str) -> str:
 # Engine y fábrica de sesiones (patrón singleton a nivel de módulo)
 # ---------------------------------------------------------------------------
 
-engine: AsyncEngine = create_async_engine(
-    _preparar_url_engine(_settings.database_url),
-    pool_size=_settings.db_pool_size,
-    max_overflow=_settings.db_max_overflow,
-    pool_pre_ping=True,  # evita usar conexiones muertas del pool
-    echo=False,
-    # En el pooler de Supabase (6543) asyncpg debe evitar statements con nombre.
-    connect_args=(
-        {"statement_cache_size": 0}
-        if _es_pooler_supabase(_settings.database_url)
-        else {}
-    ),
-)
+try:
+    engine: AsyncEngine = create_async_engine(
+        _preparar_url_engine(_settings.database_url),
+        pool_size=_settings.db_pool_size,
+        max_overflow=_settings.db_max_overflow,
+        pool_pre_ping=True,  # evita usar conexiones muertas del pool
+        echo=False,
+        # En el pooler de Supabase (6543) asyncpg debe evitar statements con nombre.
+        connect_args=(
+            {"statement_cache_size": 0, "timeout": 10}
+            if _es_pooler_supabase(_settings.database_url)
+            else {"timeout": 10}
+        ),
+    )
 
-AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autoflush=False,
-)
+    AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
+except Exception as e:
+    print(f"[connection] Error creando engine: {e}")
+    # Crear engine dummy que falle gracefully
+    engine = create_async_engine(
+        "postgresql+asyncpg://dummy:dummy@localhost:5432/dummy",
+        pool_size=1,
+        max_overflow=0,
+    )
+    AsyncSessionLocal = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
 
 
 @asynccontextmanager
