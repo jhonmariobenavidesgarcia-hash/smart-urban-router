@@ -458,58 +458,82 @@ async def _responder_plan_viaje(payload: AsistenteRequest) -> AsistenteResponse:
 @router.post("/asistente", response_model=AsistenteResponse)
 async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
     """Responde una pregunta o instrucción en lenguaje natural."""
-    intencion = detectar_intencion(payload.texto)
-    ahora = datetime.now()
+    try:
+        intencion = detectar_intencion(payload.texto)
+        ahora = datetime.now()
 
-    if intencion == "plan_viaje":
+        if intencion == "plan_viaje":
+            return await _responder_plan_viaje(payload)
+
+        if intencion == "ruta":
+            if payload.origen_id is not None and payload.destino_id is not None:
+                try:
+                    return await _responder_ruta(payload)
+                except Exception as e:
+                    print(f"[asistente] Error en ruta: {e}")
+                    return await _responder_plan_viaje(payload)
+            return await _responder_plan_viaje(payload)
+
+        if intencion == "parada":
+            return AsistenteResponse(
+                intencion="parada",
+                respuesta=(
+                    "Sí. Con 📝 Solicitar parada registras una petición ciudadana "
+                    "(línea deseada, referencia y ubicación) que la comunidad puede apoyar. "
+                    "También puedes marcar una parada ‘a la voz’ ya existente."
+                ),
+                sugerencias=["Ir a la URU", "No sé dónde estoy, parada más cercana para ir a la URU"],
+            )
+
+        if intencion == "estado":
+            try:
+                return await _responder_estado(ahora.hour, ahora.weekday())
+            except Exception as e:
+                print(f"[asistente] Error en estado: {e}")
+                return AsistenteResponse(intencion="estado", respuesta="No puedo consultar el estado ahora mismo.", sugerencias=_SUGERENCIAS_DEFECTO)
+
+        if intencion in ("saludo", "ayuda"):
+            return AsistenteResponse(
+                intencion=intencion,
+                respuesta=(
+                    "¡Hola! Soy el asistente de TrazoGraph. Te ayudo a planificar tu "
+                    "recorrido, entender tarifas y conocer el estado de la red. "
+                    "¿Dónde estás y a dónde quieres ir?"
+                ),
+                sugerencias=_SUGERENCIAS_DEFECTO,
+            )
+
+        if intencion == "hora_pico":
+            try:
+                pico = es_hora_pico(ahora.hour, ahora.weekday())
+                entrada = _respuesta_faq("hora_pico")
+                extra = "Ahora mismo SÍ es hora pico." if pico else "Ahora mismo no es hora pico."
+                return AsistenteResponse(
+                    intencion="hora_pico",
+                    respuesta=f"{entrada['respuesta']} {extra}",
+                    sugerencias=_SUGERENCIAS_DEFECTO,
+                )
+            except Exception as e:
+                print(f"[asistente] Error en hora_pico: {e}")
+                entrada = _respuesta_faq("hora_pico")
+                if entrada:
+                    return AsistenteResponse(intencion="hora_pico", respuesta=entrada["respuesta"], sugerencias=_SUGERENCIAS_DEFECTO)
+
+        entrada = _respuesta_faq(intencion)
+        if entrada is not None:
+            return AsistenteResponse(
+                intencion=intencion,
+                respuesta=entrada["respuesta"],
+                sugerencias=_SUGERENCIAS_DEFECTO,
+            )
+
         return await _responder_plan_viaje(payload)
-
-    if intencion == "ruta":
-        if payload.origen_id is not None and payload.destino_id is not None:
-            return await _responder_ruta(payload)
-        return await _responder_plan_viaje(payload)
-
-    if intencion == "parada":
+    except Exception as e:
+        print(f"[asistente] Error general: {e}")
+        import traceback
+        traceback.print_exc()
         return AsistenteResponse(
-            intencion="parada",
-            respuesta=(
-                "Sí. With 📝 Solicitar parada registras a petición ciudadana "
-                "(línea deseada, referencia y ubicación) que la comunidad puede apoyar. "
-                "También puedes marcar una parada ‘a la voz’ ya existente."
-            ),
-            sugerencias=["Ir a la URU", "No sé dónde estoy, parada más cercana para ir a la URU"],
+            intencion="plan_viaje",
+            respuesta="Hubo un problema al procesar tu solicitud. Puedo ayudarte si me dices a dónde quieres ir y activas tu ubicación.",
+            sugerencias=["Ir a la URU", "Activar mi ubicación"],
         )
-
-    if intencion == "estado":
-        return await _responder_estado(ahora.hour, ahora.weekday())
-
-    if intencion in ("saludo", "ayuda"):
-        return AsistenteResponse(
-            intencion=intencion,
-            respuesta=(
-                "¡Hola! Soy el asistente de TrazoGraph. Te ayudo a planificar tu "
-                "recorrido, entender tarifas y conocer el estado de la red. "
-                "¿Dónde estás y a dónde quieres ir?"
-            ),
-            sugerencias=_SUGERENCIAS_DEFECTO,
-        )
-
-    if intencion == "hora_pico":
-        pico = es_hora_pico(ahora.hour, ahora.weekday())
-        entrada = _respuesta_faq("hora_pico")
-        extra = "Ahora mismo SÍ es hora pico." if pico else "Ahora mismo no es hora pico."
-        return AsistenteResponse(
-            intencion="hora_pico",
-            respuesta=f"{entrada['respuesta']} {extra}",
-            sugerencias=_SUGERENCIAS_DEFECTO,
-        )
-
-    entrada = _respuesta_faq(intencion)
-    if entrada is not None:
-        return AsistenteResponse(
-            intencion=intencion,
-            respuesta=entrada["respuesta"],
-            sugerencias=_SUGERENCIAS_DEFECTO,
-        )
-
-    return await _responder_plan_viaje(payload)
