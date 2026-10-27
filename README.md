@@ -37,6 +37,7 @@ smart-urban-router/
 │   ├── connection.py           #   engine/sessions async + carga del grafo (TLS en nube)
 │   ├── orm_models.py           #   Nodo, Tramo, ReporteTrafico, HistorialConsulta…
 │   ├── geo_queries.py          #   KNN PostGIS: nodo más cercano
+│   ├── lugares_catalogo.py     #   lugares conocidos (URU, Sabaneta…) + alias
 │   ├── *_repository.py         #   tráfico, catastros, social, consultas
 │   └── sql/                     #   DDL + seeds (001…007), SQL plano idempotente
 │
@@ -51,7 +52,7 @@ smart-urban-router/
 │   ├── enrich.py               #   tramos dibujables + tarifas + resumen humano
 │   └── routers/
 │       ├── rutas.py            #   POST /calcular-ruta (con waypoints)
-│       ├── nodos.py            #   GET  /nodo-cercano
+│       ├── nodos.py            #   GET  /nodo-cercano · /nodos-cercanos · /lugares
 │       ├── trafico.py          #   POST /actualizar-trafico
 │       ├── catastro.py         #   /nodos /tramos /lineas /estado-red …
 │       ├── ia.py               #   /estimar-tiempo
@@ -68,7 +69,7 @@ smart-urban-router/
 │   ├── benchmark_solver.py     #   micro-benchmark del solver
 │   └── generar_demo_maracaibo.py
 │
-└── tests/                      # 90 pruebas (unitarias + integración sin BD real)
+└── tests/                      # 108 pruebas (unitarias + integración sin BD real)
 ```
 
 ## Convención de responsabilidades (para que nada se mezcle)
@@ -108,9 +109,24 @@ cd infra; docker compose up -d; cd ..
 ## Qué hace la interfaz
 
 - **Mapa** (Leaflet + OSM) con paradas, tramos, líneas y zonas de cuidado.
-- **Planificador**: toca el mapa para fijar origen y destino (se ajustan a la
-  parada más cercana) y **añade paradas intermedias** con “➕ Añadir parada
-  intermedia” (ruteo multinodo).
+- **Inicio en una sola acción**: al pulsar **Usar mi ubicación** aparece la
+  parada más cercana con su distancia, tiempo a pie y líneas. La acción
+  principal se adapta: “✅ Estoy en esta parada” si estás cerca o
+  “🚏 Salgo desde esta parada” si aún debes caminar.
+- **Jerarquía clara**: primero la parada recomendada; las demás paradas
+  cercanas quedan en una lista compacta. Al elegir un **lugar** (URU, Sabaneta,
+  Paseo Ciencias…) se muestra la parada de bajada y cuánto hay que caminar.
+- **Buscador de lugares y paradas**: entiende nombres sin acentos y alias
+  (`uru`, `paseo ciencias`, `padilla`), y responde con la parada real más
+  cercana al lugar, sin inventar coordenadas.
+- **Guía de viaje a pantalla completa**: pasos agrupados por línea (“Toma la
+  línea X”), aviso grande **“Bájate en esta parada”** y caminata final
+  **“Camina X m hacia Y”**. Los avisos de seguridad y la lista completa de
+  pasos quedan plegados para no saturar la pantalla.
+- **Modo caminata con brújula**: flecha que apunta al destino, distancia
+  restante, instrucción de giro (“izquierda/derecha”) y minutos a pie. Usa
+  `DeviceOrientationEvent` (en iOS se pide permiso con un toque) y, si no hay
+  sensor, cae a la dirección cardinal y al mapa. Requiere HTTPS o `localhost`.
 - **Perfiles de ruta**: ⚡ Más Rápida y 🛡️ Más Segura, con advertencias.
 - **Asistente 💬**: chat que responde preguntas frecuentes (tarifas, seguridad,
   tráfico, reportes, paradas) y calcula la ruta actual del mapa.
@@ -122,8 +138,15 @@ cd infra; docker compose up -d; cd ..
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-90 tests corren **sin Postgres real**: se inyecta un grafo en
+108 tests corren **sin Postgres real**: se inyecta un grafo en
 `api.state.graph_cache` y se mockean las capas `database` cuando hace falta.
+
+## Seguridad
+
+Antes de exponer la app con datos reales, revisa `INFORME_SEGURIDAD.md`:
+documenta los hallazgos de la auditoría (escrituras sin autenticación, Pase
+Libre solo en cliente, credenciales, CORS, *rate limiting*, privacidad) y el
+plan de remediación priorizado. El despliegue actual debe tratarse como demo.
 
 ## Despliegue en la nube (Supabase + Railway + Netlify)
 

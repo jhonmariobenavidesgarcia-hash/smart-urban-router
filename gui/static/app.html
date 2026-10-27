@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261036" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -20,6 +20,9 @@
         <span class="logo-texto"><b>Trazo</b>Graph</span>
       </a>
       <div class="top-acciones">
+        <button id="btn-ubicacion-top" class="btn-icono" type="button" title="Centrar en mi ubicación" aria-label="Centrar en mi ubicación">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/></svg>
+        </button>
         <button id="btn-buscar" class="btn-icono" type="button" title="Buscar parada" aria-label="Buscar parada">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
@@ -32,9 +35,9 @@
     <!-- ========================= Menú desplegable ======================== -->
     <nav id="menu" class="menu oculto" aria-label="Menú principal">
       <div class="menu-grupo" role="group" aria-label="Vistas">
-        <button class="menu-item tab activo" data-tab="mapa" type="button"><span class="mi-ico">🗺️</span> Mapa</button>
-        <button class="menu-item tab" data-tab="rutas" type="button"><span class="mi-ico">🧭</span> Rutas</button>
-        <button class="menu-item tab" data-tab="feed" type="button"><span class="mi-ico">📣</span> Feed</button>
+        <button class="menu-item tab activo" data-tab="mapa" type="button"><span class="mi-ico">🗺️</span> Planear viaje</button>
+        <button class="menu-item tab" data-tab="rutas" type="button"><span class="mi-ico">🧭</span> Mi ruta</button>
+        <button class="menu-item tab" data-tab="feed" type="button"><span class="mi-ico">📣</span> Qué pasa cerca</button>
         <button class="menu-item tab" data-tab="alertas" type="button"><span class="mi-ico">⚠️</span> Alertas</button>
       </div>
       <div class="menu-grupo" role="group" aria-label="Acciones">
@@ -53,20 +56,37 @@
     <!-- ========================= Chips de estado ======================== -->
     <div id="chips" class="chips">
       <span id="chip-nodos" class="chip">…</span>
+      <span id="chip-ubicacion" class="chip oculto">📍 Ubicación lista</span>
       <span id="chip-pico" class="chip oculto">🔥 Hora pico</span>
       <span id="chip-reportes" class="chip oculto">📣 0 reportes</span>
     </div>
 
-    <!-- ===================== Overlay: buscar parada ===================== -->
-    <div id="lista-busqueda" class="lista-busqueda oculto" role="dialog" aria-label="Buscar parada">
+    <!-- ================== Selector de parada (buscador) ================= -->
+    <div id="lista-busqueda" class="lista-busqueda oculto" role="dialog" aria-modal="true" aria-label="Elegir parada">
+      <div class="lb-cab">
+        <div class="lb-cab-texto">
+          <span id="lb-titulo" class="lb-titulo">Elige una parada</span>
+          <span id="lb-contexto" class="lb-contexto">Se usará como origen</span>
+        </div>
+        <button id="btn-cerrar-busqueda" class="btn-mini" type="button" aria-label="Cerrar buscador">✕</button>
+      </div>
       <div class="lb-buscador">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="txt-buscar" type="text" placeholder="Busca una parada o avenida…" autocomplete="off" />
-        <button id="btn-cerrar-busqueda" class="btn-mini" type="button" aria-label="Cerrar búsqueda">✕</button>
+        <input id="txt-buscar" type="text" placeholder="Busca por zona, parada o línea…" autocomplete="off" />
       </div>
-      <div class="lb-sub"><span id="lb-titulo">Paradas cercanas</span></div>
+      <div id="lb-destacado" class="lb-destacado oculto"></div>
+      <div id="lb-lugares-bloque" class="lb-lugares-bloque oculto">
+        <div class="lb-sub">🏛️ Lugares conocidos</div>
+        <div id="lb-lugares" class="lb-lugares"></div>
+      </div>
+      <div class="lb-filtros" id="lb-filtros" role="group" aria-label="Filtrar por tipo de punto">
+        <button class="chip-filtro activo" data-filtro="todas" type="button">Todas</button>
+        <button class="chip-filtro" data-filtro="parada" type="button">Paradas de bus</button>
+        <button class="chip-filtro" data-filtro="esquina" type="button">Esquinas</button>
+      </div>
+      <div class="lb-sub"><span id="lb-subtitulo">Cerca de ti</span></div>
       <div id="resultados-busqueda" class="lb-resultados"></div>
-      <p class="lb-nota">Toca una parada para usarla como origen o destino. El tiempo es a pie (~5 km/h).</p>
+      <p class="lb-nota" id="lb-nota">Toca una parada para usarla. La distancia y el tiempo son aproximados (a pie, ~5 km/h).</p>
     </div>
 
     <!-- ================== Tarjeta compacta de ruta ====================== -->
@@ -82,41 +102,103 @@
     <section id="hoja" class="hoja compacta" aria-label="Panel de planificación">
       <div class="asa" id="asa-hoja" role="button" tabindex="0" aria-label="Expandir o contraer el panel"></div>
 
-      <!-- ---- Panel: Mapa / planificar ---- -->
+      <!-- ---- Panel: Planear viaje ---- -->
       <div id="panel-mapa" class="panel">
         <div class="fila-titulo">
-          <h2>Planifica tu recorrido</h2>
-          <button id="btn-limpiar" class="btn-mini" type="button">Limpiar</button>
+          <h2>¿A dónde vas?</h2>
+          <div class="fila-titulo-acciones">
+            <button id="btn-limpiar" class="btn-mini" type="button">Limpiar</button>
+            <button id="btn-cerrar-panel-mapa" class="btn-icono btn-mini-x" type="button" title="Ocultar panel" aria-label="Ocultar panel">×</button>
+          </div>
         </div>
-        <div class="campo-punto">
-          <span class="punto origen"></span>
-          <span id="sel-origen" class="campo-texto">Toca el mapa para elegir origen</span>
+
+        <div id="inicio-hero" class="inicio-hero">
+          <p class="hero-eyebrow">Paso 1 · Tu punto de partida</p>
+          <button id="btn-hero-ubicacion" class="btn-hero" type="button">
+            <span class="hero-ico" aria-hidden="true">📍</span>
+            <span><b>Usar mi ubicación</b><small>Ver la parada más cercana</small></span>
+          </button>
+          <button id="btn-hero-parada" class="btn-hero-sec" type="button">🚏 Elegir una parada en el mapa</button>
         </div>
-        <div class="campo-punto">
-          <span class="punto destino"></span>
-          <span id="sel-destino" class="campo-texto">Toca de nuevo para elegir destino</span>
+
+        <ol class="pasos-plan" aria-label="Pasos para planear el viaje">
+          <li id="pp-1" class="paso-plan activo"><b>1</b> Origen</li>
+          <li id="pp-2" class="paso-plan"><b>2</b> Destino</li>
+          <li id="pp-3" class="paso-plan"><b>3</b> Ruta</li>
+        </ol>
+
+        <div class="bloque-punto">
+          <button id="btn-origen" class="campo-punto" type="button" aria-haspopup="dialog">
+            <span class="punto origen" aria-hidden="true"></span>
+            <span class="campo-info">
+              <span class="campo-etiqueta">Estoy en</span>
+              <span id="sel-origen" class="campo-texto">Elige tu parada de salida</span>
+            </span>
+            <span class="campo-chevron" aria-hidden="true">›</span>
+          </button>
+          <div class="campo-acciones">
+            <button id="btn-mi-ubicacion" class="btn-mini" type="button">🎯 Usar mi ubicación</button>
+            <button id="btn-intercambiar" class="btn-mini" type="button" title="Intercambiar origen y destino" aria-label="Intercambiar origen y destino">⇅</button>
+          </div>
         </div>
-        <div id="waypoints-lista" class="waypoints-lista oculto"></div>
-        <button id="btn-add-waypoint" class="btn secundario ancho" type="button">➕ Añadir parada intermedia</button>
-        <div class="acciones">
-          <button id="btn-mi-ubicacion" class="btn secundario" type="button">🎯 Mi ubicación</button>
-          <button id="btn-calcular" class="btn primario" type="button" disabled>Calcular ruta</button>
+
+        <div id="cerca-card" class="cerca-card oculto"></div>
+
+        <div class="linea-conector" aria-hidden="true"></div>
+
+        <div class="bloque-punto">
+          <div class="campo-fila">
+            <button id="btn-destino" class="campo-punto campo-flex" type="button" aria-haspopup="dialog">
+              <span class="punto destino" aria-hidden="true"></span>
+              <span class="campo-info">
+                <span class="campo-etiqueta">Quiero llegar a</span>
+                <span id="sel-destino" class="campo-texto">Elige tu parada de llegada</span>
+              </span>
+              <span class="campo-chevron" aria-hidden="true">›</span>
+            </button>
+            <button id="btn-limpiar-destino" class="btn-icono btn-limpiar-campo" type="button" title="Quitar destino" aria-label="Quitar destino">✕</button>
+          </div>
+          <div class="campo-acciones">
+            <button id="btn-buscar-destino" class="btn-mini" type="button">🔎 Buscar lugar o parada</button>
+          </div>
         </div>
-        <p class="pista">Cada punto se ajusta a la parada más cercana (incluidas paradas “a la voz”).</p>
+
+        <div id="destino-sugerencias" class="destino-sugerencias oculto"></div>
+        <div id="destino-lugar" class="destino-lugar oculto"></div>
+
+        <details class="plan-avanzado">
+          <summary>Más opciones</summary>
+          <div id="waypoints-lista" class="waypoints-lista oculto"></div>
+          <button id="btn-add-waypoint" class="btn secundario ancho" type="button">➕ Añadir parada intermedia</button>
+        </details>
+
+        <button id="btn-calcular" class="btn primario ancho" type="button" disabled>Calcular ruta</button>
+        <p class="pista" id="pista-plan">Toca <b>Usar mi ubicación</b> y te diremos la parada más cercana.</p>
       </div>
 
       <!-- ---- Panel: Rutas ---- -->
       <div id="panel-rutas" class="panel oculto">
-        <h2>Tu ruta</h2>
+        <div class="fila-titulo">
+          <h2>Tu ruta</h2>
+          <div class="fila-titulo-acciones">
+            <button id="btn-volver-plan" class="btn-mini" type="button">Cambiar puntos</button>
+            <button id="btn-cerrar-rutas" class="btn-icono btn-mini-x" type="button" title="Cerrar y volver al selector" aria-label="Cerrar y volver al selector">✕</button>
+          </div>
+        </div>
         <div class="toggle-perfil" role="group" aria-label="Perfil de ruta">
           <button id="perfil-rapida" class="toggle activo" type="button">⚡ Más rápida</button>
           <button id="perfil-segura" class="toggle" type="button">🛡️ Más segura</button>
         </div>
         <div id="ruta-vacio" class="vacio">Elige origen y destino para ver tu ruta.</div>
         <div id="ruta-contenido" class="oculto">
-          <div id="advertencias"></div>
           <div id="ruta-resumen" class="tarjeta-resumen"></div>
-          <ol id="ruta-pasos"></ol>
+          <div id="ruta-bajada" class="ruta-bajada oculto"></div>
+          <button id="btn-iniciar-guia" class="btn primario ancho" type="button">▶️ Empezar el viaje</button>
+          <div id="advertencias"></div>
+          <details id="detalle-pasos" class="detalle-pasos">
+            <summary>Ver los pasos del viaje</summary>
+            <ol id="ruta-pasos" class="lista-pasos"></ol>
+          </details>
           <button id="btn-estimar" class="btn secundario ancho" type="button">🤖 Estimar ETA (IA local)</button>
         </div>
       </div>
@@ -146,6 +228,32 @@
       </div>
     </section>
 
+    <!-- ============ Guía de ruta paso a paso =============== -->
+    <section id="guia" class="guia oculto" aria-label="Guía de ruta paso a paso" aria-live="polite">
+      <div class="guia-cab">
+        <span id="guia-progreso" class="guia-progreso">Paso 1 de 1</span>
+        <button id="btn-cerrar-guia" class="btn-mini" type="button">Salir</button>
+      </div>
+      <div class="guia-barra" aria-hidden="true"><span id="guia-barra-fill"></span></div>
+      <div class="guia-paso">
+        <span id="guia-icono" class="guia-icono" aria-hidden="true">🚶</span>
+        <h2 id="guia-instruccion">Camina hasta la parada</h2>
+        <p id="guia-detalle" class="guia-detalle"></p>
+        <div id="guia-meta" class="guia-meta"></div>
+        <p id="guia-cercania" class="guia-cercania"></p>
+      </div>
+      <div id="guia-bajada" class="guia-bajada oculto"></div>
+      <button id="btn-guiar-caminando" class="btn primario ancho oculto" type="button">🧭 Guíame caminando</button>
+      <div class="guia-controles">
+        <button id="btn-paso-anterior" class="btn secundario" type="button">← Anterior</button>
+        <button id="btn-paso-siguiente" class="btn primario" type="button">Siguiente →</button>
+      </div>
+      <details class="guia-detalle-pasos">
+        <summary>Ver todos los pasos</summary>
+        <ol id="guia-lista" class="guia-lista"></ol>
+      </details>
+    </section>
+
     <!-- ============ Modal de reporte rápido (FAB) =============== -->
     <div id="modal-reporte" class="modal oculto">
       <div class="modal-contenido">
@@ -165,6 +273,35 @@
         <input id="txt-reporte" class="entrada" type="text" maxlength="280" placeholder="Nota breve (opcional)" />
       </div>
     </div>
+
+    <!-- ============ Modo caminata con brújula (móvil) ============ -->
+    <section id="caminata" class="caminata oculto" aria-label="Guía de caminata con brújula" aria-live="polite">
+      <div class="cam-cab">
+        <span id="cam-titulo" class="cam-titulo">Caminando a la parada</span>
+        <button id="btn-cerrar-caminata" class="btn-mini" type="button">Salir</button>
+      </div>
+      <div class="cam-brujula" id="cam-brujula">
+        <div class="cam-aro" aria-hidden="true">
+          <span class="cam-norte">N</span>
+          <span class="cam-este">E</span>
+          <span class="cam-sur">S</span>
+          <span class="cam-oeste">O</span>
+        </div>
+        <div id="cam-flecha" class="cam-flecha" aria-hidden="true">⬆️</div>
+        <div id="cam-grados" class="cam-grados">—</div>
+      </div>
+      <div class="cam-principal">
+        <div id="cam-distancia" class="cam-distancia">— m</div>
+        <div id="cam-instruccion" class="cam-instruccion">Buscando tu ubicación…</div>
+        <div id="cam-destino" class="cam-destino"></div>
+        <div id="cam-eta" class="cam-eta"></div>
+      </div>
+      <div class="cam-acciones">
+        <button id="btn-cam-llegue" class="btn primario ancho" type="button">✅ Ya estoy aquí</button>
+        <button id="btn-cam-centrar" class="btn secundario ancho" type="button">🗺️ Ver en el mapa</button>
+      </div>
+      <p class="cam-nota" id="cam-nota">Sostén el teléfono plano y gira sobre ti para orientar la flecha.</p>
+    </section>
 
     <div id="toast" class="toast oculto"></div>
 
@@ -196,15 +333,17 @@
       <div id="chat-mensajes" class="chat-mensajes" aria-live="polite"></div>
       <div id="chat-sugerencias" class="chat-sugerencias"></div>
       <form id="chat-form" class="chat-form">
-        <input id="chat-texto" class="entrada" type="text" maxlength="500" placeholder="Escribe tu pregunta…" autocomplete="off" />
+        <input id="chat-texto" class="entrada" type="text" maxlength="500" placeholder="Escribe o habla tu pregunta…" autocomplete="off" />
+        <button id="btn-chat-voz" class="btn secundario" type="button" title="Hablar" aria-label="Activar voz">🎙️</button>
         <button type="submit" class="btn primario">Enviar</button>
       </form>
+      <div id="chat-voz-estado" class="chat-voz-estado oculto" aria-live="polite"></div>
     </section>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=20261036"></script>
+  <script src="app.js?v=20261036"></script>
 </body>
 </html>

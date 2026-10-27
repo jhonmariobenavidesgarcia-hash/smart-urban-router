@@ -1,17 +1,24 @@
 /*
- * gui/static/app.js — Cliente web de TrazoGraph (prototipo).
+ * gui/static/app.js — Cliente web de TrazoGraph.
  * Código 100% original. Leaflet + OpenStreetMap (libres, sin Google).
- * Habla únicamente con la API REST propia. Incluye capa participativa:
- * reportes comunitarios, zonas de cuidado, feed geolocalizado y perfil
- * de ruta Rápida / Segura.
+ * Habla únicamente con la API REST propia.
+ *
+ * Enfoque de usabilidad (iteración "guía clara"):
+ *   - El usuario elige paradas con nombre, tipo, distancia y líneas.
+ *   - Tocar el mapa NO elige una parada a ciegas: abre las paradas cercanas.
+ *   - "Mi ubicación" muestra precisión y la parada más próxima.
+ *   - La ruta se explica con una guía paso a paso (origen → destino).
  */
 "use strict";
 
 // Base de la API: mismo origen por defecto; en producción (Netlify) se define
 // window.TRAZAGRAPH_API_BASE desde config.js para apuntar al backend en Railway.
 const API = (window.TRAZAGRAPH_API_BASE || "").replace(/\/+$/, "");
-const RADIO_BUSQUEDA_METROS = 1500;
+const RADIO_PARADAS_CERCANAS = 1200;
+const RADIO_LUGARES = 4000;
 const RADIO_FEED_KM = 3;
+const MIN_POR_KM_CAMINATA = 12; // ~5 km/h
+const TIPOS_RUTABLES = new Set(["PARADA_AUTOBUS", "ESQUINA"]);
 
 const PALETA_LINEAS = [
   "#00E676", "#29B6F6", "#FFB300", "#FF5252",
@@ -28,12 +35,50 @@ const TIPOS_REPORTE = {
   UNIDAD_EN_CAMINO: { icono: "🚌", texto: "Pasa carrito" },
 };
 
+const TIPOS_NODO = {
+  PARADA_AUTOBUS: { icono: "🚏", etiqueta: "Parada de bus", filtro: "parada" },
+  ESQUINA: { icono: "🟦", etiqueta: "Esquina", filtro: "esquina" },
+  ESTACION_METRO: { icono: "🚇", etiqueta: "Estación", filtro: "otra" },
+  PUNTO_INTERES: { icono: "⭐", etiqueta: "Punto de interés", filtro: "otra" },
+};
+
+// Iconos del catálogo de lugares (URU, Sabaneta, mercados…). No son nodos del
+// grafo: se muestran como destinos "reales" y se relacionan con una parada.
+const ICONOS_LUGAR = {
+  UNIVERSIDAD: "🎓",
+  PASEO: "🌳",
+  SECTOR: "🏘️",
+  CENTRO: "🏛️",
+  PARQUE: "🌳",
+  CENTRO_COMERCIAL: "🛍️",
+  MERCADO: "🛒",
+  TERMINAL: "🚌",
+  AEROPUERTO: "✈️",
+  HOSPITAL: "🏥",
+  AVENIDA: "🛣️",
+  MUNICIPIO: "🗺️",
+  ZONA: "🏭",
+};
+
 const estado = {
-  nodos: [], tramos: [], lineas: [], flexibles: [], zonas: [],
-  origen: null, destino: null, waypoints: [], ultimoClic: null, miUbicacion: null,
-  modoSeleccion: null, // null = alterna origen/destino · "waypoint" = próximo clic es intermedio
+  nodos: [], tramos: [], lineas: [], flexibles: [], zonas: [], lineasPorNodo: new Map(),
+  origen: null, destino: null, waypoints: [],
+  destinoLugar: null, cercanos: [], lugares: new Map(), lugaresCargados: false,
+  ultimoClic: null, miUbicacion: null, precisionUbicacion: null,
+  modoSeleccion: null,
   perfil: "rapida", ruta: null,
   usuarioId: obtenerUsuarioId(),
+  selector: {
+    para: "origen", punto: null, items: null, filtro: "todas", desdeMapa: false,
+    lugares: [], lugarActivo: null, buscarTimer: null, consulta: "",
+  },
+  guia: { pasos: [], indice: 0 },
+  caminata: {
+    activa: false, destino: null, tipo: "parada", nombre: "",
+    watchId: null, heading: null, sensor: false, llegada: false,
+    alLlegar: null, temporizadorSensor: null,
+  },
+  capaGuiaActual: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -58,11 +103,25 @@ function toast(mensaje, ms = 3200, clase = "") {
 
 function colorLinea(id) { return PALETA_LINEAS[Number(id || 0) % PALETA_LINEAS.length]; }
 
+function normalizar(texto) {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 function minutos(min) {
   if (min == null) return "—";
-  if (min < 60) return `${min.toFixed(1)} min`;
-  const h = Math.floor(min / 60);
-  return `${h}h ${Math.round(min % 60)}min`;
+  const n = Number(min);
+  if (n < 60) return `${n.toFixed(1).replace(".", ",")} min`;
+  const h = Math.floor(n / 60);
+  return `${h} h ${Math.round(n % 60)} min`;
+}
+
+function formatearBs(valor) {
+  if (valor == null) return "";
+  return `${Number(valor).toFixed(2).replace(".", ",")} Bs`;
 }
 
 function escapar(texto) {
@@ -70,14 +129,108 @@ function escapar(texto) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
-async function pedirJson(uri, opciones) {
-  const respuesta = await fetch(API + uri, opciones);
-  if (!respuesta.ok) {
-    let detalle = `${respuesta.status} ${respuesta.statusText}`;
-    try { detalle = (await respuesta.json()).detail || detalle; } catch (_) {}
-    throw new Error(detalle);
-  }
-  return respuesta.status === 204 ? null : respuesta.json();
+function nombreBase(nodo) {
+  if (!nodo) return "";
+  const bruto = String(nodo.nombre || "").trim();
+  // "Centro (Plaza Bolívar) (esquina 1)" -> "Centro (Plaza Bolívar), esq. 1"
+  // (sin el número, tres esquinas del mismo sector se ven idénticas).
+  const esquina = bruto.match(/^(.*?)\s*\(esquina\s*(\d+)\)\s*$/i);
+  if (esquina) return `${esquina[1]}, esq. ${esquina[2]}`;
+  return bruto.replace(/\s*\(parada\)\s*$/i, "").trim();
+}
+
+function tipoInfo(tipo) {
+  return TIPOS_NODO[tipo] || { icono: "📍", etiqueta: tipo || "Punto", filtro: "otra" };
+}
+
+function iconoLugar(tipo) {
+  return ICONOS_LUGAR[tipo] || "🏛️";
+}
+
+function nombreNodo(id) {
+  const n = estado.nodos.find((x) => x.id === id);
+  return n ? nombreBase(n) : `Parada ${id}`;
+}
+
+function lineaInfo(id) {
+  return estado.lineas.find((l) => l.id === id)
+    || (estado.lineasPorNodo.get(id) || new Map()).values().next().value
+    || null;
+}
+
+function lineasDeNodo(id) {
+  const mapa = estado.lineasPorNodo.get(id);
+  return mapa ? [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
+}
+
+function pedirJson(uri, opciones) {
+  return fetch(API + uri, opciones).then(async (respuesta) => {
+    if (!respuesta.ok) {
+      let detalle = `${respuesta.status} ${respuesta.statusText}`;
+      try { detalle = (await respuesta.json()).detail || detalle; } catch (_) {}
+      throw new Error(detalle);
+    }
+    return respuesta.status === 204 ? null : respuesta.json();
+  });
+}
+
+function distanciaMetros(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const rad = (g) => (g * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLon = rad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function formatearDistancia(metros) {
+  const m = Number(metros);
+  if (!Number.isFinite(m)) return "—";
+  return m < 1000
+    ? `${Math.round(m)} m`
+    : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+}
+
+function esRutable(nodo) {
+  return Boolean(nodo && TIPOS_RUTABLES.has(nodo.tipo));
+}
+
+function rumbo(lat1, lon1, lat2, lon2) {
+  const rad = (g) => (g * Math.PI) / 180;
+  const y = Math.sin(rad(lon2 - lon1)) * Math.cos(rad(lat2));
+  const x =
+    Math.cos(rad(lat1)) * Math.sin(rad(lat2)) -
+    Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(rad(lon2 - lon1));
+  return (Math.atan2(y, x) * 180) / Math.PI;
+}
+
+function direccionCardinal(grados) {
+  const nombres = ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"];
+  return nombres[Math.round((((grados % 360) + 360) % 360) / 45) % 8];
+}
+
+function deltaAngulo(objetivo, actual) {
+  // Diferencia firmada en (-180, 180): positiva = girar a la derecha.
+  return ((objetivo - actual + 540) % 360) - 180;
+}
+
+function instruccionGiro(objetivo, actual) {
+  const delta = deltaAngulo(objetivo, actual);
+  const absoluto = Math.abs(delta);
+  if (absoluto <= 18) return "Sigue recto";
+  if (absoluto >= 155) return "Date la vuelta";
+  return delta > 0 ? "Gira a la derecha" : "Gira a la izquierda";
+}
+
+function minutosCaminata(metros) {
+  return Math.max(1, Math.round((Number(metros) / 1000) * MIN_POR_KM_CAMINATA));
+}
+
+function centroReferencia() {
+  return estado.miUbicacion || estado.ultimoClic
+    || { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng };
 }
 
 // --------------------------------------------------------------------- mapa
@@ -102,6 +255,8 @@ const capaNodos = L.markerClusterGroup({
 const capaFlexibles = L.layerGroup().addTo(mapa);
 const capaFeed = L.layerGroup().addTo(mapa);
 const capaRuta = L.layerGroup().addTo(mapa);
+const capaGuia = L.layerGroup().addTo(mapa);
+const capaYo = L.layerGroup().addTo(mapa);
 
 let marcadorOrigen = null, marcadorDestino = null, marcadorYo = null;
 let marcadoresWaypoints = [];
@@ -121,6 +276,7 @@ async function cargarDatos() {
     ]);
     estado.nodos = nodos; estado.tramos = tramos; estado.lineas = lineas;
     estado.flexibles = flexibles; estado.zonas = zonas;
+    indexarLineasPorNodo();
     dibujarRed();
     actualizarChips(estadoRed);
     pintarZonas();
@@ -128,6 +284,18 @@ async function cargarDatos() {
   } catch (error) {
     toast("No se pudo cargar el mapa: " + error.message, 6000, "error");
   }
+}
+
+function indexarLineasPorNodo() {
+  const mapaLineas = new Map();
+  for (const t of estado.tramos) {
+    if (t.modo !== "AUTOBUS" || !t.linea_nombre) continue;
+    for (const nodoId of [t.origen_id, t.destino_id]) {
+      if (!mapaLineas.has(nodoId)) mapaLineas.set(nodoId, new Map());
+      mapaLineas.get(nodoId).set(t.linea_id, { id: t.linea_id, nombre: t.linea_nombre });
+    }
+  }
+  estado.lineasPorNodo = mapaLineas;
 }
 
 function dibujarRed() {
@@ -144,8 +312,8 @@ function dibujarRed() {
       opacity: t.modo === "AUTOBUS" ? 0.8 : 0.4,
       dashArray: t.modo === "AUTOBUS" ? null : "4 6",
     }).addTo(capaTramos).bindPopup(
-      `<b>Tramo ${t.id}</b><br>${t.modo === "AUTOBUS" ? "Bus · " + (t.linea_nombre || "—") : "A pie"}<br>` +
-      `Tiempo: ${t.tiempo_base_min} min · Factor ${t.peso_dinamico}` +
+      `<b>Tramo ${t.id}</b><br>${t.modo === "AUTOBUS" ? "Bus · " + escapar(t.linea_nombre || "—") : "A pie"}<br>` +
+      `Tiempo: ${minutos(t.tiempo_base_min)} · Factor ${t.peso_dinamico}` +
       (t.nivel_riesgo_peatonal >= 3 ? `<br>⚠️ Riesgo peatonal ${t.nivel_riesgo_peatonal}/5` : "") +
       (t.pavimentado ? "" : "<br>🚧 Sin pavimento")
     );
@@ -154,21 +322,33 @@ function dibujarRed() {
     }
   }
 
-  const iconos = { PARADA_AUTOBUS: "🚏", ESQUINA: "🟦", PUNTO_INTERES: "⭐" };
   for (const n of estado.nodos) {
+    const info = tipoInfo(n.tipo);
+    const lineas = lineasDeNodo(n.id);
+    const chips = lineas.length
+      ? `<div class="popup-lineas">${lineas.slice(0, 4).map((l) =>
+          `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("")}</div>`
+      : "";
     L.marker([n.lat, n.lon], {
-      title: n.nombre,
-      icon: L.divIcon({ className: "pin", html: iconos[n.tipo] || "📍", iconSize: [20, 20] }),
+      title: nombreBase(n),
+      icon: L.divIcon({ className: "pin", html: info.icono, iconSize: [20, 20] }),
     }).addTo(capaNodos).bindPopup(
-      `<b>${escapar(n.nombre)}</b><br><small>${n.tipo}</small><br>` +
-      `<button onclick="usarNodo(${n.id})">Seleccionar</button>`
+      `<div class="popup-parada">` +
+      `<b>${escapar(nombreBase(n))}</b><br><small>${escapar(info.etiqueta)}</small>` +
+      chips +
+      `<div class="popup-acciones">` +
+      `<button type="button" onclick="usarNodo(${n.id}, 'origen')">Salir de aquí</button>` +
+      `<button type="button" onclick="usarNodo(${n.id}, 'destino')">Ir aquí</button>` +
+      `</div></div>`
     );
   }
 
   for (const f of estado.flexibles) {
     L.circleMarker([f.lat, f.lon], {
       radius: 7, color: "#B388FF", fillColor: "#B388FF", fillOpacity: 0.75,
-    }).addTo(capaFlexibles).bindPopup(`<b>${escapar(f.nombre)}</b><br><small>Parada “a la voz”</small>`);
+    }).addTo(capaFlexibles).bindPopup(
+      `<b>${escapar(f.nombre)}</b><br><small>Parada “a la voz” reportada por la comunidad</small>`
+    );
   }
 }
 
@@ -180,7 +360,7 @@ function pintarZonas() {
     const intensidad = Math.min(0.45, 0.12 + z.nivel_peligro * 0.06);
     capa.setStyle({ color: "#FF5252", weight: 1.5, fillColor: "#FF5252", fillOpacity: intensidad });
     capa.addTo(capaZonas).bindPopup(
-      `<b>${escapar(z.nombre)}</b><br><small>${z.tipo_riesgo} · riesgo ${z.nivel_peligro}/5</small>`
+      `<b>${escapar(z.nombre)}</b><br><small>${escapar(z.tipo_riesgo)} · riesgo ${z.nivel_peligro}/5</small>`
     );
   }
   const lista = $("zonas-lista");
@@ -196,51 +376,152 @@ function pintarZonas() {
     : `<p class="pista">No hay zonas de cuidado registradas.</p>`;
 }
 
-window.usarNodo = function (id) {
+// ----------------------------------------------------------------- selección
+window.usarNodo = function (id, para) {
   const n = estado.nodos.find((x) => x.id === id);
-  if (n) elegirPunto(n);
+  if (!n) return;
+  mapa.closePopup();
+  asignarPunto(para || (estado.origen ? "destino" : "origen"), n);
 };
 
-// ----------------------------------------------------------------- selección
-function elegirPunto(nodo) {
-  if (estado.modoSeleccion === "waypoint") {
-    agregarWaypoint(nodo);
-    return;
+function asignarPunto(para, nodo, opciones = {}) {
+  if (para === "waypoint") return agregarWaypoint(nodo);
+
+  if (para === "origen") {
+    if (estado.destino && estado.destino.id === nodo.id) {
+      estado.destino = null;
+      estado.destinoLugar = null;
+      toast("Ese punto era tu destino; ahora es el origen.");
+    }
+    estado.origen = nodo;
+  } else {
+    if (estado.origen && estado.origen.id === nodo.id) {
+      estado.origen = null;
+      toast("Ese punto era tu origen; ahora es el destino.");
+    }
+    estado.destino = nodo;
+    estado.destinoLugar = opciones.lugar || null;
   }
-  if (estado.origen && !estado.destino) estado.destino = nodo;
-  else { estado.origen = nodo; estado.destino = null; }
+
+  estado.modoSeleccion = null;
+  $("btn-add-waypoint").classList.remove("activo");
   pintarMarcadores();
   pintaSeleccion();
-  if (estado.origen && estado.destino) {
-    calcularRuta();
-  } else {
-    $("btn-calcular").disabled = true;
+  pintarDestinoLugar();
+  actualizarInicio();
+  actualizarEstadoPlan();
+
+  if (estado.origen && estado.destino) calcularRuta();
+  else {
     ocultarTarjetaRuta();
+    if (!estado.origen || !estado.destino) seleccionarPanel("mapa");
   }
+}
+
+/**
+ * El usuario eligió un lugar cotidiano (URU, Sabaneta…). No es un nodo del
+ * grafo: usamos la parada real más cercana como punto de bajada y recordamos
+ * el lugar para añadir el tramo final a pie ("camina N m hacia…").
+ */
+function elegirLugar(lugar, para) {
+  if (!lugar) return;
+  const paradas = (lugar.paradas || []).filter(esRutable);
+  if (!paradas.length) {
+    toast(
+      `No encontramos una parada registrada cerca de ${lugar.nombre}. Toca el mapa para buscar otra zona.`,
+      6500,
+      "error"
+    );
+    return;
+  }
+
+  if (para === "origen") {
+    // Jerarquía: primero el lugar, luego la parada donde realmente estás.
+    estado.selector.para = "origen";
+    estado.selector.lugarActivo = lugar;
+    estado.selector.items = paradas;
+    estado.selector.punto = { lat: lugar.lat, lon: lugar.lon };
+    estado.selector.lugares = [];
+    // Las paradas de un lugar pueden ser esquinas o paradas: mostramos todas.
+    estado.selector.filtro = "todas";
+    document.querySelectorAll(".chip-filtro").forEach((b) =>
+      b.classList.toggle("activo", b.dataset.filtro === "todas")
+    );
+    $("lb-titulo").textContent = `¿En qué parada de ${lugar.nombre} estás?`;
+    $("lb-contexto").textContent = "Elige la parada donde te vas a subir";
+    $("lb-subtitulo").textContent = `${paradas.length} parada(s) cerca de ${lugar.nombre}`;
+    $("lb-nota").textContent =
+      `Las distancias son desde ${lugar.nombre} hasta cada parada. ` +
+      "La primera es la más cercana.";
+    $("txt-buscar").value = "";
+    renderBusqueda();
+    return;
+  }
+
+  const sugerida = paradas[0];
+  asignarPunto("destino", sugerida, { lugar });
+  cerrarBuscador();
+  const faltanMetros = Number(sugerida.distancia_metros) ||
+    distanciaMetros(sugerida.lat, sugerida.lon, lugar.lat, lugar.lon);
+  if (!estado.origen) {
+    toast(
+      `Destino: ${lugar.nombre}. Bájate en ${nombreBase(sugerida)} y camina ${formatearDistancia(faltanMetros)}. Ahora elige de dónde sales.`,
+      7000,
+      "exito"
+    );
+  } else {
+    toast(
+      `Destino: ${lugar.nombre}. Bájate en ${nombreBase(sugerida)} y camina ${formatearDistancia(faltanMetros)}.`,
+      6500,
+      "exito"
+    );
+  }
+}
+window.elegirLugar = elegirLugar;
+
+
+// Compatibilidad con código previo: asigna al primer hueco libre.
+function elegirPunto(nodo) {
+  asignarPunto(!estado.origen ? "origen" : "destino", nodo);
+}
+
+function intercambiarPuntos() {
+  if (!estado.origen && !estado.destino) return toast("Todavía no elegiste paradas.");
+  [estado.origen, estado.destino] = [estado.destino, estado.origen];
+  // Un lugar no se puede convertir en origen: al intercambiar, el destino pasa
+  // a ser la parada real (y se avisa para que no parezca que se perdió).
+  if (estado.destinoLugar) {
+    estado.destinoLugar = null;
+    toast("Intercambiado. El lugar de destino ahora se usa como parada.");
+  }
+  pintarMarcadores();
+  pintaSeleccion();
+  pintarDestinoLugar();
+  actualizarInicio();
+  actualizarEstadoPlan();
+  if (estado.origen && estado.destino) calcularRuta();
+  else ocultarTarjetaRuta();
 }
 
 // -------------------------------------------------- paradas intermedias
 function activarModoWaypoint() {
   estado.modoSeleccion = estado.modoSeleccion === "waypoint" ? null : "waypoint";
   $("btn-add-waypoint").classList.toggle("activo", estado.modoSeleccion === "waypoint");
-  if (estado.modoSeleccion === "waypoint") {
-    toast("Toca el mapa para añadir una parada intermedia.");
-  }
+  if (estado.modoSeleccion === "waypoint") abrirSelector({ para: "waypoint" });
 }
 
 function agregarWaypoint(nodo) {
   if (estado.origen && estado.origen.id === nodo.id) return toast("Ese ya es el origen.");
   if (estado.destino && estado.destino.id === nodo.id) return toast("Ese ya es el destino.");
-  if (estado.origen && estado.destino && estado.waypoints.length >= 5) {
-    return toast("Máximo 5 paradas intermedias.");
-  }
   if (estado.waypoints.some((w) => w.id === nodo.id)) return toast("Esa parada ya es intermedia.");
+  if (estado.waypoints.length >= 5) return toast("Máximo 5 paradas intermedias.");
   estado.waypoints.push(nodo);
   estado.modoSeleccion = null;
   $("btn-add-waypoint").classList.remove("activo");
   pintarMarcadores();
   pintarWaypoints();
   if (estado.origen && estado.destino) calcularRuta();
+  else toast("Parada intermedia añadida.");
 }
 
 function quitarWaypoint(id) {
@@ -255,15 +536,248 @@ function pintarWaypoints() {
   const cont = $("waypoints-lista");
   cont.innerHTML = estado.waypoints.map((w, i) => `
     <span class="chip-waypoint">
-      ${i + 1}. ${escapar(w.nombre)}
+      ${i + 1}. ${escapar(nombreBase(w))}
       <button type="button" onclick="quitarWaypoint(${w.id})" title="Quitar" aria-label="Quitar intermedio">✕</button>
     </span>`).join("");
   cont.classList.toggle("oculto", estado.waypoints.length === 0);
 }
 
 function pintaSeleccion() {
-  $("sel-origen").textContent = estado.origen ? `${estado.origen.nombre} (${estado.origen.id})` : "Toca el mapa para elegir origen";
-  $("sel-destino").textContent = estado.destino ? `${estado.destino.nombre} (${estado.destino.id})` : "Toca de nuevo para elegir destino";
+  const ref = estado.miUbicacion || estado.ultimoClic;
+  const describir = (nodo, vacio) => {
+    if (!nodo) return vacio;
+    const info = tipoInfo(nodo.tipo);
+    let texto = nombreBase(nodo);
+    if (ref) texto += ` · a ${formatearDistancia(distanciaMetros(ref.lat, ref.lon, nodo.lat, nodo.lon))}`;
+    const lineas = lineasDeNodo(nodo.id);
+    if (lineas.length) texto += ` · ${lineas.slice(0, 2).map((l) => l.nombre).join(", ")}`;
+    return texto;
+  };
+  $("sel-origen").textContent = describir(estado.origen, "Elige tu parada de salida");
+  $("sel-destino").textContent = estado.destinoLugar
+    ? `${estado.destinoLugar.nombre} · bajada en ${nombreBase(estado.destino)}`
+    : describir(estado.destino, "Elige tu parada o lugar de llegada");
+  $("sel-origen").title = estado.origen ? `${nombreBase(estado.origen)} (${tipoInfo(estado.origen.tipo).etiqueta})` : "";
+  $("sel-destino").title = estado.destino ? `${nombreBase(estado.destino)} (${tipoInfo(estado.destino.tipo).etiqueta})` : "";
+}
+
+/**
+ * Refresca la jerarquía visual del panel de inicio:
+ *   - sin origen: botón grande "Usar mi ubicación";
+ *   - con origen: sugerencias de destinos y campos listos.
+ * Mantiene una sola acción principal por pantalla.
+ */
+function actualizarInicio() {
+  const hero = $("inicio-hero");
+  if (!hero) return;
+  // La tarjeta de paradas cercanas sustituye al hero: una sola acción principal.
+  hero.classList.toggle("oculto", Boolean(estado.origen) || estado.cercanos.length > 0);
+  $("cerca-card").classList.toggle("oculto", Boolean(estado.origen) || estado.cercanos.length === 0);
+  $("destino-sugerencias").classList.toggle("oculto", !estado.origen || Boolean(estado.destino));
+  if (estado.origen && !estado.destino) cargarLugaresDestacados();
+}
+
+function pintarDestinoLugar() {
+  const cont = $("destino-lugar");
+  if (!cont) return;
+  const lugar = estado.destinoLugar;
+  if (!lugar || !estado.destino) {
+    cont.classList.add("oculto");
+    cont.innerHTML = "";
+    return;
+  }
+  const distancia = Number(estado.destino.distancia_metros) ||
+    distanciaMetros(estado.destino.lat, estado.destino.lon, lugar.lat, lugar.lon);
+  cont.innerHTML =
+    `<span class="dl-icono" aria-hidden="true">${iconoLugar(lugar.tipo)}</span>` +
+    `<span class="dl-texto"><b>${escapar(lugar.nombre)}</b>` +
+    `<small>Bájate en ${escapar(nombreBase(estado.destino))} · camina ${formatearDistancia(distancia)} (${minutosCaminata(distancia)} min)</small></span>`;
+  cont.classList.remove("oculto");
+}
+
+function guardarLugares(lugares) {
+  for (const lugar of lugares || []) {
+    if (lugar && lugar.id) estado.lugares.set(lugar.id, lugar);
+  }
+}
+
+async function cargarLugaresDestacados(forzar = false) {
+  if (estado.lugaresCargados && !forzar) {
+    pintarSugerenciasDestino();
+    if (!$("lista-busqueda").classList.contains("oculto")) renderBusqueda();
+    return;
+  }
+  try {
+    const ref = estado.miUbicacion || estado.ultimoClic;
+    let uri = `/lugares?limite=8&radio_paradas=${RADIO_LUGARES}`;
+    if (ref) uri += `&lat=${ref.lat}&lon=${ref.lon}`;
+    const lugares = await pedirJson(uri);
+    guardarLugares(lugares);
+    estado.lugaresCargados = true;
+    pintarSugerenciasDestino();
+    if (!$("lista-busqueda").classList.contains("oculto")) renderBusqueda();
+  } catch (_) {
+    // Las sugerencias son una ayuda, no bloquean el flujo principal.
+    $("destino-sugerencias").classList.add("oculto");
+  }
+}
+
+function pintarSugerenciasDestino() {
+  const cont = $("destino-sugerencias");
+  if (!cont) return;
+  const lugares = [...estado.lugares.values()]
+    .filter((l) => l.id !== estado.destinoLugar?.id)
+    .filter((l) => {
+      // No sugerimos un lugar cuya parada de bajada sea la misma de salida:
+      // sería un viaje en círculo y confunde más que ayuda.
+      const parada = (l.paradas || [])[0];
+      return !(estado.origen && parada && parada.id === estado.origen.id);
+    })
+    .slice(0, 4);
+  if (!lugares.length || !estado.origen || estado.destino) {
+    cont.classList.add("oculto");
+    cont.innerHTML = "";
+    return;
+  }
+  cont.innerHTML =
+    `<span class="ds-titulo">Destinos frecuentes</span>` +
+    lugares.map((l) => {
+      const parada = (l.paradas || [])[0];
+      const extra = parada
+        ? `Bájate en ${escapar(nombreBase(parada))} · ${formatearDistancia(parada.distancia_metros)} a pie`
+        : "Sin parada registrada cerca";
+      return `<button class="chip-lugar" type="button" onclick="elegirLugarPorId('${escapar(l.id)}','destino')">` +
+        `<span class="cl-ico" aria-hidden="true">${iconoLugar(l.tipo)}</span>` +
+        `<span class="cl-texto"><b>${escapar(l.nombre)}</b><small>${extra}</small></span>` +
+        `</button>`;
+    }).join("");
+  cont.classList.remove("oculto");
+}
+
+window.elegirLugarPorId = async function (id, para) {
+  const destino = para || estado.selector.para || "destino";
+  let lugar = estado.lugares.get(id);
+  if (!lugar) {
+    try {
+      // El id suele llevar guiones ("paseo-ciencias"), pero el buscador
+      // compara palabras. Lo convertimos a texto antes de consultar.
+      const consulta = String(id).replace(/[-_]+/g, " ");
+      const encontrados = await pedirJson(
+        `/lugares?texto=${encodeURIComponent(consulta)}&limite=8`
+      );
+      guardarLugares(encontrados);
+      lugar = encontrados.find((l) => l.id === id) || encontrados[0];
+    } catch (error) {
+      toast("No se pudo cargar el lugar: " + error.message, 4000, "error");
+      return;
+    }
+  }
+  if (!lugar) return;
+  elegirLugar(lugar, destino);
+};
+
+/**
+ * Tarjeta jerárquica de paradas cercanas. La más próxima va grande y con dos
+ * acciones; las demás quedan en un botón compacto ("ver otras").
+ */
+function mostrarCercaCard(nodos, ref) {
+  const cont = $("cerca-card");
+  if (!cont) return;
+  const rutables = (nodos || []).filter(esRutable);
+  if (!rutables.length) {
+    cont.classList.add("oculto");
+    cont.innerHTML = "";
+    estado.cercanos = [];
+    return;
+  }
+  const centro = ref || estado.miUbicacion || estado.ultimoClic;
+  const conDistancia = rutables.map((n) => ({
+    nodo: n,
+    distancia: centro
+      ? distanciaMetros(centro.lat, centro.lon, n.lat, n.lon)
+      : Number(n.distancia_metros) || Infinity,
+  })).sort((a, b) => a.distancia - b.distancia);
+  estado.cercanos = conDistancia.map(({ nodo }) => nodo);
+  const principal = conDistancia[0];
+  const lejos = principal.distancia > 250;
+  const lineas = lineasDeNodo(principal.nodo.id);
+  const chips = lineas.slice(0, 3).map((l) =>
+    `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("");
+  const precision = estado.precisionUbicacion
+    ? ` · ±${Math.round(estado.precisionUbicacion)} m`
+    : "";
+
+  cont.innerHTML =
+    `<div class="cc-cab">` +
+      `<span class="cc-eyebrow">${lejos ? "Estás lejos de la parada" : "Estás cerca de la parada"}</span>` +
+      `<span class="cc-dist">${formatearDistancia(principal.distancia)}${precision} · 🚶 ${minutosCaminata(principal.distancia)} min</span>` +
+    `</div>` +
+    `<div class="cc-parada">` +
+      `<span class="cc-ico" aria-hidden="true">🚏</span>` +
+      `<span class="cc-info"><b>${escapar(nombreBase(principal.nodo))}</b>` +
+      `${chips ? `<span class="cc-lineas">${chips}</span>` : ""}</span>` +
+    `</div>` +
+    `<div class="cc-acciones">` +
+      `<button class="btn primario" type="button" onclick="elegirParadaBuscador(${principal.nodo.id}, 'origen')">` +
+        `${lejos ? "🚏 Salgo desde esta parada" : "✅ Estoy en esta parada"}</button>` +
+      `<button class="btn secundario" type="button" onclick="caminarAParada(${principal.nodo.id})">🧭 Guíame</button>` +
+    `</div>` +
+    (conDistancia.length > 1
+      ? `<button class="cc-otras" type="button" onclick="verParadasCercanas()">Ver otras ${conDistancia.length - 1} parada(s) cerca ›</button>`
+      : "");
+  cont.classList.remove("oculto");
+}
+
+window.verParadasCercanas = function () {
+  const ref = estado.miUbicacion || estado.ultimoClic;
+  abrirSelector({
+    para: "origen",
+    punto: ref,
+    items: estado.cercanos,
+    desdeMapa: true,
+  });
+};
+
+window.caminarAParada = function (id) {
+  const nodo = estado.nodos.find((n) => n.id === id) ||
+    estado.cercanos.find((n) => n.id === id) ||
+    (estado.selector.items || []).find((n) => n.id === id);
+  if (!nodo) return;
+  cerrarBuscador();
+  iniciarCaminata({
+    lat: nodo.lat,
+    lon: nodo.lon,
+    nombre: nombreBase(nodo),
+    tipo: "parada",
+    alLlegar: () => {
+      asignarPunto("origen", nodo);
+      toast(`Origen: ${nombreBase(nodo)}. Ahora elige a dónde vas.`, 4500, "exito");
+      if (!estado.destino) abrirSelector({ para: "destino" });
+    },
+  });
+};
+
+function actualizarEstadoPlan() {
+  const tieneOrigen = Boolean(estado.origen);
+  const tieneDestino = Boolean(estado.destino);
+  $("pp-1").classList.toggle("activo", !tieneOrigen);
+  $("pp-1").classList.toggle("hecho", tieneOrigen);
+  $("pp-2").classList.toggle("activo", tieneOrigen && !tieneDestino);
+  $("pp-2").classList.toggle("hecho", tieneDestino);
+  $("pp-3").classList.toggle("activo", tieneOrigen && tieneDestino);
+  $("pp-3").classList.toggle("hecho", Boolean(estado.ruta));
+  $("btn-calcular").disabled = !(tieneOrigen && tieneDestino);
+
+  const pista = $("pista-plan");
+  if (!tieneOrigen) {
+    pista.innerHTML = estado.cercanos.length
+      ? "Toca <b>Salgo desde esta parada</b> o elige otra parada cercana."
+      : "Toca <b>Usar mi ubicación</b> y te mostraremos la parada más cercana.";
+  } else if (!tieneDestino) {
+    pista.innerHTML = "Elige a dónde vas. Si es un lugar (URU, Sabaneta…), te diremos en qué parada bajarte y cuánto caminar.";
+  } else {
+    pista.innerHTML = `Listo: <b>${escapar(nombreBase(estado.origen))}</b> → <b>${escapar(estado.destinoLugar ? estado.destinoLugar.nombre : nombreBase(estado.destino))}</b>.`;
+  }
 }
 
 function pintarMarcadores() {
@@ -271,37 +785,71 @@ function pintarMarcadores() {
   if (marcadorDestino) { mapa.removeLayer(marcadorDestino); marcadorDestino = null; }
   marcadoresWaypoints.forEach((m) => mapa.removeLayer(m));
   marcadoresWaypoints = [];
-  if (estado.origen) marcadorOrigen = L.marker([estado.origen.lat, estado.origen.lon], { icon: iconoOrigen, zIndexOffset: 600 }).addTo(mapa).bindPopup("Origen");
-  if (estado.destino) marcadorDestino = L.marker([estado.destino.lat, estado.destino.lon], { icon: iconoDestino, zIndexOffset: 600 }).addTo(mapa).bindPopup("Destino");
+  if (estado.origen) {
+    marcadorOrigen = L.marker([estado.origen.lat, estado.origen.lon], { icon: iconoOrigen, zIndexOffset: 600 })
+      .addTo(mapa).bindPopup(`<b>Origen</b><br>${escapar(nombreBase(estado.origen))}`);
+  }
+  if (estado.destino) {
+    marcadorDestino = L.marker([estado.destino.lat, estado.destino.lon], { icon: iconoDestino, zIndexOffset: 600 })
+      .addTo(mapa).bindPopup(`<b>Destino</b><br>${escapar(nombreBase(estado.destino))}`);
+  }
   estado.waypoints.forEach((w, i) => {
     marcadoresWaypoints.push(
       L.marker([w.lat, w.lon], { icon: iconoWaypoint, zIndexOffset: 580 })
-        .addTo(mapa).bindPopup(`Intermedio ${i + 1}: ${escapar(w.nombre)}`)
+        .addTo(mapa).bindPopup(`Intermedio ${i + 1}: ${escapar(nombreBase(w))}`)
     );
   });
 }
 
-function pintarMiUbicacion(lat, lon) {
-  if (marcadorYo) mapa.removeLayer(marcadorYo);
-  marcadorYo = L.marker([lat, lon], { icon: iconoYo, zIndexOffset: 500 }).addTo(mapa).bindPopup("Estás aquí");
+function pintarMiUbicacion(lat, lon, precision) {
+  capaYo.clearLayers();
+  marcadorYo = L.marker([lat, lon], { icon: iconoYo, zIndexOffset: 500 })
+    .addTo(capaYo).bindPopup(`Estás aquí${precision ? ` (±${Math.round(precision)} m)` : ""}`);
+  if (precision && precision > 0) {
+    L.circle([lat, lon], {
+      radius: Math.min(precision, 250),
+      color: "#29B6F6", weight: 1, fillColor: "#29B6F6", fillOpacity: 0.12,
+    }).addTo(capaYo);
+  }
 }
 
+// ------------------------------------------- tocar el mapa = paradas cerca
 mapa.on("click", async (evento) => {
   estado.ultimoClic = { lat: evento.latlng.lat, lon: evento.latlng.lng };
+  const para = !estado.origen ? "origen" : (!estado.destino ? "destino" : "destino");
+  abrirSelector({
+    para,
+    punto: estado.ultimoClic,
+    desdeMapa: true,
+    items: [],
+    cargando: true,
+  });
   try {
-    const nodo = await pedirJson(
-      `/nodo-cercano?lat=${evento.latlng.lat}&lon=${evento.latlng.lng}&radio_metros=${RADIO_BUSQUEDA_METROS}`
+    const nodos = await pedirJson(
+      `/nodos-cercanos?lat=${evento.latlng.lat}&lon=${evento.latlng.lng}` +
+      `&radio_metros=${RADIO_PARADAS_CERCANAS}&limite=10`
     );
-    elegirPunto(nodo);
-  } catch {
-    toast("No hay parada cerca de ese punto.", 4000);
+    if (nodos.length) {
+      estado.selector.items = nodos;
+      $("lb-subtitulo").textContent = `Paradas cerca de este punto (${nodos.length})`;
+      renderBusqueda();
+    } else {
+      estado.selector.items = [];
+      $("lb-subtitulo").textContent = "Sin paradas cerca de este punto";
+      renderBusqueda();
+    }
+  } catch (error) {
+    estado.selector.items = null;
+    toast("No se pudieron cargar las paradas cercanas: " + error.message, 5000, "error");
+    renderBusqueda();
   }
 });
 
 // ------------------------------------------------------------ rutas y tarifa
 async function calcularRuta() {
   if (!estado.origen || !estado.destino) {
-    toast("Elige origen y destino en el mapa.");
+    toast("Elige primero tu origen y tu destino.");
+    actualizarEstadoPlan();
     return;
   }
   capaRuta.clearLayers();
@@ -320,11 +868,13 @@ async function calcularRuta() {
       }),
     });
     estado.ruta = datos;
+    estado.guia = { pasos: construirPasos(datos), indice: 0 };
     dibujarRuta(datos);
     pintaRuta(datos);
     seleccionarPanel("rutas");
-    $("hoja").classList.add("compacta");
-    mostrarTarjetaRuta(datos);
+    $("hoja").classList.remove("compacta");
+    ocultarTarjetaRuta();
+    actualizarEstadoPlan();
   } catch (error) {
     toast("Sin ruta: " + error.message, 6000, "error");
   }
@@ -332,8 +882,8 @@ async function calcularRuta() {
 
 function dibujarRuta(datos) {
   capaRuta.clearLayers();
-  datos.tramos_ruta.forEach((t) => {
-    if (t.coords.length < 2) return;
+  (datos.tramos_ruta || []).forEach((t) => {
+    if (!t.coords || t.coords.length < 2) return;
     const color = t.modo === "AUTOBUS" ? colorLinea(t.linea_id) : COLOR_PIE;
     L.polyline(t.coords, { color, weight: 6, opacity: 0.92 }).addTo(capaRuta);
     if ((t.nivel_peligro_zona || 0) >= 4) {
@@ -341,32 +891,281 @@ function dibujarRuta(datos) {
     }
   });
   const capas = capaRuta.getLayers();
+  if (estado.destinoLugar && estado.destino) {
+    const lugar = estado.destinoLugar;
+    L.polyline(
+      [[estado.destino.lat, estado.destino.lon], [lugar.lat, lugar.lon]],
+      { color: "#00E676", weight: 4, opacity: 0.85, dashArray: "2 8" }
+    ).addTo(capaRuta);
+    L.marker([lugar.lat, lugar.lon], {
+      icon: L.divIcon({ className: "pin lugar", html: "🏁", iconSize: [24, 24] }),
+      zIndexOffset: 700,
+    }).addTo(capaRuta).bindPopup(
+      `<b>${escapar(lugar.nombre)}</b><br>` +
+      `<small>Bájate en ${escapar(nombreBase(estado.destino))} y camina ` +
+      `${formatearDistancia(estado.destino.distancia_metros || 0)}.</small>`
+    );
+  }
   if (capas.length) {
     try { mapa.fitBounds(capaRuta.getBounds(), { padding: [40, 40] }); } catch (_) {}
   }
 }
 
-function pintaRuta(datos) {
-  const avisos = (datos.advertencias || []).map((a) => `<div class="aviso">⚠️ ${escapar(a)}</div>`);
-  if (datos.perfil === "segura" && avisos.length === 0) {
-    avisos.push(`<div class="nota-segura">🛡️ Ruta sin zonas de cuidado (riesgo máximo ${datos.nivel_riesgo_max}/5).</div>`);
+// Agrupa tramos consecutivos del mismo modo/línea en "tramos del viaje".
+function construirPasos(datos) {
+  const tramos = (datos.tramos_ruta || []).filter((t) => t.coords && t.coords.length >= 2);
+  if (!tramos.length) {
+    return [{
+      icono: "📍",
+      titulo: "Partida y llegada en el mismo punto",
+      detalle: "No hay tramos que recorrer.",
+      meta: "",
+      coords: [],
+      modo: "PIE",
+    }];
   }
-  $("advertencias").innerHTML = avisos.join("");
 
-  const pasos = datos.tramos_ruta.map((t) => {
-    if (t.modo === "AUTOBUS") {
-      const tarifa = t.tarifa_bolivares != null ? ` · ${t.tarifa_bolivares.toFixed(2)} Bs` : "";
-      return `<li>🚌 Sube a la línea <b>${escapar(t.linea_nombre || "—")}</b>${tarifa}</li>`;
+  const grupos = [];
+  for (const t of tramos) {
+    const ultimo = grupos[grupos.length - 1];
+    const mismoGrupo = ultimo
+      && ultimo.modo === t.modo
+      && (t.modo === "PIE" || ultimo.linea_id === t.linea_id);
+    if (mismoGrupo) {
+      ultimo.tramos.push(t);
+      ultimo.coords.push(...t.coords.slice(1));
+    } else {
+      grupos.push({ modo: t.modo, linea_id: t.linea_id, linea_nombre: t.linea_nombre, tramos: [t], coords: [...t.coords] });
     }
-    return `<li>🚶 Camina hasta la próxima parada</li>`;
+  }
+
+  const pasos = grupos.map((g) => {
+    const inicioId = g.tramos[0].origen_id ?? null;
+    const finId = g.tramos[g.tramos.length - 1].destino_id ?? null;
+    const finNombre = finId != null
+      ? nombreNodo(finId)
+      : (g.modo === "PIE" ? "tu destino" : "la próxima parada");
+    const inicioNombre = inicioId != null
+      ? nombreNodo(inicioId)
+      : (g.modo === "AUTOBUS" ? "la parada de origen" : "tu ubicación");
+    let distancia = g.tramos.reduce((s, t) => s + (Number(t.distancia_metros) || 0), 0);
+    if (!distancia) distancia = distanciaPolilinea(g.coords);
+    const tiempo = g.tramos.reduce((s, t) => s + (Number(t.tiempo_base_min) || 0), 0);
+    // Un solo pasaje por abordaje: los tramos consecutivos de la misma línea
+    // comparten tarifa (el backend ya no la suma por tramo). Si el grupo
+    // empieza con un tramo sin tarifa, buscamos la primera conocida.
+    const tarifa = g.modo === "AUTOBUS"
+      ? Number((g.tramos.find((t) => Number(t.tarifa_bolivares) > 0) || {}).tarifa_bolivares || 0)
+      : 0;
+
+    if (g.modo === "AUTOBUS") {
+      return {
+        icono: "🚌",
+        titulo: `Toma la línea ${g.linea_nombre || "de bus"}`,
+        detalle: `Sube en ${inicioNombre}. Bájate en ${finNombre}.`,
+        meta: [tiempo ? `≈ ${minutos(tiempo)}` : null, tarifa ? formatearBs(tarifa) : null]
+          .filter(Boolean).join(" · "),
+        coords: g.coords,
+        modo: g.modo,
+        linea_id: g.linea_id,
+        bajada: finNombre,
+        bajadaId: finId,
+        destinoNombre: finNombre,
+      };
+    }
+    return {
+      icono: "🚶",
+      titulo: distancia ? `Camina ${formatearDistancia(distancia)}` : "Camina",
+      detalle: `Hacia ${finNombre}.`,
+      meta: [tiempo ? `≈ ${minutos(tiempo)}` : null, "a pie"].filter(Boolean).join(" · "),
+      coords: g.coords,
+      modo: g.modo,
+      destinoNombre: finNombre,
+    };
   });
-  $("ruta-resumen").innerHTML =
-    `<b>${escapar(estado.origen.nombre)}</b> → <b>${escapar(estado.destino.nombre)}</b><br>` +
-    `⏱️ Tiempo: <b>${minutos(datos.distancia_total_min)}</b>` +
-    (datos.tarifa_total_bolivares != null ? ` · 💵 Tarifa: <b>${datos.tarifa_total_bolivares.toFixed(2)} Bs</b>` : "") +
-    `<br><small>Perfil: ${datos.perfil === "segura" ? "🛡️ Más Segura" : "⚡ Más Rápida"} · riesgo máx ${datos.nivel_riesgo_max}/5</small>`;
-  $("ruta-pasos").innerHTML = pasos.length ? pasos.join("") : "<li>Partida y llegada en el mismo punto</li>";
+
+  // El backend enruta hasta una parada. Si el usuario eligió un LUGAR
+  // (URU, Sabaneta…), añadimos el tramo final a pie y decimos exactamente
+  // dónde bajarse. Así la guía no termina en una parada sin contexto.
+  const lugar = estado.destinoLugar;
+  if (lugar && estado.destino) {
+    const parada = estado.destino;
+    const caminata = Number(parada.distancia_metros) ||
+      distanciaMetros(parada.lat, parada.lon, lugar.lat, lugar.lon);
+    const ultimoPaso = pasos[pasos.length - 1];
+    if (ultimoPaso && ultimoPaso.modo === "AUTOBUS") {
+      ultimoPaso.bajada = nombreBase(parada);
+      ultimoPaso.caminataFinal = caminata;
+      ultimoPaso.lugarNombre = lugar.nombre;
+    }
+    pasos.push({
+      icono: "🚶",
+      titulo: `Camina ${formatearDistancia(caminata)} hacia ${lugar.nombre}`,
+      detalle: `Bájate en ${nombreBase(parada)} y camina ${formatearDistancia(caminata)} hacia ${lugar.nombre}.`,
+      meta: `≈ ${minutosCaminata(caminata)} min · a pie`,
+      coords: [[parada.lat, parada.lon], [lugar.lat, lugar.lon]],
+      modo: "PIE",
+      destinoNombre: lugar.nombre,
+      esCaminataFinal: true,
+    });
+    pasos.push({
+      icono: "🏁",
+      titulo: `Llegaste a ${lugar.nombre}`,
+      detalle: `Bájate en ${nombreBase(parada)}. Fin del recorrido.`,
+      meta: lugar.referencia || "",
+      coords: [],
+      modo: "FIN",
+      destinoNombre: lugar.nombre,
+    });
+    return pasos;
+  }
+
+  if (estado.destino) {
+    pasos.push({
+      icono: "🏁",
+      titulo: `Llegaste a ${nombreBase(estado.destino)}`,
+      detalle: "Fin del recorrido. Revisa que sea la parada correcta.",
+      meta: "",
+      coords: [],
+      modo: "FIN",
+      destinoNombre: nombreBase(estado.destino),
+    });
+  }
+  return pasos;
 }
+
+function distanciaPolilinea(coords) {
+  let total = 0;
+  for (let i = 1; i < coords.length; i++) {
+    total += distanciaMetros(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+  }
+  return total;
+}
+
+function pintaRuta(datos) {
+  // Los avisos son importantes, pero no deben tapar la indicación principal.
+  // En móvil se muestran como un resumen plegable de una sola línea.
+  const listaAvisos = datos.advertencias || [];
+  if (listaAvisos.length) {
+    const avisos = listaAvisos.map((a) => `<div class="aviso">⚠️ ${escapar(a)}</div>`);
+    $("advertencias").innerHTML =
+      `<details class="avisos-ruta">` +
+      `<summary>⚠️ ${listaAvisos.length} aviso${listaAvisos.length === 1 ? "" : "s"} de seguridad</summary>` +
+      `<div class="avisos-cuerpo">${avisos.join("")}</div>` +
+      `</details>`;
+  } else if (datos.perfil === "segura") {
+    $("advertencias").innerHTML =
+      `<div class="nota-segura">🛡️ Ruta sin zonas de cuidado (riesgo máximo ${datos.nivel_riesgo_max}/5).</div>`;
+  } else {
+    $("advertencias").innerHTML = "";
+  }
+
+  const pie = (datos.tramos_ruta || [])
+    .filter((t) => t.modo === "PIE")
+    .reduce((s, t) => s + (Number(t.distancia_metros) || 0), 0);
+  const bus = (datos.tramos_ruta || [])
+    .filter((t) => t.modo === "AUTOBUS")
+    .reduce((s, t) => s + (Number(t.distancia_metros) || 0), 0);
+  const recorrido = [
+    pie ? `🚶 ${formatearDistancia(pie)} a pie` : null,
+    bus ? `🚌 ${formatearDistancia(bus)} en bus` : null,
+  ].filter(Boolean).join(" · ");
+
+  const nombreDestino = estado.destinoLugar
+    ? estado.destinoLugar.nombre
+    : nombreBase(estado.destino);
+  $("ruta-resumen").innerHTML =
+    `<b>${escapar(nombreBase(estado.origen))}</b> → <b>${escapar(nombreDestino)}</b><br>` +
+    `⏱️ Tiempo total: <b>${minutos(datos.distancia_total_min)}</b>` +
+    (datos.tarifa_total_bolivares != null ? ` · 💵 ${formatearBs(datos.tarifa_total_bolivares)}` : "") +
+    (recorrido ? `<br><small>${recorrido}</small>` : "") +
+    `<br><small>Perfil: ${datos.perfil === "segura" ? "🛡️ Más segura" : "⚡ Más rápida"} · riesgo máx ${datos.nivel_riesgo_max}/5</small>`;
+
+  const pasos = construirPasos(datos);
+  const ultimoBus = [...pasos].reverse().find((p) => p.modo === "AUTOBUS" && p.bajada);
+  const caminataFinal = pasos.find((p) => p.esCaminataFinal);
+  const contBajada = $("ruta-bajada");
+  if (estado.destinoLugar && (ultimoBus || caminataFinal)) {
+    const distancia = caminataFinal
+      ? (Number(estado.destino?.distancia_metros) ||
+        distanciaMetros(estado.destino.lat, estado.destino.lon, estado.destinoLugar.lat, estado.destinoLugar.lon))
+      : 0;
+    contBajada.innerHTML =
+      `<div class="rb-eyebrow">${ultimoBus ? "🚌 Bájate en esta parada" : "🚶 Todo el trayecto es a pie"}</div>` +
+      (ultimoBus ? `<div class="rb-parada">${escapar(ultimoBus.bajada)}</div>` : "") +
+      `<div class="rb-caminata">🚶 Camina <b>${formatearDistancia(distancia)}</b> hacia <b>${escapar(estado.destinoLugar.nombre)}</b></div>`;
+    contBajada.classList.remove("oculto");
+  } else if (ultimoBus) {
+    contBajada.innerHTML =
+      `<div class="rb-eyebrow">🚌 Bájate en esta parada</div>` +
+      `<div class="rb-parada">${escapar(ultimoBus.bajada)}</div>` +
+      `<div class="rb-caminata">Ahí termina tu viaje en bus.</div>`;
+    contBajada.classList.remove("oculto");
+  } else {
+    contBajada.classList.add("oculto");
+    contBajada.innerHTML = "";
+  }
+
+  const detalle = $("detalle-pasos");
+  if (detalle) {
+    const resumen = detalle.querySelector("summary");
+    if (resumen) resumen.textContent = `Ver los ${pasos.length} pasos del viaje`;
+  }
+
+  $("ruta-pasos").innerHTML = pasos.map((p, i) => `
+    <li class="paso-ruta ${p.modo === "AUTOBUS" ? "en-bus" : ""}">
+      <span class="paso-ruta-icono" aria-hidden="true">${p.icono}</span>
+      <span class="paso-ruta-texto">
+        <b>${i + 1}. ${escapar(p.titulo)}</b>
+        <span>${escapar(p.detalle)}</span>
+        ${p.meta ? `<small>${escapar(p.meta)}</small>` : ""}
+        ${p.modo === "PIE" && p.coords && p.coords.length >= 2
+          ? `<button class="paso-accion" type="button" onclick="guiarPasoRuta(${i})">🧭 Guíame caminando</button>`
+          : ""}
+      </span>
+    </li>`).join("");
+}
+
+window.guiarPasoRuta = function (indice) {
+  if (!estado.ruta) return;
+  const pasos = construirPasos(estado.ruta);
+  const paso = pasos[indice];
+  if (!paso || !paso.coords || paso.coords.length < 2) return;
+  const [lat, lon] = paso.coords[paso.coords.length - 1];
+  iniciarCaminata({
+    lat, lon,
+    nombre: paso.destinoNombre || paso.titulo,
+    tipo: paso.esCaminataFinal ? "lugar" : "parada",
+    alLlegar: () => {
+      if (estado.guia.pasos[indice + 1]) {
+        estado.guia.indice = Math.min(indice + 1, estado.guia.pasos.length - 1);
+        pintarGuia();
+      }
+    },
+  });
+};
+
+window.guiarTramoFinal = function () {
+  const pasos = construirPasos(estado.ruta || {});
+  const paso = [...pasos].reverse().find((p) => p.esCaminataFinal);
+  if (!paso) {
+    if (estado.destino) caminarAParada(estado.destino.id);
+    return;
+  }
+  const [lat, lon] = paso.coords[paso.coords.length - 1];
+  iniciarCaminata({
+    lat, lon,
+    nombre: estado.destinoLugar?.nombre || paso.destinoNombre,
+    tipo: "lugar",
+    alLlegar: () => {
+      if (estado.guia.pasos.length) {
+        estado.guia.indice = estado.guia.pasos.length - 1;
+        abrirGuia();
+        pintarGuia();
+      }
+    },
+  });
+};
 
 async function estimarEta() {
   if (!estado.origen || !estado.destino) return toast("Elige origen y destino primero.");
@@ -381,6 +1180,364 @@ async function estimarEta() {
   }
 }
 
+// ---------------------------------------------------------- guía paso a paso
+function abrirGuia() {
+  if (!estado.ruta) return toast("Primero calcula una ruta.");
+  estado.guia = { pasos: construirPasos(estado.ruta), indice: 0 };
+  $("guia").classList.remove("oculto");
+  document.body.classList.add("guia-abierta");
+  $("guia-lista").scrollTop = 0;
+  pintarGuia();
+}
+
+function cerrarGuia() {
+  $("guia").classList.add("oculto");
+  document.body.classList.remove("guia-abierta");
+  capaGuia.clearLayers();
+  estado.capaGuiaActual = null;
+}
+
+function moverPaso(delta) {
+  const total = estado.guia.pasos.length;
+  const nuevo = estado.guia.indice + delta;
+  if (nuevo < 0 || nuevo >= total) return;
+  estado.guia.indice = nuevo;
+  pintarGuia();
+}
+
+function irAPaso(indice) {
+  estado.guia.indice = indice;
+  pintarGuia();
+}
+
+function pintarGuia() {
+  const pasos = estado.guia.pasos;
+  if (!pasos.length) return;
+  const indice = Math.min(estado.guia.indice, pasos.length - 1);
+  const paso = pasos[indice];
+  const esBus = paso.modo === "AUTOBUS";
+  const esPie = paso.modo === "PIE" && Array.isArray(paso.coords) && paso.coords.length >= 2;
+
+  $("guia-progreso").textContent = `Paso ${indice + 1} de ${pasos.length}`;
+  $("guia-barra-fill").style.width = `${((indice + 1) / pasos.length) * 100}%`;
+  $("guia-icono").textContent = paso.icono;
+  $("guia-instruccion").textContent = paso.titulo;
+  $("guia-detalle").textContent = paso.detalle;
+  $("guia-meta").textContent = paso.meta || "";
+
+  const restanteTexto = estimarRestante(pasos, indice);
+  $("guia-cercania").textContent = restanteTexto;
+
+  $("btn-paso-anterior").disabled = indice === 0;
+  $("btn-paso-siguiente").textContent = indice === pasos.length - 1 ? "Finalizar" : "Siguiente →";
+
+  // En el bus, la indicación clave es dónde bajarse. En un tramo a pie, el
+  // botón grande lleva al modo brújula.
+  const contBajada = $("guia-bajada");
+  if (esBus && paso.bajada) {
+    contBajada.innerHTML =
+      `<div class="gb-eyebrow">🚌 Bájate en esta parada</div>` +
+      `<div class="gb-parada">${escapar(paso.bajada)}</div>` +
+      (paso.caminataFinal
+        ? `<div class="gb-caminata">Luego camina <b>${formatearDistancia(paso.caminataFinal)}</b> hacia <b>${escapar(paso.lugarNombre)}</b>.</div>`
+        : "");
+    contBajada.classList.remove("oculto");
+  } else {
+    contBajada.classList.add("oculto");
+    contBajada.innerHTML = "";
+  }
+
+  const btnCaminar = $("btn-guiar-caminando");
+  btnCaminar.classList.toggle("oculto", !esPie);
+  if (esPie) {
+    btnCaminar.textContent = paso.esCaminataFinal
+      ? "🧭 Guíame al destino"
+      : "🧭 Guíame caminando";
+  }
+
+  $("guia-lista").innerHTML = pasos.map((p, i) => `
+    <li class="guia-item ${i === indice ? "actual" : ""} ${i < indice ? "hecho" : ""}">
+      <button type="button" onclick="irAPaso(${i})">
+        <span class="guia-item-icono">${i < indice ? "✓" : p.icono}</span>
+        <span class="guia-item-texto"><b>${escapar(p.titulo)}</b><small>${escapar(p.detalle)}</small></span>
+      </button>
+    </li>`).join("");
+
+  // Resalta en el mapa el tramo del paso actual y acerca la vista.
+  capaGuia.clearLayers();
+  if (paso.coords && paso.coords.length >= 2) {
+    const color = paso.modo === "AUTOBUS" ? colorLinea(paso.linea_id) : "#00E676";
+    L.polyline(paso.coords, { color, weight: 8, opacity: 0.95 }).addTo(capaGuia);
+    L.polyline(paso.coords, { color: "#FFFFFF", weight: 2, opacity: 0.55, dashArray: "1 10" }).addTo(capaGuia);
+    try { mapa.fitBounds(L.polyline(paso.coords).getBounds(), { padding: [50, 50], maxZoom: 16 }); } catch (_) {}
+  }
+
+  const itemActivo = $("guia-lista").querySelector(".guia-item.actual");
+  if (itemActivo) itemActivo.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function estimarRestante(pasos, indice) {
+  let total = 0;
+  for (let i = indice; i < pasos.length; i++) {
+    const m = /([\d.,]+)\s*min/.exec(pasos[i].meta || "");
+    if (m) total += Number(m[1].replace(",", "."));
+  }
+  const partes = [];
+  if (total) partes.push(`Te faltan ≈ ${minutos(total)}`);
+  if (estado.miUbicacion && pasos[indice].coords && pasos[indice].coords.length) {
+    const [lat, lon] = pasos[indice].coords[0];
+    const d = distanciaMetros(estado.miUbicacion.lat, estado.miUbicacion.lon, lat, lon);
+    partes.push(`estás a ${formatearDistancia(d)} del inicio de este paso`);
+  }
+  return partes.join(" · ");
+}
+
+function guiarPasoActual() {
+  const paso = estado.guia.pasos[estado.guia.indice];
+  if (!paso || !Array.isArray(paso.coords) || paso.coords.length < 2) {
+    return toast("Este paso no tiene un recorrido caminable.");
+  }
+  const [lat, lon] = paso.coords[paso.coords.length - 1];
+  iniciarCaminata({
+    lat,
+    lon,
+    nombre: paso.destinoNombre || paso.titulo,
+    tipo: paso.esCaminataFinal ? "lugar" : "parada",
+    alLlegar: () => {
+      if (estado.guia.indice < estado.guia.pasos.length - 1) {
+        estado.guia.indice += 1;
+        pintarGuia();
+      }
+    },
+  });
+}
+
+// ------------------------------------------------ modo caminata / brújula
+function iniciarCaminata(opciones = {}) {
+  const lat = Number(opciones.lat);
+  const lon = Number(opciones.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    toast("No sabemos dónde está ese punto.", 4000, "error");
+    return;
+  }
+
+  cerrarCaminata(true);
+  const c = estado.caminata;
+  c.activa = true;
+  c.destino = { lat, lon };
+  c.nombre = opciones.nombre || "tu destino";
+  c.tipo = opciones.tipo || "parada";
+  c.alLlegar = typeof opciones.alLlegar === "function" ? opciones.alLlegar : null;
+  c.llegada = false;
+  c.heading = null;
+  c.sensor = false;
+
+  $("cam-titulo").textContent = c.tipo === "parada" ? "Caminando a la parada" : "Caminando a tu destino";
+  $("cam-destino").textContent = `Hacia ${c.nombre}`;
+  $("cam-distancia").textContent = estado.miUbicacion ? "— m" : "Buscando…";
+  $("cam-instruccion").textContent = estado.miUbicacion
+    ? "Leyendo tu posición…"
+    : "Buscando tu ubicación…";
+  $("cam-eta").textContent = "";
+  $("cam-grados").textContent = "—";
+  $("cam-flecha").style.transform = "rotate(0deg)";
+  $("btn-cam-llegue").textContent = "✅ Ya estoy aquí";
+  $("cam-nota").textContent = "Sostén el teléfono plano y gira sobre ti para orientar la flecha.";
+  $("caminata").classList.remove("oculto");
+  document.body.classList.add("modo-caminata");
+
+  activarSensores();
+  iniciarSeguimientoGPS();
+  pintarCaminata();
+}
+
+function cerrarCaminata(silencioso = false) {
+  const c = estado.caminata;
+  if (c.watchId != null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(c.watchId);
+  }
+  if (c.temporizadorSensor) {
+    clearTimeout(c.temporizadorSensor);
+  }
+  window.removeEventListener("deviceorientation", manejarOrientacion, true);
+  window.removeEventListener("deviceorientationabsolute", manejarOrientacion, true);
+
+  c.activa = false;
+  c.destino = null;
+  c.watchId = null;
+  c.heading = null;
+  c.sensor = false;
+  c.llegada = false;
+  c.temporizadorSensor = null;
+  if (silencioso) c.alLlegar = null;
+
+  const capa = $("caminata");
+  if (capa) capa.classList.add("oculto");
+  document.body.classList.remove("modo-caminata");
+}
+
+function iniciarSeguimientoGPS() {
+  const c = estado.caminata;
+  if (!navigator.geolocation) {
+    $("cam-instruccion").textContent = "Tu navegador no permite ubicación.";
+    $("cam-nota").textContent = "Sin GPS no se puede medir la distancia. Usa el mapa para orientarte.";
+    return;
+  }
+
+  c.watchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      estado.miUbicacion = { lat: latitude, lon: longitude };
+      estado.precisionUbicacion = accuracy;
+      pintarMiUbicacion(latitude, longitude, accuracy);
+      actualizarChipUbicacion();
+      pintaSeleccion();
+      pintarCaminata();
+    },
+    (error) => {
+      if (!estado.miUbicacion) {
+        $("cam-instruccion").textContent =
+          error.code === 1
+            ? "Permiso de ubicación denegado."
+            : "No pudimos leer tu ubicación.";
+        $("cam-nota").textContent =
+          "Activa la ubicación del navegador o usa “Ver en el mapa” para orientarte.";
+      }
+    },
+    { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 }
+  );
+}
+
+function activarSensores() {
+  const c = estado.caminata;
+  const nota = $("cam-nota");
+
+  if (typeof window.DeviceOrientationEvent === "undefined") {
+    nota.textContent =
+      "Este dispositivo no tiene brújula. La flecha apunta al norte del mapa: camina en esa dirección.";
+    return;
+  }
+
+  const conectar = () => {
+    window.addEventListener("deviceorientationabsolute", manejarOrientacion, true);
+    window.addEventListener("deviceorientation", manejarOrientacion, true);
+  };
+
+  // iOS exige pedir permiso dentro de un gesto del usuario. `iniciarCaminata`
+  // siempre se llama desde un clic, así que este es el momento correcto.
+  if (typeof DeviceOrientationEvent.requestPermission === "function") {
+    DeviceOrientationEvent.requestPermission()
+      .then((permiso) => {
+        if (permiso === "granted") {
+          conectar();
+        } else {
+          nota.textContent =
+            "Brújula bloqueada. Puedes activarla en los permisos del navegador o usar “Ver en el mapa”.";
+        }
+      })
+      .catch(() => {
+        nota.textContent =
+          "No pudimos activar la brújula. La flecha apunta al norte del mapa.";
+      });
+  } else {
+    conectar();
+  }
+
+  c.temporizadorSensor = setTimeout(() => {
+    if (!estado.caminata.sensor) {
+      nota.textContent =
+        "No detectamos brújula. La flecha apunta al norte del mapa; usa la dirección cardinal como guía.";
+    }
+  }, 3500);
+}
+
+function manejarOrientacion(evento) {
+  const c = estado.caminata;
+  if (!c.activa) return;
+
+  let heading = null;
+  if (typeof evento.webkitCompassHeading === "number" && !Number.isNaN(evento.webkitCompassHeading)) {
+    heading = evento.webkitCompassHeading;
+  } else if (evento.absolute && typeof evento.alpha === "number") {
+    heading = 360 - evento.alpha;
+  }
+  if (heading == null) return;
+
+  c.heading = ((heading % 360) + 360) % 360;
+  c.sensor = true;
+  if (c.temporizadorSensor) {
+    clearTimeout(c.temporizadorSensor);
+    c.temporizadorSensor = null;
+  }
+  $("cam-nota").textContent = "Brújula activa. Sostén el teléfono plano y gira sobre ti.";
+  pintarCaminata();
+}
+
+function pintarCaminata() {
+  const c = estado.caminata;
+  if (!c.activa || !c.destino) return;
+  const ref = estado.miUbicacion;
+  if (!ref) {
+    $("cam-distancia").textContent = "Buscando…";
+    return;
+  }
+
+  const distancia = distanciaMetros(ref.lat, ref.lon, c.destino.lat, c.destino.lon);
+  const bearing = ((rumbo(ref.lat, ref.lon, c.destino.lat, c.destino.lon) % 360) + 360) % 360;
+  const heading = c.heading;
+  const delta = heading == null ? bearing : deltaAngulo(bearing, heading);
+
+  $("cam-distancia").textContent = formatearDistancia(distancia);
+  $("cam-flecha").style.transform = `rotate(${delta}deg)`;
+  $("cam-grados").textContent = heading == null
+    ? `${direccionCardinal(bearing)}`
+    : `${Math.round(heading)}°`;
+
+  const llegada = distancia <= 25;
+  if (llegada) {
+    marcarLlegadaCaminata();
+    return;
+  }
+  if (c.llegada && distancia > 60) c.llegada = false;
+
+  if (!c.llegada) {
+    $("cam-instruccion").textContent = heading == null
+      ? `Camina hacia el ${direccionCardinal(bearing)}`
+      : `${instruccionGiro(bearing, heading)} · el destino está al ${direccionCardinal(bearing)}`;
+    $("cam-eta").textContent = `≈ ${minutosCaminata(distancia)} min a pie`;
+  }
+}
+
+function marcarLlegadaCaminata() {
+  const c = estado.caminata;
+  if (!c.activa || c.llegada) return;
+  c.llegada = true;
+  $("cam-titulo").textContent = "¡Llegaste!";
+  $("cam-distancia").textContent = "0 m";
+  $("cam-instruccion").textContent = c.tipo === "parada"
+    ? "Ya estás en la parada."
+    : `Ya llegaste a ${c.nombre}.`;
+  $("cam-eta").textContent = "";
+  $("btn-cam-llegue").textContent = c.tipo === "parada" ? "✅ Usar esta parada" : "🏁 Terminar";
+  if (typeof navigator.vibrate === "function") navigator.vibrate([120, 60, 120]);
+}
+
+function confirmarCaminata() {
+  const c = estado.caminata;
+  const alLlegar = c.alLlegar;
+  cerrarCaminata(true);
+  // Algunos destinos abren el selector de destino al llegar. Lo hacemos en el
+  // siguiente tick para que el clic actual no lo cierre al burbujear.
+  if (alLlegar) setTimeout(alLlegar, 0);
+}
+
+window.verCaminataMapa = function () {
+  const c = estado.caminata;
+  if (!c.destino) return;
+  mapa.setView([c.destino.lat, c.destino.lon], 16);
+  cerrarCaminata();
+};
+
 // ------------------------------------------------------------- feed social
 async function cargarFeed() {
   const centro = estado.miUbicacion || estado.ultimoClic || { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng };
@@ -394,7 +1551,7 @@ async function cargarFeed() {
       const info = TIPOS_REPORTE[r.tipo_alerta] || { icono: "📣", texto: r.tipo_alerta };
       L.marker([r.lat, r.lon], {
         icon: L.divIcon({ className: "pin", html: info.icono, iconSize: [22, 22] }),
-      }).addTo(capaFeed).bindPopup(`<b>${info.texto}</b><br>${escapar(r.descripcion || "")}<br><small>${Math.round(r.distancia_metros)} m</small>`);
+      }).addTo(capaFeed).bindPopup(`<b>${escapar(info.texto)}</b><br>${escapar(r.descripcion || "")}<br><small>${Math.round(r.distancia_metros)} m</small>`);
     }
     $("chip-reportes").textContent = `📣 ${items.length} reportes`;
     $("chip-reportes").classList.toggle("oculto", items.length === 0);
@@ -415,7 +1572,7 @@ function pintarFeed(items) {
     return `
       <div class="tarjeta-feed">
         <div class="cabecera">
-          <span class="tipo">${info.icono} ${info.texto}</span>
+          <span class="tipo">${info.icono} ${escapar(info.texto)}</span>
           <span class="meta">${Math.round(r.distancia_metros)} m · ${min} min</span>
         </div>
         ${r.descripcion ? `<p>${escapar(r.descripcion)}</p>` : ""}
@@ -500,6 +1657,14 @@ function actualizarChips(estadoRed) {
   if (g.reportes_activos) $("chip-reportes").textContent = `📣 ${g.reportes_activos} reportes`;
 }
 
+function actualizarChipUbicacion() {
+  const chip = $("chip-ubicacion");
+  if (!estado.miUbicacion) return chip.classList.add("oculto");
+  chip.classList.remove("oculto");
+  const p = estado.precisionUbicacion;
+  chip.textContent = p ? `📍 GPS ±${Math.round(p)} m` : "📍 Ubicación lista";
+}
+
 async function verPerfil() {
   try {
     const p = await pedirJson(`/perfil/${estado.usuarioId}`);
@@ -520,6 +1685,8 @@ function seleccionarPanel(nombre) {
 function cambiarTab(nombre) {
   seleccionarPanel(nombre);
   $("hoja").classList.toggle("compacta", nombre === "mapa");
+  if (nombre === "mapa" && estado.ruta) mostrarTarjetaRuta(estado.ruta);
+  else if (nombre !== "mapa") ocultarTarjetaRuta();
   if (nombre === "feed") cargarFeed();
   if (nombre === "alertas") {
     $("zonas-lista").scrollTop = 0;
@@ -528,10 +1695,11 @@ function cambiarTab(nombre) {
 }
 
 function mostrarTarjetaRuta(datos) {
-  $("tr-titulo").textContent = `${estado.origen.nombre} → ${estado.destino.nombre}`;
+  const destino = estado.destinoLugar ? estado.destinoLugar.nombre : nombreBase(estado.destino);
+  $("tr-titulo").textContent = `${nombreBase(estado.origen)} → ${destino}`;
   const partes = [`⏱️ ${minutos(datos.distancia_total_min)}`];
-  if (datos.tarifa_total_bolivares != null) partes.push(`💵 ${datos.tarifa_total_bolivares.toFixed(2)} Bs`);
-  partes.push(`📍 ${datos.tramos_ruta.length} tramos`);
+  if (datos.tarifa_total_bolivares != null) partes.push(`💵 ${formatearBs(datos.tarifa_total_bolivares)}`);
+  partes.push(`🧭 ${construirPasos(datos).length} pasos`);
   $("tr-detalle").textContent = partes.join(" · ");
   $("tarjeta-ruta").classList.remove("oculto");
 }
@@ -560,78 +1728,313 @@ function cambiarPerfil(perfil) {
   if (estado.origen && estado.destino) calcularRuta();
 }
 
-// ----------------------------------------------------- buscador de paradas
-const MIN_POR_KM_CAMINATA = 12; // ~5 km/h
+// --------------------------------------------------- selector de paradas
+function abrirSelector(opciones = {}) {
+  const sel = estado.selector;
+  sel.para = opciones.para || (!estado.origen ? "origen" : "destino");
+  sel.punto = opciones.punto || null;
+  sel.items = Object.prototype.hasOwnProperty.call(opciones, "items") ? opciones.items : null;
+  sel.desdeMapa = Boolean(opciones.desdeMapa);
+  sel.lugarActivo = opciones.lugar || null;
+  sel.consulta = "";
+  sel.lugares = [];
+  clearTimeout(sel.buscarTimer);
 
-function distanciaMetros(lat1, lon1, lat2, lon2) {
-  const R = 6371000;
-  const rad = (g) => (g * Math.PI) / 180;
-  const dLat = rad(lat2 - lat1);
-  const dLon = rad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
-
-function formatearDistancia(metros) {
-  return metros < 1000 ? `${Math.round(metros)} m` : `${(metros / 1000).toFixed(1)} km`;
-}
-
-function minutosCaminata(metros) {
-  return Math.max(1, Math.round((metros / 1000) * MIN_POR_KM_CAMINATA));
-}
-
-function centroReferencia() {
-  return estado.miUbicacion || estado.ultimoClic || { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng };
-}
-
-function abrirBusqueda() {
+  const titulos = {
+    origen: ["¿De dónde sales?", "Se usará como tu origen"],
+    destino: ["¿A dónde vas?", "Se usará como tu destino"],
+    waypoint: ["Parada intermedia", "La ruta pasará por aquí"],
+  };
+  const [titulo, contexto] = titulos[sel.para] || titulos.origen;
+  $("lb-titulo").textContent = titulo;
+  $("lb-contexto").textContent = contexto;
   $("lista-busqueda").classList.remove("oculto");
-  $("txt-buscar").focus();
+  $("txt-buscar").value = "";
+  $("txt-buscar").placeholder = sel.para === "destino"
+    ? "Lugar (URU, Sabaneta…), parada o línea"
+    : "Zona, parada o línea";
+  $("lb-destacado").classList.add("oculto");
+  $("lb-destacado").innerHTML = "";
+  $("lb-lugares-bloque").classList.add("oculto");
+  $("lb-lugares").innerHTML = "";
+
+  // En móvil no abrimos el teclado automáticamente: primero se ve la lista
+  // cercana y el usuario decide si quiere escribir.
+  if (window.matchMedia("(min-width: 900px)").matches) $("txt-buscar").focus();
+
+  if (Object.prototype.hasOwnProperty.call(opciones, "cargando")) {
+    $("lb-subtitulo").textContent = "Buscando paradas cerca…";
+    $("resultados-busqueda").innerHTML = `<p class="pista">Un momento…</p>`;
+  }
+
+  // Los filtros se reinician al abrir para no confundir. Si el usuario tocó el
+  // mapa, mostramos TODO lo cercano; si busca por su cuenta, priorizamos las
+  // paradas de bus (las esquinas quedan a un toque en el filtro).
+  const hayPuntosCercanos = Array.isArray(sel.items) && sel.items.length > 0;
+  const mostrandoPunto = Boolean(sel.punto) || hayPuntosCercanos;
+  sel.filtro = mostrandoPunto ? "todas" : "parada";
+  document.querySelectorAll(".chip-filtro").forEach((b) =>
+    b.classList.toggle("activo", b.dataset.filtro === sel.filtro)
+  );
+
+  if (hayPuntosCercanos) {
+    $("lb-subtitulo").textContent = `Paradas cerca de este punto (${sel.items.length})`;
+  }
+
+  const nota = sel.punto
+    ? "Estas son las paradas cercanas al punto que tocaste. Elige la correcta."
+    : "Escribe un lugar (URU, Sabaneta…), una zona o el nombre de una línea. La distancia es aproximada a pie.";
+  $("lb-nota").textContent = nota;
+
+  if (opciones.cargando) return;
+
+  if (!estado.nodos.length) {
+    // El catálogo aún viaja desde la API: avisamos en vez de mostrar "sin paradas".
+    $("lb-subtitulo").textContent = "Cargando paradas…";
+    $("resultados-busqueda").innerHTML = `<p class="pista">Cargando el catálogo de paradas…</p>`;
+    if (sel.para !== "waypoint") cargarLugaresDestacados();
+    return;
+  }
+
   renderBusqueda();
+  if (sel.para !== "waypoint") cargarLugaresDestacados();
 }
 
-function cerrarBusqueda() {
+function cerrarBuscador() {
+  clearTimeout(estado.selector.buscarTimer);
+  estado.selector.consulta = "";
   $("lista-busqueda").classList.add("oculto");
 }
 
-function renderBusqueda() {
-  const centro = centroReferencia();
-  const termino = $("txt-buscar").value.trim().toLowerCase();
-  let lista = estado.nodos;
-  if (termino) lista = lista.filter((n) => n.nombre.toLowerCase().includes(termino));
-  const items = lista
-    .map((n) => ({ n, d: distanciaMetros(centro.lat, centro.lon, n.lat, n.lon) }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 40);
-
-  $("lb-titulo").textContent = termino
-    ? `Resultados (${items.length})`
-    : "Paradas cercanas";
-  const cont = $("resultados-busqueda");
-  if (!items.length) {
-    cont.innerHTML = `<p class="pista">Sin resultados para “${escapar(termino)}”.</p>`;
-    return;
-  }
-  cont.innerHTML = items
-    .map(({ n, d }) => `
-      <button class="fila-parada" onclick="elegirParadaBuscador(${n.id})">
-        <span class="fp-nombre">${escapar(n.nombre)}</span>
-        <span class="fp-dist">${formatearDistancia(d)} · 🚶 ${minutosCaminata(d)} min</span>
-      </button>`)
-    .join("");
+function lugaresDelSelector(termino) {
+  const sel = estado.selector;
+  if (termino) return sel.lugares || [];
+  return [...estado.lugares.values()].slice(0, 8);
 }
 
-window.elegirParadaBuscador = function (id) {
-  const nodo = estado.nodos.find((n) => n.id === id);
-  if (nodo) {
-    elegirPunto(nodo);
-    cerrarBusqueda();
-    $("txt-buscar").value = "";
-    $("txt-buscar").blur();
+function filaLugarHtml(lugar, para) {
+  const parada = (lugar.paradas || []).find(esRutable);
+  const distanciaUsuario = lugar.distancia_metros != null
+    ? ` · a ${formatearDistancia(lugar.distancia_metros)} de ti`
+    : "";
+  const bajada = parada
+    ? `🚏 ${escapar(nombreBase(parada))} · 🚶 ${formatearDistancia(parada.distancia_metros)}`
+    : "Sin parada registrada cerca";
+  return `<button class="fila-lugar" type="button" onclick="elegirLugarPorId('${escapar(lugar.id)}','${para}')">` +
+    `<span class="fl-icono" aria-hidden="true">${iconoLugar(lugar.tipo)}</span>` +
+    `<span class="fl-info">` +
+      `<span class="fl-nombre">${escapar(lugar.nombre)}</span>` +
+      `<span class="fl-meta">${escapar(lugar.referencia || lugar.tipo)}${distanciaUsuario}</span>` +
+      `<span class="fl-bajada ${parada ? "" : "sin"}">${bajada}</span>` +
+    `</span>` +
+    `<span class="fl-chevron" aria-hidden="true">›</span>` +
+  `</button>`;
+}
+
+function renderLugaresSelector(termino) {
+  const sel = estado.selector;
+  const bloque = $("lb-lugares-bloque");
+  const lista = $("lb-lugares");
+  // Jerarquía: al elegir ORIGEN primero están las paradas cercanas. Los
+  // lugares frecuentes solo aparecen como destino o cuando el usuario busca.
+  const mostrar = Boolean(termino) ||
+    (sel.para === "destino" && !sel.punto && !sel.lugarActivo);
+  const lugares = mostrar ? lugaresDelSelector(termino) : [];
+
+  if (!lugares.length || sel.para === "waypoint") {
+    bloque.classList.add("oculto");
+    lista.innerHTML = "";
+    return;
   }
+
+  const etiqueta = bloque.querySelector(".lb-sub");
+  if (etiqueta) {
+    etiqueta.textContent = termino
+      ? `🏛️ Lugares encontrados (${lugares.length})`
+      : "🏛️ Destinos frecuentes";
+  }
+  lista.innerHTML = lugares.map((l) => filaLugarHtml(l, sel.para)).join("");
+  bloque.classList.remove("oculto");
+}
+
+function pintarDestacadoSelector(item) {
+  const cont = $("lb-destacado");
+  if (!item) {
+    cont.classList.add("oculto");
+    cont.innerHTML = "";
+    return;
+  }
+  const { n, distancia, lineas } = item;
+  const info = tipoInfo(n.tipo);
+  const accion = estado.selector.para === "origen"
+    ? "✅ Estoy en esta parada"
+    : (estado.selector.para === "waypoint" ? "➕ Pasar por aquí" : "✅ Usar esta parada");
+  const chips = lineas.slice(0, 4).map((l) =>
+    `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("");
+
+  cont.innerHTML =
+    `<div class="ld-eyebrow">⭐ ${estado.selector.para === "destino" ? "Parada de bajada sugerida" : "Parada más cercana"}</div>` +
+    `<div class="ld-parada">` +
+      `<span class="ld-ico" aria-hidden="true">${info.icono}</span>` +
+      `<span class="ld-info"><b>${escapar(nombreBase(n))}</b>` +
+        `<small>${escapar(info.etiqueta)} · a ${formatearDistancia(distancia)} · 🚶 ${minutosCaminata(distancia)} min</small>` +
+        (chips ? `<span class="ld-lineas">${chips}</span>` : "") +
+      `</span>` +
+    `</div>` +
+    `<div class="ld-acciones">` +
+      `<button class="btn primario" type="button" onclick="elegirParadaBuscador(${n.id})">${accion}</button>` +
+      `<button class="btn secundario" type="button" onclick="caminarAParada(${n.id})">🧭 Guíame</button>` +
+    `</div>`;
+  cont.classList.remove("oculto");
+}
+
+function renderBusqueda() {
+  const sel = estado.selector;
+  const ref = sel.punto || estado.miUbicacion || estado.ultimoClic
+    || { lat: mapa.getCenter().lat, lon: mapa.getCenter().lng };
+  const termino = normalizar($("txt-buscar").value);
+  const tokens = termino ? termino.split(/\s+/).filter(Boolean) : [];
+
+  // El buscador por texto siempre consulta el catálogo completo (aunque el
+  // usuario haya tocado antes un punto del mapa sin paradas cerca).
+  const catalogo = estado.nodos.map((n) => ({
+    ...n,
+    distancia_metros: distanciaMetros(ref.lat, ref.lon, n.lat, n.lon),
+  }));
+  let base = (tokens.length || !Array.isArray(sel.items)) ? catalogo : sel.items;
+
+  if (sel.filtro !== "todas") {
+    base = base.filter((n) => tipoInfo(n.tipo).filtro === sel.filtro);
+  }
+
+  const items = base
+    .map((n) => {
+      const distancia = n.distancia_metros ?? distanciaMetros(ref.lat, ref.lon, n.lat, n.lon);
+      const lineas = lineasDeNodo(n.id);
+      return { n, distancia, lineas };
+    })
+    .filter(({ n, lineas }) => {
+      if (!tokens.length) return true;
+      const texto = normalizar([
+        nombreBase(n),
+        n.nombre,
+        tipoInfo(n.tipo).etiqueta,
+        lineas.map((l) => l.nombre).join(" "),
+      ].join(" "));
+      return tokens.every((t) => texto.includes(t));
+    })
+    .sort((a, b) => a.distancia - b.distancia)
+    .slice(0, 50);
+
+  // Jerarquía: una sola parada recomendada grande, el resto en una lista.
+  const recomendado = (!tokens.length && Array.isArray(sel.items) && sel.items.length && items.length)
+    ? items[0]
+    : null;
+  pintarDestacadoSelector(recomendado);
+  renderLugaresSelector(termino);
+
+  const visibles = recomendado
+    ? items.filter(({ n }) => n.id !== recomendado.n.id)
+    : items;
+
+  if (recomendado) {
+    $("lb-subtitulo").textContent = visibles.length
+      ? `Otras paradas cerca (${visibles.length})`
+      : "No hay más paradas cerca";
+  } else if (tokens.length) {
+    $("lb-subtitulo").textContent = `Paradas y esquinas (${visibles.length})`;
+  } else if (sel.lugarActivo) {
+    $("lb-subtitulo").textContent = `Paradas cerca de ${sel.lugarActivo.nombre}`;
+  } else if (!sel.items) {
+    $("lb-subtitulo").textContent = sel.punto
+      ? "Cerca de este punto"
+      : (estado.miUbicacion ? "Cerca de tu ubicación" : "Cerca del centro del mapa");
+  }
+
+  const cont = $("resultados-busqueda");
+  if (!visibles.length) {
+    const mensaje = tokens.length
+      ? `No encontramos paradas para “${escapar(termino)}”. Prueba con otra zona o línea, o elige un lugar de la lista de arriba.`
+      : (Array.isArray(sel.items)
+        ? `No hay más paradas a menos de ${formatearDistancia(RADIO_PARADAS_CERCANAS)} de este punto. Toca más cerca de una parada o escribe su nombre o zona.`
+        : "No encontramos paradas. Prueba con otra zona o línea, o toca el mapa.");
+    cont.innerHTML = `<p class="pista">${mensaje}</p>`;
+    return;
+  }
+
+  cont.innerHTML = visibles.map(({ n, distancia, lineas }) => {
+    const info = tipoInfo(n.tipo);
+    const chips = lineas.slice(0, 4).map((l) =>
+      `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("");
+    const extra = lineas.length > 4 ? `<span class="chip-linea mas">+${lineas.length - 4}</span>` : "";
+    return `
+      <button class="fila-parada" type="button" onclick="elegirParadaBuscador(${n.id})">
+        <span class="fp-icono" aria-hidden="true">${info.icono}</span>
+        <span class="fp-info">
+          <span class="fp-nombre">${escapar(nombreBase(n))}</span>
+          <span class="fp-meta">${escapar(info.etiqueta)} · a ${formatearDistancia(distancia)} · 🚶 ${minutosCaminata(distancia)} min</span>
+          ${chips ? `<span class="fp-lineas">${chips}${extra}</span>` : `<span class="fp-lineas"><span class="chip-linea sin">Sin línea de bus</span></span>`}
+        </span>
+      </button>`;
+  }).join("");
+}
+
+function programarBusquedaLugares() {
+  const sel = estado.selector;
+  const texto = $("txt-buscar").value.trim();
+  clearTimeout(sel.buscarTimer);
+  sel.consulta = texto;
+
+  if (texto.length < 2) {
+    sel.lugares = [];
+    renderBusqueda();
+    return;
+  }
+
+  renderBusqueda();
+  const consulta = texto;
+  sel.buscarTimer = setTimeout(async () => {
+    if (estado.selector.consulta !== consulta) return;
+    try {
+      const ref = estado.selector.punto || estado.miUbicacion || estado.ultimoClic;
+      const params = new URLSearchParams({
+        texto: consulta,
+        limite: "5",
+        radio_paradas: String(RADIO_LUGARES),
+      });
+      if (ref) {
+        params.set("lat", ref.lat);
+        params.set("lon", ref.lon);
+      }
+      const lugares = await pedirJson("/lugares?" + params.toString());
+      if (estado.selector.consulta !== consulta) return;
+      guardarLugares(lugares);
+      sel.lugares = lugares;
+    } catch (_) {
+      if (estado.selector.consulta !== consulta) return;
+      sel.lugares = [];
+    }
+    if (estado.selector.consulta === consulta) renderBusqueda();
+  }, 260);
+}
+
+window.elegirParadaBuscador = function (id, paraForzado) {
+  const nodo = estado.nodos.find((n) => n.id === id)
+    || (estado.selector.items || []).find((n) => n.id === id)
+    || estado.cercanos.find((n) => n.id === id);
+  if (!nodo) return;
+  const para = paraForzado || estado.selector.para;
+  cerrarBuscador();
+  $("txt-buscar").value = "";
+  $("txt-buscar").blur();
+  asignarPunto(para, nodo);
 };
+
+function cambiarFiltro(filtro) {
+  estado.selector.filtro = filtro;
+  document.querySelectorAll(".chip-filtro").forEach((b) => b.classList.toggle("activo", b.dataset.filtro === filtro));
+  renderBusqueda();
+}
 
 // ------------------------------------------------ solicitudes de parada
 async function cargarSolicitudes() {
@@ -719,6 +2122,7 @@ async function enviarSolicitud() {
 
 // -------------------------------------------------------- asistente (chat)
 let chatIniciado = false;
+let reconocimientoVoz = null;
 
 function alternarChat(abrir) {
   const panel = $("chat");
@@ -727,7 +2131,7 @@ function alternarChat(abrir) {
   if (visible) {
     if (!chatIniciado) {
       chatIniciado = true;
-      agregarMensajeChat("¡Hola! Soy el asistente de TrazoGraph. ¿En qué te ayudo?", "bot");
+      agregarMensajeChat("¡Hola! Soy el asistente de TrazoGraph. ¿Dónde estás y a dónde quieres ir?", "bot");
       cargarFaq();
     }
     $("chat-texto").focus();
@@ -746,7 +2150,7 @@ function agregarMensajeChat(texto, quien) {
 async function cargarFaq() {
   try {
     const faq = await pedirJson("/asistente/faq");
-    pintarSugerenciasChat(faq.slice(0, 4).map((f) => f.pregunta));
+    pintarSugerenciasChat(faq.slice(0, 5).map((f) => f.pregunta));
   } catch (_) {
     pintarSugerenciasChat([]);
   }
@@ -762,6 +2166,60 @@ function pintarSugerenciasChat(preguntas) {
   );
 }
 
+function iniciarVozChat() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    toast("Tu navegador no soporta reconocimiento de voz.", 4000);
+    return;
+  }
+  if (reconocimientoVoz) {
+    try { reconocimientoVoz.stop(); } catch (_) {}
+    reconocimientoVoz = null;
+    const estadoVoz = $("chat-voz-estado");
+    estadoVoz.classList.add("oculto");
+    estadoVoz.textContent = "";
+    const btnVoz = $("btn-chat-voz");
+    btnVoz.classList.remove("primario");
+    btnVoz.classList.add("secundario");
+    return;
+  }
+  reconocimientoVoz = new SpeechRecognition();
+  reconocimientoVoz.lang = "es-VE";
+  reconocimientoVoz.interimResults = false;
+  reconocimientoVoz.maxAlternatives = 1;
+  const estadoVoz = $("chat-voz-estado");
+  const btnVoz = $("btn-chat-voz");
+  estadoVoz.textContent = "Escuchando... habla ahora";
+  estadoVoz.classList.remove("oculto");
+  estadoVoz.classList.add("activo");
+  btnVoz.classList.remove("secundario");
+  btnVoz.classList.add("primario");
+  reconocimientoVoz.onresult = (ev) => {
+    const transcript = ev.results[0][0].transcript || "";
+    if (transcript.trim()) {
+      $("chat-texto").value = transcript;
+      enviarChat(transcript);
+    }
+  };
+  reconocimientoVoz.onerror = () => {
+    estadoVoz.textContent = "No se pudo escuchar. Intenta de nuevo.";
+    estadoVoz.classList.remove("activo");
+    btnVoz.classList.remove("primario");
+    btnVoz.classList.add("secundario");
+    setTimeout(() => { estadoVoz.classList.add("oculto"); estadoVoz.textContent = ""; }, 2000);
+    reconocimientoVoz = null;
+  };
+  reconocimientoVoz.onend = () => {
+    estadoVoz.classList.add("oculto");
+    estadoVoz.classList.remove("activo");
+    estadoVoz.textContent = "";
+    btnVoz.classList.remove("primario");
+    btnVoz.classList.add("secundario");
+    reconocimientoVoz = null;
+  };
+  try { reconocimientoVoz.start(); } catch (_) {}
+}
+
 async function enviarChat(texto) {
   const pregunta = (texto ?? $("chat-texto").value).trim();
   if (!pregunta) return;
@@ -775,6 +2233,10 @@ async function enviarChat(texto) {
     payload.waypoints = estado.waypoints.map((w) => w.id);
     payload.preferencia_seguridad = estado.perfil === "segura";
   }
+  if (estado.miUbicacion) {
+    payload.lat = estado.miUbicacion.lat;
+    payload.lon = estado.miUbicacion.lon;
+  }
   try {
     const d = await pedirJson("/asistente", {
       method: "POST",
@@ -783,9 +2245,73 @@ async function enviarChat(texto) {
     });
     agregarMensajeChat(d.respuesta, "bot");
     if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
+    if (d.datos) {
+      if (d.datos.origen_sugerido && !estado.origen) {
+        const n = d.datos.origen_sugerido;
+        if (n.id) {
+          // Sugerir usarla en el selector/mapa
+          toast(`Parada más cercana sugerida: ${n.nombre}`, 4000);
+        }
+      }
+    }
   } catch (error) {
     agregarMensajeChat("Ups, no pude responder ahora (" + error.message + ").", "bot");
   }
+}
+
+// --------------------------------------------------------- mi ubicación
+async function activarMiUbicacion() {
+  if (!navigator.geolocation) return toast("Tu navegador no soporta geolocalización.");
+  toast("Buscando tu ubicación…");
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+      estado.miUbicacion = { lat, lon };
+      estado.precisionUbicacion = accuracy;
+      pintarMiUbicacion(lat, lon, accuracy);
+      actualizarChipUbicacion();
+      mapa.setView([lat, lon], 15);
+      pintaSeleccion();
+
+      // Una sola pantalla: mostramos la parada recomendada y las alternativas
+      // sin abrir el buscador ni asignar el origen a ciegas.
+      $("hoja").classList.remove("compacta");
+      seleccionarPanel("mapa");
+
+      try {
+        const nodos = await pedirJson(
+          `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${RADIO_PARADAS_CERCANAS}&limite=12`
+        );
+        mostrarCercaCard(nodos, { lat, lon });
+        actualizarInicio();
+
+        if (!estado.cercanos.length) {
+          toast(
+            "No hay paradas registradas a menos de 1,2 km. Toca el mapa o escribe el nombre de una parada.",
+            6500
+          );
+        } else {
+          const principal = estado.cercanos[0];
+          const distancia = distanciaMetros(lat, lon, principal.lat, principal.lon);
+          toast(
+            `Parada más cercana: ${nombreBase(principal)}, a ${formatearDistancia(distancia)}. ` +
+            "Toca “Estoy en esta parada” para usarla.",
+            6000,
+            "exito"
+          );
+        }
+      } catch (error) {
+        toast("Ubicación lista, pero no se pudieron cargar paradas: " + error.message, 5000, "error");
+      }
+    },
+    () => toast("No se pudo obtener tu ubicación. Revisa los permisos del navegador.", 5000),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+  );
+}
+
+function centrarEnMiUbicacion() {
+  if (!estado.miUbicacion) return activarMiUbicacion();
+  mapa.setView([estado.miUbicacion.lat, estado.miUbicacion.lon], 15);
 }
 
 // --------------------------------------------------------------- eventos
@@ -799,6 +2325,14 @@ $("btn-calcular").addEventListener("click", calcularRuta);
 $("btn-ver-detalle").addEventListener("click", () => { ocultarTarjetaRuta(); $("hoja").classList.remove("compacta"); seleccionarPanel("rutas"); });
 $("btn-cerrar-tarjeta").addEventListener("click", ocultarTarjetaRuta);
 $("btn-estimar").addEventListener("click", estimarEta);
+$("btn-iniciar-guia").addEventListener("click", abrirGuia);
+$("btn-cerrar-guia").addEventListener("click", cerrarGuia);
+$("btn-paso-anterior").addEventListener("click", () => moverPaso(-1));
+$("btn-paso-siguiente").addEventListener("click", () => {
+  if (estado.guia.indice >= estado.guia.pasos.length - 1) return cerrarGuia();
+  moverPaso(1);
+});
+window.irAPaso = irAPaso;
 $("btn-reportar-evento").addEventListener("click", abrirModalReporte);
 $("btn-parada-flexible").addEventListener("click", registrarParadaFlexible);
 $("btn-solicitar-parada").addEventListener("click", abrirSolicitud);
@@ -815,46 +2349,133 @@ $("btn-add-waypoint").addEventListener("click", activarModoWaypoint);
 $("btn-asistente").addEventListener("click", () => { cerrarMenu(); alternarChat(true); });
 $("btn-cerrar-chat").addEventListener("click", () => alternarChat(false));
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); enviarChat(); });
+const btnChatVoz = document.getElementById("btn-chat-voz");
+if (btnChatVoz) btnChatVoz.addEventListener("click", iniciarVozChat);
 $("perfil-rapida").addEventListener("click", () => cambiarPerfil("rapida"));
 $("perfil-segura").addEventListener("click", () => cambiarPerfil("segura"));
 $("btn-perfil").addEventListener("click", () => { cerrarMenu(); verPerfil(); });
 
+$("btn-hero-ubicacion").addEventListener("click", activarMiUbicacion);
+$("btn-hero-parada").addEventListener("click", () => {
+  $("hoja").classList.remove("compacta");
+  seleccionarPanel("mapa");
+  abrirSelector({ para: "origen" });
+});
+$("btn-guiar-caminando").addEventListener("click", guiarPasoActual);
+$("btn-cerrar-caminata").addEventListener("click", () => cerrarCaminata());
+$("btn-cam-llegue").addEventListener("click", confirmarCaminata);
+$("btn-cam-centrar").addEventListener("click", verCaminataMapa);
+
+$("btn-origen").addEventListener("click", () => abrirSelector({ para: "origen" }));
+$("btn-destino").addEventListener("click", () => abrirSelector({ para: "destino" }));
+$("btn-buscar-destino").addEventListener("click", () => abrirSelector({ para: "destino" }));
+$("btn-intercambiar").addEventListener("click", intercambiarPuntos);
+$("btn-volver-plan").addEventListener("click", () => {
+  cerrarGuia();
+  $("#panel-rutas").classList.add("oculto");
+  $("#panel-plan").classList.remove("oculto");
+  $("hoja").classList.remove("compacta");
+  seleccionarPanel("mapa");
+});
+
+const btnCerrarRutas = document.getElementById("btn-cerrar-rutas");
+if (btnCerrarRutas) {
+  btnCerrarRutas.addEventListener("click", () => {
+    cerrarGuia();
+    $("#panel-rutas").classList.add("oculto");
+    $("#panel-plan").classList.remove("oculto");
+    $("hoja").classList.remove("compacta");
+    seleccionarPanel("mapa");
+    // Volver al selector de origen/destino sin borrar puntos
+    pintarMarcadores();
+    pintaSeleccion();
+    actualizarEstadoPlan();
+  });
+}
+
+const btnCerrarPanelMapa = document.getElementById("btn-cerrar-panel-mapa");
+if (btnCerrarPanelMapa) {
+  btnCerrarPanelMapa.addEventListener("click", () => {
+    const hoja = $("hoja");
+    if (hoja) hoja.classList.add("oculto");
+    const panelMapa = document.getElementById("panel-mapa");
+    if (panelMapa) panelMapa.classList.add("oculto");
+    $("#panel-rutas").classList.add("oculto");
+    seleccionarPanel("mapa");
+    toast("Panel ocultado. Pulsa 'Planear viaje' para mostrarlo", 1500);
+  });
+}
+
+// Mostrar panel al volver a "Planear viaje"
+document.querySelectorAll(".menu-item.tab[data-tab='mapa']").forEach((b) => {
+  b.addEventListener("click", () => {
+    const hoja = $("hoja");
+    if (hoja) hoja.classList.remove("oculto");
+    $("#panel-mapa").classList.remove("oculto");
+    $("#panel-rutas").classList.add("oculto");
+    $("hoja").classList.remove("compacta");
+    seleccionarPanel("mapa");
+  });
+});
+
 $("btn-limpiar").addEventListener("click", () => {
   estado.origen = estado.destino = null;
+  estado.destinoLugar = null;
+  estado.cercanos = [];
   estado.waypoints = [];
   estado.modoSeleccion = null;
   estado.ruta = null;
+  estado.guia = { pasos: [], indice: 0 };
   $("btn-add-waypoint").classList.remove("activo");
   capaRuta.clearLayers();
+  capaGuia.clearLayers();
   $("ruta-contenido").classList.add("oculto");
   $("ruta-vacio").classList.remove("oculto");
-  $("btn-calcular").disabled = true;
+  $("cerca-card").classList.add("oculto");
+  $("cerca-card").innerHTML = "";
+  $("destino-lugar").classList.add("oculto");
+  $("destino-lugar").innerHTML = "";
+  cerrarGuia();
+  cerrarCaminata(true);
+  cerrarBuscador();
+  cerrarMenu();
+  seleccionarPanel("mapa");
+  $("hoja").classList.remove("compacta");
   pintarMarcadores();
   pintarWaypoints();
   pintaSeleccion();
+  pintarDestinoLugar();
+  actualizarInicio();
+  actualizarEstadoPlan();
   ocultarTarjetaRuta();
+  $("sel-destino").textContent = "Elige tu parada de llegada";
 });
 
-$("btn-mi-ubicacion").addEventListener("click", () => {
-  if (!navigator.geolocation) return toast("Tu navegador no soporta geolocalización.");
-  toast("Buscando tu ubicación…");
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      const { latitude: lat, longitude: lon } = pos.coords;
-      estado.miUbicacion = { lat, lon };
-      pintarMiUbicacion(lat, lon);
-      mapa.setView([lat, lon], 15);
-      try {
-        const nodo = await pedirJson(`/nodo-cercano?lat=${lat}&lon=${lon}&radio_metros=${RADIO_BUSQUEDA_METROS}`);
-        elegirPunto(nodo);
-      } catch {
-        toast("No hay una parada cerca de tu ubicación.", 5000);
-      }
-    },
-    () => toast("No se pudo obtener tu ubicación."),
-    { enableHighAccuracy: false, timeout: 9000 }
-  );
-});
+const btnLimpiarDestino = document.getElementById("btn-limpiar-destino");
+if (btnLimpiarDestino) {
+  btnLimpiarDestino.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!estado.destino && !estado.destinoLugar) return;
+    estado.destino = null;
+    estado.destinoLugar = null;
+    capaRuta.clearLayers();
+    capaGuia.clearLayers();
+    $("ruta-contenido").classList.add("oculto");
+    $("ruta-vacio").classList.remove("oculto");
+    $("destino-lugar").classList.add("oculto");
+    $("destino-lugar").innerHTML = "";
+    $("sel-destino").textContent = "Elige tu parada de llegada";
+    pintarMarcadores();
+    pintaSeleccion();
+    pintarDestinoLugar();
+    actualizarEstadoPlan();
+    ocultarTarjetaRuta();
+    toast("Destino quitado", 1500);
+  });
+}
+
+$("btn-mi-ubicacion").addEventListener("click", activarMiUbicacion);
+$("btn-ubicacion-top").addEventListener("click", centrarEnMiUbicacion);
 
 $("btn-tema").addEventListener("click", () => {
   const nuevo = document.body.dataset.tema === "oscuro" ? "claro" : "oscuro";
@@ -863,21 +2484,47 @@ $("btn-tema").addEventListener("click", () => {
   cerrarMenu();
 });
 
-$("btn-buscar").addEventListener("click", abrirBusqueda);
-$("txt-buscar").addEventListener("focus", abrirBusqueda);
-$("txt-buscar").addEventListener("input", renderBusqueda);
-$("btn-cerrar-busqueda").addEventListener("click", cerrarBusqueda);
+$("btn-buscar").addEventListener("click", () => abrirSelector({ para: !estado.origen ? "origen" : "destino" }));
+$("txt-buscar").addEventListener("input", programarBusquedaLugares);
+$("btn-cerrar-busqueda").addEventListener("click", cerrarBuscador);
+document.querySelectorAll(".chip-filtro").forEach((b) =>
+  b.addEventListener("click", () => cambiarFiltro(b.dataset.filtro))
+);
 
 $("btn-menu").addEventListener("click", (e) => { e.stopPropagation(); alternarMenu(); });
 $("menu").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#menu") && !e.target.closest("#btn-menu")) cerrarMenu();
-  if (!e.target.closest("#lista-busqueda") && !e.target.closest("#btn-buscar")) cerrarBusqueda();
+  // Un clic en el mapa abre el selector de paradas cercanas: no lo cerramos aquí.
+  if (e.target.closest("#mapa")) return;
+
+  // Al tocar un lugar, el propio manejador vuelve a pintar la lista y el
+  // elemento pulsado queda desconectado del DOM. `composedPath()` conserva
+  // los ancestros originales y evita cerrar el selector por error.
+  const ruta = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+  const dentroSelector = ruta.some((el) =>
+    el && el.nodeType === 1 && (el.id === "lista-busqueda" || el.closest?.("#lista-busqueda")));
+  const enDisparador = ["#btn-buscar", "#btn-origen", "#btn-destino",
+    "#btn-buscar-destino", "#btn-add-waypoint"]
+    .some((sel) => e.target.closest(sel));
+  if (!dentroSelector && !enDisparador) cerrarBuscador();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    cerrarBuscador();
+    cerrarMenu();
+  }
 });
 
-$("asa-hoja").addEventListener("click", () => $("hoja").classList.toggle("compacta"));
+$("asa-hoja").addEventListener("click", () => {
+  const contraida = $("hoja").classList.toggle("compacta");
+  // Al contraer el panel, dejamos accesible el resumen de la ruta.
+  if (contraida && estado.ruta) mostrarTarjetaRuta(estado.ruta);
+  else ocultarTarjetaRuta();
+});
 
 // ------------------------------------------------------------- arranque
 document.body.dataset.tema = localStorage.getItem("trazograph_tema") || "oscuro";
 cambiarTab("mapa");
+actualizarEstadoPlan();
 cargarDatos();

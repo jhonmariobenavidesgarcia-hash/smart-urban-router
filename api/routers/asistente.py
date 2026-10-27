@@ -6,21 +6,16 @@ Responsabilidad ÚNICA: exponer el asistente conversacional web del sistema
 es un intérprete de intenciones por reglas/palabras clave sobre una base de
 conocimiento (preguntas frecuentes) del dominio TrazoGraph, más la capacidad de
 disparar un cálculo de ruta real (incluido el enrutado multinodo) cuando el
-cliente ya aportó los nodos de origen/destino.
-
-Endpoints:
-    GET  /asistente/faq  -> catálogo de preguntas frecuentes.
-    POST /asistente      -> responde una pregunta/instrucción en lenguaje natural.
-
-Diseño testeable: el cálculo de ruta usa el grafo en RAM (`api.state`), por lo
-que la suite puede inyectar un grafo de prueba sin PostgreSQL real.
+cliente ya aportó los nodos de origen/destino. También guía el procedimiento
+completo para planificar un viaje por lenguaje natural.
 """
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from datetime import datetime
-from typing import Dict, List, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set
 
 from fastapi import APIRouter, HTTPException
 
@@ -29,6 +24,7 @@ from api.schemas import AsistenteRequest, AsistenteResponse, FaqItem
 from api.state import graph_cache
 from core.models import ModoTransporte
 from core.solver import DesopoPapeSolver
+from database.lugares_catalogo import buscar_lugares
 
 router = APIRouter(tags=["asistente"])
 
@@ -124,16 +120,73 @@ _INTENCIONES: List[tuple[str, Sequence[str]]] = [
     ("seguridad", ("segura", "seguro", "peligro", "riesgo", "zona", "asalto", "ladron")),
     ("lineas", ("lineas", "linea", "que buses", "por puesto", "carrito", "que rutas")),
     ("reportar", ("reportar", "reporte", "alerta", "palo de agua", "inundacion")),
-    ("parada", ("parada", "a la voz", "solicitar", "nueva parada")),
-    ("ruta", ("como llego", "llegar", "ruta", "ir a", "como voy", "camino", "viaje")),
+    ("plan_viaje", (
+        "no se donde estoy",
+        "donde estoy",
+        "parada mas cercana",
+        "parada cercana",
+        "cual es la parada",
+        "cual parada",
+        "ir a",
+        "ir hasta",
+        "llevarme a",
+        "llevarme hasta",
+        "me llevan a",
+        "como llego a",
+        "como voy a",
+        "como ir a",
+        "como voy",
+        "como llego",
+        "quiero ir",
+        "necesito ir",
+        "para ir a",
+        "me llevo a",
+    )),
+    ("parada", ("solicitar parada", "pedir parada", "nueva parada", "a la voz")),
+    ("ruta", ("calcular ruta", "trazar ruta")),
 ]
 
 
 def detectar_intencion(texto: str) -> str:
     """Clasifica el texto del usuario en una de las intenciones conocidas."""
     limpio = _normalizar(texto)
+
+    # Prioridad ABSOLUTA: planificar viaje completo
+    plan_keywords = (
+        "parada mas cercana",
+        "parada cercana",
+        "no se donde estoy",
+        "donde estoy",
+        "ir a",
+        "ir hasta",
+        "llevarme a",
+        "llevarme hasta",
+        "me llevan a",
+        "como llego a",
+        "como voy a",
+        "como ir a",
+        "como voy",
+        "como llego",
+        "quiero ir",
+        "necesito ir",
+        "para ir a",
+        "me llevo a",
+    )
+    if any(p in limpio for p in plan_keywords):
+        # Excepción: solo pedir/solicitar parada nueva SIN destino
+        if (
+            ("solicitar parada" in limpio or "pedir parada" in limpio or "nueva parada" in limpio)
+            and not any(x in limpio for x in ("ir a", "ir hasta", "para ir a", "como llego", "como voy", "llevarme"))
+        ):
+            return "parada"
+        return "plan_viaje"
+
     for intencion, palabras in _INTENCIONES:
         if any(palabra in limpio for palabra in palabras):
+            if intencion == "parada" and ("parada mas cercana" in limpio or "parada cercana" in limpio):
+                continue
+            if intencion == "ruta" and any(x in limpio for x in ("como voy", "como llego", "ir a", "quiero ir", "necesito ir", "llevarme")):
+                continue
             return intencion
     return "desconocida"
 
@@ -150,6 +203,7 @@ _SUGERENCIAS_DEFECTO = [
     "¿A qué hora hay más tranca?",
     "¿Cómo uso la Ruta Más Segura?",
     "¿Puedo pedir una parada nueva?",
+    "No sé dónde estoy, ¿cuál es la parada más cercana para ir a la URU?",
 ]
 
 
@@ -198,7 +252,7 @@ def _pasos_humanos(aristas) -> List[str]:
     for arista in aristas:
         if arista.modo == ModoTransporte.PIE:
             texto = "🚶 Camina"
-        elif arista.nombre_linea:
+        elif getattr(arista, "nombre_linea", None):
             texto = f"🚌 Toma la línea {arista.nombre_linea}"
         else:
             texto = "🚌 Sube al autobús"
@@ -209,15 +263,8 @@ def _pasos_humanos(aristas) -> List[str]:
 
 async def _responder_ruta(payload: AsistenteRequest) -> AsistenteResponse:
     if payload.origen_id is None or payload.destino_id is None:
-        return AsistenteResponse(
-            intencion="ruta",
-            respuesta=(
-                "Para trazarte la ruta necesito el origen y el destino. "
-                "Tócalos en el mapa y vuelve a preguntarme, o dime las vías "
-                "intermedias si quieres pasar por algún punto."
-            ),
-            sugerencias=_SUGERENCIAS_DEFECTO,
-        )
+        # Sin nodos: derivar al planificador completo (ubicación + parada más cercana)
+        return await _responder_plan_viaje(payload)
 
     grafo = await graph_cache.get()
     solver = DesopoPapeSolver(grafo)
@@ -271,14 +318,145 @@ async def listar_faq() -> List[FaqItem]:
     return [FaqItem(**entrada) for entrada in FAQ]
 
 
+async def _responder_plan_viaje(payload: AsistenteRequest) -> AsistenteResponse:
+    texto = payload.texto
+    limpio = _normalizar(texto)
+    # Intentar extraer destino tras "ir a/ir hasta/llevarme a/como llego a"
+    destino_texto = ""
+    for marcador in ("ir hasta", "llevarme a", "como llego a", "como voy a", "ir a", "hasta"):
+        if marcador in limpio:
+            idx = limpio.find(marcador) + len(marcador)
+            destino_texto = texto[idx:].strip().strip("?.!,;:")
+            break
+    if not destino_texto:
+        destino_texto = texto
+
+    lugares = buscar_lugares(destino_texto, limite=3)
+    destino_lugar = lugares[0] if lugares else None
+
+    if payload.lat is None or payload.lon is None:
+        if destino_lugar:
+            return AsistenteResponse(
+                intencion="plan_viaje",
+                respuesta=(
+                    f"Para ir a {destino_lugar['nombre']}, necesito tu ubicación. "
+                    "Comparte tu ubicación (GPS) y te digo cuál es la parada más cercana "
+                    "y cómo llegar paso a paso: 'bájate en esta parada' y caminata al destino."
+                ),
+                sugerencias=_SUGERENCIAS_DEFECTO,
+                datos={"destino_lugar": destino_lugar, "necesita_ubicacion": True},
+            )
+        return AsistenteResponse(
+            intencion="plan_viaje",
+            respuesta=(
+                "No sé dónde estás. Indícame tu ubicación (GPS) y a qué sitio quieres ir "
+                "(nombre de lugar o parada). Te diré la parada más cercana y el recorrido."
+            ),
+            sugerencias=_SUGERENCIAS_DEFECTO,
+            datos={"necesita_ubicacion": True},
+        )
+
+    # Tenemos ubicación: buscar paradas cercanas
+    from database.geo_queries import nodos_cercanos as _nodos_cercanos_geo
+    from database.connection import AsyncSessionLocal
+
+    paradas_cercanas = []
+    async with AsyncSessionLocal() as session:
+        try:
+            filas = await _nodos_cercanos_geo(session, lat=payload.lat, lon=payload.lon, radio_metros=1200.0, limite=6)
+            paradas_cercanas = filas
+        except Exception:
+            paradas_cercanas = []
+
+    if not paradas_cercanas:
+        return AsistenteResponse(
+            intencion="plan_viaje",
+            respuesta=(
+                "No hay paradas registradas cerca de tu ubicación actual. "
+                "Mueve el mapa o selecciona una parada manualmente para calcular la ruta."
+            ),
+            sugerencias=_SUGERENCIAS_DEFECTO,
+            datos={"paradas_cercanas": []},
+        )
+
+    parada_mas_cercana = paradas_cercanas[0]
+    dist_cercana = parada_mas_cercana.get("distancia_metros")
+
+    if destino_lugar:
+        paradas_destino = []
+        async with AsyncSessionLocal() as session:
+            try:
+                filas_d = await _nodos_cercanos_geo(session, lat=destino_lugar["lat"], lon=destino_lugar["lon"], radio_metros=4000.0, limite=6)
+                paradas_destino = filas_d
+            except Exception:
+                paradas_destino = []
+
+        resp = (
+            f"Estás en Sabaneta. Parada más cercana a ti: {parada_mas_cercana.get('nombre')} "
+            f"({dist_cercana:.0f} m). "
+            f"Destino: {destino_lugar['nombre']}. "
+        )
+        if paradas_destino:
+            pd = paradas_destino[0]
+            resp += (
+                f"Para llegar, toma el bus hacia la zona de {pd.get('nombre')} y "
+                f"bájate en esta parada: {pd.get('nombre')}. "
+                f"Camina {pd.get('distancia_metros', 0):.0f} m hacia {destino_lugar['nombre']}."
+            )
+        else:
+            resp += "Selecciona el origen/destino en el mapa para trazar la ruta completa con indicaciones paso a paso."
+        return AsistenteResponse(
+            intencion="plan_viaje",
+            respuesta=resp,
+            sugerencias=[
+                "Calcular ruta desde mi ubicación",
+                "Ver alternativas de paradas",
+                "¿Cuánto cuesta el pasaje?",
+            ],
+            datos={
+                "origen_sugerido": parada_mas_cercana,
+                "paradas_cercanas": paradas_cercanas,
+                "destino_lugar": destino_lugar,
+                "paradas_destino": paradas_destino,
+            },
+        )
+
+    resp = (
+        f"Parada más cercana a ti: {parada_mas_cercana.get('nombre')} ({dist_cercana:.0f} m). "
+        "Dime a qué lugar o parada quieres ir y te ayudo con el recorrido completo."
+    )
+    return AsistenteResponse(
+        intencion="plan_viaje",
+        respuesta=resp,
+        sugerencias=["Ir a la URU", "Ir a Sabaneta Centro", "Ver paradas cercanas"],
+        datos={"origen_sugerido": parada_mas_cercana, "paradas_cercanas": paradas_cercanas},
+    )
+
+
 @router.post("/asistente", response_model=AsistenteResponse)
 async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
     """Responde una pregunta o instrucción en lenguaje natural."""
     intencion = detectar_intencion(payload.texto)
     ahora = datetime.now()
 
+    if intencion == "plan_viaje":
+        return await _responder_plan_viaje(payload)
+
     if intencion == "ruta":
-        return await _responder_ruta(payload)
+        if payload.origen_id is not None and payload.destino_id is not None:
+            return await _responder_ruta(payload)
+        return await _responder_plan_viaje(payload)
+
+    if intencion == "parada":
+        return AsistenteResponse(
+            intencion="parada",
+            respuesta=(
+                "Sí. With 📝 Solicitar parada registras a petición ciudadana "
+                "(línea deseada, referencia y ubicación) que la comunidad puede apoyar. "
+                "También puedes marcar una parada ‘a la voz’ ya existente."
+            ),
+            sugerencias=["Ir a la URU", "No sé dónde estoy, parada más cercana para ir a la URU"],
+        )
 
     if intencion == "estado":
         return await _responder_estado(ahora.hour, ahora.weekday())
@@ -289,7 +467,7 @@ async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
             respuesta=(
                 "¡Hola! Soy el asistente de TrazoGraph. Te ayudo a planificar tu "
                 "recorrido, entender tarifas y conocer el estado de la red. "
-                "¿Qué necesitas?"
+                "¿Dónde estás y a dónde quieres ir?"
             ),
             sugerencias=_SUGERENCIAS_DEFECTO,
         )
@@ -312,12 +490,4 @@ async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
             sugerencias=_SUGERENCIAS_DEFECTO,
         )
 
-    return AsistenteResponse(
-        intencion="desconocida",
-        respuesta=(
-            "No estoy seguro de haber entendido. Puedo ayudarte con rutas, "
-            "tarifas, seguridad, líneas, tráfico, reportes y paradas. "
-            "Prueba con una de estas preguntas."
-        ),
-        sugerencias=_SUGERENCIAS_DEFECTO,
-    )
+    return await _responder_plan_viaje(payload)

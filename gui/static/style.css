@@ -29,8 +29,8 @@
   --sombra: 0 12px 34px rgba(0, 0, 0, .42);
 
   --top: 62px;            /* alto del header flotante */
-  --sheet-peek: 34vh;     /* alto del panel contraído (móvil) */
-  --sheet-max: 82vh;      /* alto del panel expandido (móvil) */
+  --sheet-peek: min(48vh, 380px);     /* alto del panel contraído (móvil) */
+  --sheet-max: min(92vh, 820px);      /* alto del panel expandido (móvil) */
 }
 
 body[data-tema="claro"] {
@@ -276,6 +276,21 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   border: 1px solid var(--primario); border-radius: var(--radio-sm);
   padding: 10px 12px; font-size: .82rem;
 }
+.avisos-ruta {
+  border: 1px solid color-mix(in srgb, var(--ambar) 55%, var(--borde));
+  border-radius: var(--radio-sm);
+  background: color-mix(in srgb, var(--ambar) 10%, var(--tarjeta));
+}
+.avisos-ruta > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 12px; font-size: .78rem; font-weight: 800; color: var(--ambar);
+  cursor: pointer; list-style: none;
+}
+.avisos-ruta > summary::-webkit-details-marker { display: none; }
+.avisos-ruta > summary::after { content: "▸"; font-size: .9rem; }
+.avisos-ruta[open] > summary::after { content: "▾"; }
+.avisos-cuerpo { display: grid; gap: 8px; padding: 0 10px 10px; }
+.avisos-cuerpo .aviso { margin: 0; }
 
 /* ============================ Feed social ============================= */
 .feed { display: grid; gap: 8px; }
@@ -417,6 +432,175 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 /* =========================================================================
    Escritorio / tablet ancha: el panel se convierte en barra lateral fija
    ======================================================================= */
+/* =========================================================================
+   Iteración "guía clara": planificador, selector de paradas y guía paso a paso
+   ========================================================================= */
+
+/* ---- Cabecera del selector de paradas ---- */
+.lb-cab {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 12px 14px 8px;
+}
+.lb-cab-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lb-titulo { font-size: 1rem; font-weight: 800; }
+.lb-contexto { font-size: .74rem; color: var(--texto-suave); }
+
+/* ---- Filtros del selector ---- */
+.lb-filtros {
+  display: flex; gap: 6px; padding: 0 14px 10px; overflow-x: auto;
+  border-bottom: 1px solid var(--borde); scrollbar-width: none;
+}
+.lb-filtros::-webkit-scrollbar { display: none; }
+.chip-filtro {
+  flex: 0 0 auto; border: 1px solid var(--glass-borde); background: transparent;
+  color: var(--texto-suave); border-radius: 999px; padding: 5px 12px;
+  font-size: .76rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.chip-filtro.activo {
+  background: color-mix(in srgb, var(--primario) 20%, transparent);
+  border-color: var(--primario); color: var(--primario);
+}
+
+/* ---- Resultados de búsqueda (nueva estructura de fila) ---- */
+.lb-resultados { max-height: 46vh; overscroll-behavior: contain; }
+.fila-parada { align-items: flex-start; gap: 10px; padding: 10px 11px; }
+.fila-parada:hover { border-color: var(--primario); }
+.fp-icono { font-size: 1.05rem; line-height: 1.2; flex: 0 0 auto; }
+.fp-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.fp-nombre { font-weight: 700; font-size: .9rem; line-height: 1.25; }
+.fp-meta { font-size: .72rem; color: var(--texto-suave); }
+.fp-lineas { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip-linea {
+  display: inline-block; border-radius: 999px; padding: 1px 8px;
+  font-size: .66rem; font-weight: 700; line-height: 1.5;
+  color: var(--linea, var(--texto)); border: 1px solid var(--linea, var(--borde));
+  background: color-mix(in srgb, var(--linea, var(--borde)) 16%, transparent);
+}
+.chip-linea.mas, .chip-linea.sin {
+  color: var(--texto-suave); border-color: var(--borde);
+  background: color-mix(in srgb, var(--texto-suave) 10%, transparent);
+}
+.popup-lineas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.popup-parada b { font-size: .92rem; }
+.popup-acciones { display: flex; gap: 6px; }
+
+/* ---- Pasos del planificador ---- */
+.pasos-plan {
+  display: flex; align-items: center; gap: 6px; list-style: none;
+  margin: 0 0 12px; padding: 0;
+}
+.fila-titulo-acciones { display: flex; align-items: center; gap: 6px; }
+.btn-mini-x {
+  width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--glass-borde);
+  background: transparent; color: var(--texto-suave); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  font-size: 18px; line-height: 1;
+}
+.btn-mini-x:hover { color: var(--texto); border-color: var(--primario); }
+.hoja.oculto { display: none !important; }
+.paso-plan {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: .74rem; color: var(--texto-suave); font-weight: 600;
+  padding: 6px 4px; border-radius: 999px; border: 1px solid var(--borde);
+  background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
+  white-space: nowrap;
+}
+.paso-plan b {
+  display: grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto;
+  border-radius: 50%; font-size: .68rem; background: var(--borde); color: var(--texto);
+}
+.paso-plan.activo { color: var(--texto); border-color: var(--azul); }
+.paso-plan.activo b { background: var(--azul); color: #04210f; }
+.paso-plan.hecho { color: var(--primario); border-color: var(--primario); }
+.paso-plan.hecho b { background: var(--primario); color: #04210f; }
+
+/* ---- Campo origen / destino como botón ---- */
+button.campo-punto {
+  width: 100%; font: inherit; color: var(--texto); text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+button.campo-punto:hover { border-color: var(--primario); }
+button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+.campo-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.campo-etiqueta {
+  font-size: .68rem; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--texto-suave); font-weight: 700;
+}
+.campo-texto { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.campo-chevron { color: var(--texto-suave); font-size: 1.35rem; line-height: 1; flex: 0 0 auto; }
+.campo-acciones { display: flex; gap: 6px; margin: 6px 0 10px; padding-left: 0; }
+.campo-acciones .btn-mini { padding: 5px 10px; }
+.campo-fila { display: flex; align-items: center; gap: 8px; }
+.campo-flex { flex: 1; min-width: 0; }
+.btn-limpiar-campo { width: 38px; height: 38px; border-radius: 10px; flex: 0 0 auto; border: 1px solid var(--glass-borde); background: transparent; color: var(--texto-suave); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.btn-limpiar-campo:hover { color: var(--peligro); border-color: color-mix(in srgb, var(--peligro) 60%, var(--borde)); }
+
+.linea-conector {
+  width: 2px; height: 10px; margin: -2px 0 4px 17px;
+  background: repeating-linear-gradient(to bottom, var(--texto-suave) 0 3px, transparent 3px 6px);
+  opacity: .6;
+}
+
+/* ---- Lista de pasos del viaje (panel "Tu ruta") ---- */
+.lista-pasos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.paso-ruta {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: color-mix(in srgb, var(--tarjeta-2) 82%, transparent);
+  border: 1px solid var(--glass-borde); border-left: 3px solid var(--texto-suave);
+  border-radius: var(--radio-sm); padding: 10px 12px;
+}
+.paso-ruta.en-bus { border-left-color: var(--primario); }
+.paso-ruta-icono { font-size: 1.1rem; line-height: 1.3; flex: 0 0 auto; }
+.paso-ruta-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.paso-ruta-texto b { font-size: .88rem; }
+.paso-ruta-texto span { font-size: .8rem; color: var(--texto-suave); line-height: 1.4; }
+.paso-ruta-texto small { font-size: .72rem; color: var(--texto-suave); }
+
+/* ---- Guía paso a paso ---- */
+.guia {
+  position: absolute; left: 10px; right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 880; max-height: min(78vh, 620px);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px 14px;
+  background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
+  border-radius: 20px; box-shadow: var(--sombra);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.guia-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guia-progreso { font-size: .74rem; font-weight: 700; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .6px; }
+.guia-barra { height: 4px; border-radius: 999px; background: var(--borde); overflow: hidden; }
+#guia-barra-fill { display: block; height: 100%; width: 0; background: var(--primario); transition: width .25s ease; }
+.guia-paso { display: flex; flex-direction: column; gap: 4px; }
+.guia-icono { font-size: 1.8rem; line-height: 1; }
+.guia-paso h2 { font-size: 1.15rem; margin: 2px 0 0; line-height: 1.25; }
+.guia-detalle { margin: 0; font-size: .88rem; color: var(--texto); line-height: 1.45; }
+.guia-meta { font-size: .8rem; font-weight: 700; color: var(--primario); }
+.guia-cercania { margin: 0; font-size: .74rem; color: var(--texto-suave); }
+.guia-controles { display: flex; gap: 8px; }
+.guia-controles .btn { flex: 1; }
+.guia-lista { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.guia-item button {
+  display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left;
+  border: 1px solid transparent; background: transparent; color: var(--texto-suave);
+  border-radius: 10px; padding: 7px 8px; cursor: pointer; font: inherit;
+}
+.guia-item.actual button { background: color-mix(in srgb, var(--primario) 14%, transparent); border-color: var(--primario); color: var(--texto); }
+.guia-item.hecho button { opacity: .6; }
+.guia-item-icono { flex: 0 0 auto; width: 1.2rem; text-align: center; }
+.guia-item-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.guia-item-texto b { font-size: .78rem; }
+.guia-item-texto small { font-size: .7rem; font-weight: 400; color: var(--texto-suave); }
+
+@media (max-width: 899.98px) {
+  /* El botón principal queda siempre visible aunque el panel esté contraído:
+     el usuario no tiene que adivinar que hay que desplazarlo. */
+  #panel-mapa #btn-calcular {
+    position: sticky; bottom: 0; z-index: 4;
+    box-shadow: 0 -14px 18px -8px color-mix(in srgb, var(--fondo) 90%, transparent);
+  }
+}
+
 @media (min-width: 900px) {
   #topbar { left: 18px; right: 18px; }
 
@@ -436,5 +620,366 @@ textarea.entrada { resize: vertical; font-family: inherit; }
     width: min(380px, calc(100vw - 384px - 60px));
   }
   .chat { left: auto; right: 18px; bottom: 18px; width: 380px; max-height: min(72vh, 640px); }
+
+  /* El selector de paradas respira como panel lateral de 420px. */
+  .lista-busqueda { top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px); max-height: calc(100dvh - var(--top) - 60px); }
+  .lb-resultados { max-height: none; flex: 1; }
+
+  /* La guía paso a paso va a la derecha, sin tapar el panel de planeación. */
+  .guia {
+    left: auto; right: 18px; bottom: 18px; width: 400px;
+    max-height: min(72vh, 660px);
+  }
+
   .toast { bottom: 22px; }
+}
+
+/* =========================================================================
+   Iteración "una acción por pantalla": inicio jerárquico, lugares y caminata
+   ========================================================================= */
+
+/* ---- Héroe de inicio: una sola acción principal ---- */
+.inicio-hero {
+  display: flex; flex-direction: column; gap: 8px;
+  margin: 2px 0 12px; padding: 14px;
+  border: 1px solid var(--glass-borde); border-radius: 18px;
+  background:
+    radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--primario) 14%, transparent), transparent 58%),
+    color-mix(in srgb, var(--tarjeta-2) 78%, transparent);
+}
+.hero-eyebrow {
+  margin: 0; font-size: .7rem; font-weight: 800; letter-spacing: .7px;
+  text-transform: uppercase; color: var(--texto-suave);
+}
+.btn-hero {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 15px 14px; font: inherit; color: var(--texto); text-align: left;
+  border: 1px solid var(--primario); border-radius: 16px; cursor: pointer;
+  background: color-mix(in srgb, var(--primario) 16%, var(--tarjeta));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--primario) 18%, transparent);
+  transition: transform .08s, background .15s;
+}
+.btn-hero:active { transform: scale(.985); }
+.btn-hero .hero-ico { font-size: 1.8rem; line-height: 1; flex: 0 0 auto; }
+.btn-hero b { display: block; font-size: 1.03rem; line-height: 1.25; }
+.btn-hero small { display: block; margin-top: 2px; font-size: .76rem; color: var(--texto-suave); }
+.btn-hero-sec {
+  width: 100%; padding: 10px 12px; font: inherit; font-size: .8rem; font-weight: 600;
+  color: var(--texto-suave); border: 1px dashed var(--glass-borde); border-radius: 12px;
+  background: transparent; cursor: pointer;
+}
+.btn-hero-sec:hover { color: var(--texto); border-color: var(--primario); }
+
+/* ---- Parada cercana recomendada (reemplaza al héroe) ---- */
+.cerca-card {
+  display: grid; gap: 10px; margin: 4px 0 12px; padding: 12px;
+  border: 1px solid var(--primario); border-radius: 16px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primario) 14%, transparent), transparent 80%),
+    color-mix(in srgb, var(--tarjeta-2) 86%, transparent);
+}
+.cc-cab { display: flex; flex-direction: column; gap: 2px; }
+.cc-eyebrow {
+  font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  color: var(--primario);
+}
+.cc-dist { font-size: .78rem; color: var(--texto-suave); }
+.cc-parada { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cc-ico { font-size: 1.45rem; line-height: 1; flex: 0 0 auto; }
+.cc-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cc-info b { font-size: 1rem; line-height: 1.25; }
+.cc-lineas { display: flex; flex-wrap: wrap; gap: 4px; }
+.cc-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cc-acciones .btn { padding: 11px 8px; font-size: .8rem; }
+.cc-otras {
+  padding: 4px; font: inherit; font-size: .76rem; text-align: left; cursor: pointer;
+  border: none; background: transparent; color: var(--texto-suave);
+}
+.cc-otras:hover { color: var(--primario); }
+
+/* ---- Sugerencias de destinos y lugar elegido ---- */
+.destino-sugerencias { display: grid; gap: 6px; margin: 2px 0 10px; }
+.ds-titulo {
+  font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  color: var(--texto-suave);
+}
+.chip-lugar {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 9px 10px; font: inherit; color: var(--texto); text-align: left; cursor: pointer;
+  border: 1px solid var(--glass-borde); border-radius: 12px;
+  background: color-mix(in srgb, var(--tarjeta-2) 78%, transparent);
+}
+.chip-lugar:hover { border-color: var(--primario); }
+.cl-ico { font-size: 1.2rem; line-height: 1.2; flex: 0 0 auto; }
+.cl-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-texto b { font-size: .86rem; line-height: 1.25; }
+.cl-texto small { font-size: .7rem; color: var(--texto-suave); line-height: 1.35; }
+
+.destino-lugar {
+  display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 10px 12px;
+  border: 1px solid var(--primario); border-radius: 12px;
+  background: color-mix(in srgb, var(--primario) 12%, transparent);
+}
+.dl-icono { font-size: 1.25rem; flex: 0 0 auto; }
+.dl-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dl-texto b { font-size: .88rem; }
+.dl-texto small { font-size: .73rem; color: var(--texto-suave); line-height: 1.4; }
+
+/* ---- Selector: parada recomendada y lugares ---- */
+.lb-destacado {
+  display: grid; gap: 8px; margin: 10px 12px 2px; padding: 12px;
+  border: 1px solid var(--primario); border-radius: 14px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primario) 15%, transparent), transparent 85%),
+    color-mix(in srgb, var(--tarjeta-2) 86%, transparent);
+}
+.ld-eyebrow {
+  font-size: .68rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  color: var(--primario);
+}
+.ld-parada { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.ld-ico { font-size: 1.5rem; line-height: 1.1; flex: 0 0 auto; }
+.ld-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ld-info b { font-size: 1rem; line-height: 1.25; }
+.ld-info small { font-size: .72rem; color: var(--texto-suave); }
+.ld-lineas { display: flex; flex-wrap: wrap; gap: 4px; }
+.ld-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ld-acciones .btn { padding: 10px 8px; font-size: .8rem; }
+
+.lb-lugares-bloque { padding: 0 12px 2px; }
+.lb-lugares { display: grid; gap: 6px; max-height: 34vh; overflow-y: auto; padding-bottom: 4px; overscroll-behavior: contain; }
+.fila-lugar {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 10px 11px; font: inherit; color: var(--texto); text-align: left; cursor: pointer;
+  border: 1px solid var(--glass-borde); border-radius: 12px;
+  background: color-mix(in srgb, var(--tarjeta-2) 78%, transparent);
+}
+.fila-lugar:hover { border-color: var(--primario); }
+.fl-icono { font-size: 1.25rem; line-height: 1.2; flex: 0 0 auto; }
+.fl-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.fl-nombre { font-size: .9rem; font-weight: 800; line-height: 1.25; }
+.fl-meta { font-size: .7rem; color: var(--texto-suave); }
+.fl-bajada { font-size: .71rem; font-weight: 600; color: var(--primario); }
+.fl-bajada.sin { color: var(--ambar); }
+.fl-chevron { align-self: center; font-size: 1.35rem; line-height: 1; color: var(--texto-suave); }
+
+/* ---- Resultado: "bájate en…" ---- */
+.ruta-bajada {
+  display: grid; gap: 6px; margin: 10px 0 4px; padding: 12px 14px;
+  border: 1px solid var(--primario); border-radius: 14px;
+  background: color-mix(in srgb, var(--primario) 13%, transparent);
+}
+.rb-eyebrow {
+  font-size: .71rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  color: var(--primario);
+}
+.rb-parada { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
+.rb-caminata { font-size: .82rem; line-height: 1.45; }
+.ruta-bajada .btn { margin-top: 4px; padding: 11px; }
+
+/* ---- Detalles plegables (pasos) ---- */
+.detalle-pasos, .guia-detalle-pasos, .plan-avanzado {
+  margin-top: 10px; border: 1px solid var(--glass-borde); border-radius: 12px;
+  background: color-mix(in srgb, var(--tarjeta-2) 62%, transparent);
+}
+.detalle-pasos > summary, .guia-detalle-pasos > summary, .plan-avanzado > summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  font-size: .8rem; font-weight: 700; color: var(--texto-suave); cursor: pointer;
+  list-style: none;
+}
+.detalle-pasos > summary::-webkit-details-marker,
+.guia-detalle-pasos > summary::-webkit-details-marker,
+.plan-avanzado > summary::-webkit-details-marker { display: none; }
+.detalle-pasos > summary::before, .guia-detalle-pasos > summary::before, .plan-avanzado > summary::before {
+  content: "▸"; font-size: .9rem; line-height: 1;
+}
+.detalle-pasos[open] > summary::before,
+.guia-detalle-pasos[open] > summary::before,
+.plan-avanzado[open] > summary::before { content: "▾"; }
+.plan-avanzado { padding-bottom: 4px; }
+.plan-avanzado > summary { padding-bottom: 6px; }
+.plan-avanzado > .waypoints-lista, .plan-avanzado > #btn-add-waypoint { margin-left: 12px; margin-right: 12px; }
+.detalle-pasos[open] > .lista-pasos, .guia-detalle-pasos[open] > .guia-lista { padding: 0 10px 10px; margin-top: 0; }
+
+.paso-accion {
+  align-self: flex-start; margin-top: 6px; padding: 5px 10px;
+  border: 1px solid var(--azul); border-radius: 999px; background: transparent;
+  color: var(--azul); font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer;
+}
+
+/* ---- Guía: tarjeta de bajada ---- */
+.guia-bajada {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px;
+  border: 1px solid var(--primario); border-radius: 16px;
+  background: color-mix(in srgb, var(--primario) 14%, transparent);
+}
+.gb-eyebrow {
+  font-size: .72rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  color: var(--primario);
+}
+.gb-parada { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.gb-caminata { font-size: .84rem; line-height: 1.45; }
+
+/* ---- Modo caminata / brújula (pantalla completa) ---- */
+.caminata {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(130% 70% at 50% 0%, color-mix(in srgb, var(--primario) 18%, transparent), transparent 62%),
+    var(--fondo);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.cam-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto; }
+.cam-titulo {
+  font-size: .78rem; font-weight: 800; letter-spacing: .7px; text-transform: uppercase;
+  color: var(--texto-suave);
+}
+.cam-brujula {
+  position: relative; width: min(74vw, 46vh, 320px); aspect-ratio: 1;
+  margin: 2px auto; display: grid; place-items: center; flex: 0 0 auto;
+}
+.cam-aro {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid var(--glass-borde);
+  background: radial-gradient(circle at 50% 50%,
+    color-mix(in srgb, var(--tarjeta-2) 88%, transparent) 0 58%,
+    transparent 59%);
+  box-shadow: inset 0 0 0 10px color-mix(in srgb, var(--tarjeta-2) 40%, transparent), var(--sombra);
+}
+.cam-norte, .cam-este, .cam-sur, .cam-oeste {
+  position: absolute; font-size: .72rem; font-weight: 800; color: var(--texto-suave);
+}
+.cam-norte { top: 8%; left: 50%; transform: translateX(-50%); color: var(--peligro); }
+.cam-sur { bottom: 8%; left: 50%; transform: translateX(-50%); }
+.cam-este { right: 9%; top: 50%; transform: translateY(-50%); }
+.cam-oeste { left: 9%; top: 50%; transform: translateY(-50%); }
+.cam-flecha {
+  font-size: clamp(3.4rem, 17vw, 6.5rem); line-height: 1;
+  filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--primario) 42%, transparent));
+  transition: transform .18s ease-out;
+}
+.cam-grados {
+  position: absolute; bottom: 16%; left: 50%; transform: translateX(-50%);
+  font-size: .74rem; font-weight: 700; color: var(--texto-suave);
+}
+.cam-principal {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  text-align: center; flex: 0 0 auto;
+}
+.cam-distancia {
+  font-size: clamp(2.3rem, 13vw, 3.3rem); font-weight: 800; line-height: 1;
+  letter-spacing: -1px;
+}
+.cam-instruccion {
+  font-size: clamp(1.08rem, 4.6vw, 1.35rem); font-weight: 800; line-height: 1.25;
+  max-width: 34ch;
+}
+.cam-destino { font-size: .84rem; color: var(--texto-suave); }
+.cam-eta { font-size: .84rem; font-weight: 700; color: var(--primario); }
+.cam-acciones { display: grid; gap: 8px; margin-top: auto; padding-top: 8px; flex: 0 0 auto; }
+.cam-nota {
+  margin: 0; font-size: .7rem; line-height: 1.4; color: var(--texto-suave);
+  text-align: center;
+}
+
+/* =========================================================================
+   Pantallas pequeñas: selector, guía y caminata ocupan toda la pantalla
+   ========================================================================= */
+@media (max-width: 899.98px) {
+  .lista-busqueda {
+    position: fixed; inset: 0; z-index: 880;
+    max-height: none; height: 100dvh; border: none; border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .lb-cab {
+    position: sticky; top: 0; z-index: 3; flex: 0 0 auto;
+    background: color-mix(in srgb, var(--tarjeta) 94%, transparent);
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  }
+  .lb-buscador, .lb-filtros, .lb-nota { flex: 0 0 auto; }
+  .lb-resultados { flex: 1; min-height: 0; max-height: none; }
+  /* Los lugares frecuentes no deben empujar fuera de pantalla la lista de
+     paradas cercanas: se muestran en una franja con scroll propio. */
+  .lb-lugares { max-height: 24vh; }
+  .lb-destacado { margin-top: 8px; }
+
+  .guia {
+    position: fixed; inset: 0; z-index: 900;
+    max-height: none; border: none; border-radius: 0;
+    padding: max(14px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .guia-detalle-pasos { margin-top: auto; }
+  .guia-lista { max-height: 30vh; overflow-y: auto; }
+
+  /* El buscador y la guía tapan el mapa: el toast se mantiene legible. */
+  .toast { z-index: 1100; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Pantallas muy estrechas: dos acciones se apilan sin apretarse. */
+@media (max-width: 359.98px) {
+  .cc-acciones, .ld-acciones { grid-template-columns: 1fr; }
+  .campo-acciones { flex-wrap: wrap; }
+  .cc-acciones .btn, .ld-acciones .btn { padding: 11px 10px; min-height: 46px; }
+  .hero-eyebrow { font-size: .66rem; }
+  .cc-otras { font-size: .74rem; }
+}
+
+/* Teléfonos bajos (320×568): la brújula y las acciones deben caber sin scroll. */
+@media (max-height: 620px) {
+  .cam-brujula { width: min(58vw, 34vh); }
+  .cam-distancia { font-size: clamp(1.9rem, 11vw, 2.6rem); }
+  .cam-instruccion { font-size: clamp(.98rem, 4.2vw, 1.2rem); }
+  .cam-acciones { gap: 6px; }
+  .cam-acciones .btn { padding: 10px 12px; min-height: 44px; }
+  .cam-nota { font-size: .66rem; }
+}
+
+/* Escritorio: la caminata se centra y no se estira sin control. */
+@media (min-width: 900px) {
+  .caminata { align-items: center; }
+  .caminata .cam-cab, .caminata .cam-principal, .caminata .cam-acciones, .caminata .cam-nota {
+    width: 100%; max-width: 560px;
+  }
+  .cam-brujula { width: min(320px, 50vh); }
+}
+
+/* Tabletas y PC: mejorar legibilidad, espaciados y evitar scroll horizontal */
+@media (min-width: 640px) {
+  :root {
+    --top: 66px;
+    --sheet-peek: min(44vh, 420px);
+    --sheet-max: min(88vh, 880px);
+  }
+  html { font-size: clamp(15px, 0.9vw + 10px, 16px); }
+  .marca-logo { width: 28px; height: 28px; }
+  .logo-texto { font-size: clamp(1rem, 1vw, 1.08rem); }
+  .hoja { border-radius: calc(var(--radio) + 4px); }
+  .panel-contenido { padding: clamp(14px, 2vw, 18px); gap: clamp(12px, 1.6vw, 16px); }
+  .selector-grid { grid-template-columns: 1fr 1fr; gap: clamp(10px, 1.4vw, 14px); }
+  .tarjeta { padding: clamp(12px, 1.6vw, 16px); }
+  .cc-titulo, .ld-titulo { font-size: clamp(1rem, 1.6vw, 1.18rem); }
+  .cc-sub, .ld-sub { font-size: clamp(.9rem, 1vw, .98rem); }
+  .bot-msg, .user-msg { max-width: min(720px, 86%); font-size: clamp(.98rem, 1vw, 1.02rem); line-height: 1.6; }
+  .chat-form { padding: clamp(10px, 1.4vw, 14px); }
+  .chat-input { font-size: clamp(.98rem, 1vw, 1.02rem); }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --top: 70px;
+  }
+  #topbar { padding: 0 clamp(16px, 4vw, 28px); gap: clamp(12px, 2vw, 18px); }
+  .panel { max-width: 420px; right: clamp(14px, 3vw, 24px); left: auto; bottom: clamp(14px, 3vw, 24px); height: min(82vh, 880px); }
+  #hoja { height: 100%; max-height: 100%; border-radius: calc(var(--radio) + 6px); }
+  .hoja-cab { display: none; }
+  .panel-contenido { padding: clamp(16px, 2vw, 20px); }
+  .guia-lista { max-height: 36vh; }
+  .chat-mensajes { padding: clamp(14px, 2vw, 18px); }
+  .bot-msg, .user-msg { max-width: 78%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
