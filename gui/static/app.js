@@ -2249,14 +2249,57 @@ async function enviarChat(texto) {
       if (d.datos.origen_sugerido && !estado.origen) {
         const n = d.datos.origen_sugerido;
         if (n.id) {
-          // Sugerir usarla en el selector/mapa
           toast(`Parada más cercana sugerida: ${n.nombre}`, 4000);
         }
+      }
+      if ((d.datos.necesita_ubicacion || d.datos.auto_ubicar) && !estado.miUbicacion) {
+        agregarMensajeChat("Voy a pedirte acceso a tu ubicación GPS para guiarte más rápido.", "bot");
+        setTimeout(() => solicitarUbicacionParaAsistente(pregunta), 600);
       }
     }
   } catch (error) {
     agregarMensajeChat("Ups, no pude responder ahora (" + error.message + ").", "bot");
   }
+}
+
+async function solicitarUbicacionParaAsistente(pregunta) {
+  if (!navigator.geolocation) {
+    toast("Tu navegador no soporta geolocalización.", 4000);
+    return;
+  }
+  toast("Solicitando acceso a tu ubicación...", 2000);
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      estado.miUbicacion = { lat, lon };
+      estado.precisionUbicacion = pos.coords.accuracy;
+      pintarMiUbicacion(lat, lon, pos.coords.accuracy);
+      actualizarChipUbicacion();
+      mapa.setView([lat, lon], 16);
+      toast("Ubicación obtenida. Calculando parada más cercana...", 2500);
+      try {
+        const payload = { texto: pregunta, usuario_id: estado.usuarioId, lat, lon };
+        const d = await pedirJson("/asistente", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        agregarMensajeChat(d.respuesta, "bot");
+        if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
+      } catch (e) {
+        toast("No se pudo calcular la ruta con tu ubicación", 4000);
+      }
+    },
+    (err) => {
+      let msg = "No se pudo obtener tu ubicación. Revisa permisos.";
+      if (err.code === 1) msg = "Permiso denegado. Activa GPS/permiso de ubicación.";
+      if (err.code === 3) msg = "Tiempo agotado al obtener ubicación.";
+      toast(msg, 5000);
+      agregarMensajeChat("Para guiarte necesito tu GPS. Puedes activar 'Usar mi ubicación' en el mapa o desde el chat otra vez.", "bot");
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
 }
 
 // --------------------------------------------------------- mi ubicación
