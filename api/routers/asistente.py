@@ -361,38 +361,51 @@ async def _responder_plan_viaje(payload: AsistenteRequest) -> AsistenteResponse:
     from database.connection import AsyncSessionLocal
 
     paradas_cercanas = []
-    async with AsyncSessionLocal() as session:
-        try:
-            filas = await _nodos_cercanos_geo(session, lat=payload.lat, lon=payload.lon, radio_metros=1200.0, limite=6)
-            paradas_cercanas = filas
-        except Exception:
-            paradas_cercanas = []
+    try:
+        async with AsyncSessionLocal() as session:
+            filas = await _nodos_cercanos_geo(session, lat=payload.lat, lon=payload.lon, radio_metros=1500.0, limite=6)
+            paradas_cercanas = filas or []
+    except Exception as e:
+        print(f"[asistente] Error buscando paradas cercanas: {e}")
+        paradas_cercanas = []
 
-    if not paradas_cercanas:
+    if not paradas_cercanas and not destino_lugar:
         return AsistenteResponse(
             intencion="plan_viaje",
             respuesta=(
-                "No hay paradas registradas cerca de tu ubicación actual. "
-                "Mueve el mapa o selecciona una parada manualmente para calcular la ruta."
+                "No pude buscar paradas cerca de tu ubicación ahora mismo. "
+                "Usa el botón 'Usar mi ubicación' en el mapa o selecciona una parada manualmente."
             ),
-            sugerencias=_SUGERENCIAS_DEFECTO,
+            sugerencias=["Usar mi ubicación", "Ir a la URU", "Ir a Sabaneta Centro"],
             datos={"paradas_cercanas": []},
         )
 
-    parada_mas_cercana = paradas_cercanas[0]
-    dist_cercana = parada_mas_cercana.get("distancia_metros")
+    if not paradas_cercanas and destino_lugar:
+        return AsistenteResponse(
+            intencion="plan_viaje",
+            respuesta=(
+                f"Te ubico cerca de aquí. Encontré {destino_lugar['nombre']} en el mapa. "
+                "No pude listar paradas ahora mismo, pero puedes usar 'Calcular ruta' o el botón 'Usar mi ubicación' para guiarte mejor."
+            ),
+            sugerencias=["Calcular ruta desde mi ubicación", "Ir a la URU"],
+            datos={"destino_lugar": destino_lugar, "paradas_cercanas": [], "origen_gps": {"lat": payload.lat, "lon": payload.lon}},
+        )
+
+    parada_mas_cercana = paradas_cercanas[0] if paradas_cercanas else None
+    dist_cercana = parada_mas_cercana.get("distancia_metros") if parada_mas_cercana else 0
 
     if destino_lugar:
         paradas_destino = []
-        async with AsyncSessionLocal() as session:
-            try:
+        try:
+            async with AsyncSessionLocal() as session:
                 filas_d = await _nodos_cercanos_geo(session, lat=destino_lugar["lat"], lon=destino_lugar["lon"], radio_metros=4000.0, limite=6)
-                paradas_destino = filas_d
-            except Exception:
-                paradas_destino = []
+                paradas_destino = filas_d or []
+        except Exception as e:
+            print(f"[asistente] Error buscando paradas destino: {e}")
+            paradas_destino = []
 
         resp = (
-            f"Estás en Sabaneta. Parada más cercana a ti: {parada_mas_cercana.get('nombre')} "
+            f"Te ubico aquí. Parada más cercana: {parada_mas_cercana.get('nombre') if parada_mas_cercana else 'por definir'} "
             f"({dist_cercana:.0f} m). "
             f"Destino: {destino_lugar['nombre']}. "
         )
@@ -418,18 +431,27 @@ async def _responder_plan_viaje(payload: AsistenteRequest) -> AsistenteResponse:
                 "paradas_cercanas": paradas_cercanas,
                 "destino_lugar": destino_lugar,
                 "paradas_destino": paradas_destino,
+                "origen_gps": {"lat": payload.lat, "lon": payload.lon},
             },
         )
 
-    resp = (
-        f"Parada más cercana a ti: {parada_mas_cercana.get('nombre')} ({dist_cercana:.0f} m). "
-        "Dime a qué lugar o parada quieres ir y te ayudo con el recorrido completo."
-    )
+    if parada_mas_cercana:
+        resp = (
+            f"Parada más cercana a ti: {parada_mas_cercana.get('nombre')} ({dist_cercana:.0f} m). "
+            "Dime a qué lugar o parada quieres ir y te ayudo con el recorrido completo."
+        )
+        return AsistenteResponse(
+            intencion="plan_viaje",
+            respuesta=resp,
+            sugerencias=["Ir a la URU", "Ir a Sabaneta Centro", "Ver paradas cercanas"],
+            datos={"origen_sugerido": parada_mas_cercana, "paradas_cercanas": paradas_cercanas, "origen_gps": {"lat": payload.lat, "lon": payload.lon}},
+        )
+
     return AsistenteResponse(
         intencion="plan_viaje",
-        respuesta=resp,
-        sugerencias=["Ir a la URU", "Ir a Sabaneta Centro", "Ver paradas cercanas"],
-        datos={"origen_sugerido": parada_mas_cercana, "paradas_cercanas": paradas_cercanas},
+        respuesta="Dime a qué lugar quieres ir y te ayudo con la ruta.",
+        sugerencias=["Ir a la URU", "Ir a Sabaneta Centro"],
+        datos={"origen_gps": {"lat": payload.lat, "lon": payload.lon}},
     )
 
 
