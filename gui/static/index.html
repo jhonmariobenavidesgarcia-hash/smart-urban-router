@@ -522,7 +522,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* Estado del servicio (falla en silencio). */
-(function(){var API="https://web-production-10069.up.railway.app",el=document.getElementById("estado");
+(function(){var API="https://api-production-76c59.up.railway.app",el=document.getElementById("estado");
  if(!el||!window.fetch)return;var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
  fetch(API+"/health",{signal:c.signal}).then(function(r){el.textContent=r.ok?"Servicio: en línea":"Servicio: no disponible"}).catch(function(){el.textContent="Servicio: no disponible ahora"}).finally(function(){clearTimeout(t)});})();
 

@@ -24,5 +24,5 @@
 
   window.TRAZAGRAPH_API_BASE = esLocal
     ? ""
-    : "https://web-production-10069.up.railway.app";
+    : "https://api-production-76c59.up.railway.app";
 })();
