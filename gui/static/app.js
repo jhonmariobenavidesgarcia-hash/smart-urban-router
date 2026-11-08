@@ -168,7 +168,11 @@ function pedirJson(uri, opciones) {
     if (!respuesta.ok) {
       let detalle = `${respuesta.status} ${respuesta.statusText}`;
       try { detalle = (await respuesta.json()).detail || detalle; } catch (_) {}
-      throw new Error(detalle);
+      const id = respuesta.headers.get("X-Request-ID");
+      const error = new Error(id ? `${detalle} [id: ${id}]` : detalle);
+      error.requestId = id || null;
+      error.status = respuesta.status;
+      throw error;
     }
     return respuesta.status === 204 ? null : respuesta.json();
   });
@@ -825,10 +829,12 @@ mapa.on("click", async (evento) => {
     cargando: true,
   });
   try {
-    const nodos = await pedirJson(
-      `/nodos-cercanos?lat=${evento.latlng.lat}&lon=${evento.latlng.lng}` +
-      `&radio_metros=${RADIO_PARADAS_CERCANAS}&limite=10`
+    const { nodos, radio } = await buscarParadasCerca(
+      evento.latlng.lat,
+      evento.latlng.lng,
+      10
     );
+    logAccion("mapa.paradas_cercanas", { total: nodos.length, radio_metros: radio });
     if (nodos.length) {
       estado.selector.items = nodos;
       $("lb-subtitulo").textContent = `Paradas cerca de este punto (${nodos.length})`;
@@ -839,6 +845,7 @@ mapa.on("click", async (evento) => {
       renderBusqueda();
     }
   } catch (error) {
+    logAccion("mapa.error_paradas", { mensaje: error && error.message }, "error");
     estado.selector.items = null;
     toast("No se pudieron cargar las paradas cercanas: " + error.message, 5000, "error");
     renderBusqueda();
@@ -1378,9 +1385,19 @@ function cerrarCaminata(silencioso = false) {
 
 function iniciarSeguimientoGPS() {
   const c = estado.caminata;
-  if (!navigator.geolocation) {
-    $("cam-instruccion").textContent = "Tu navegador no permite ubicación.";
-    $("cam-nota").textContent = "Sin GPS no se puede medir la distancia. Usa el mapa para orientarte.";
+  if (!navigator.geolocation || !window.isSecureContext) {
+    const soportado = Boolean(navigator.geolocation);
+    logAccion(
+      "geo.seguimiento.no_disponible",
+      { soportado, contexto_seguro: window.isSecureContext },
+      "warn"
+    );
+    $("cam-instruccion").textContent = soportado
+      ? "GPS bloqueado en conexión no segura."
+      : "Tu navegador no permite ubicación.";
+    $("cam-nota").textContent = soportado
+      ? mensajeUbicacionInsegura()
+      : "Sin GPS no se puede medir la distancia. Usa el mapa para orientarte.";
     return;
   }
 
@@ -1395,6 +1412,11 @@ function iniciarSeguimientoGPS() {
       pintarCaminata();
     },
     (error) => {
+      logAccion(
+        "geo.seguimiento.error",
+        { codigo: error && error.code, mensaje: error && error.message },
+        "error"
+      );
       if (!estado.miUbicacion) {
         $("cam-instruccion").textContent =
           error.code === 1
@@ -2262,97 +2284,254 @@ async function enviarChat(texto) {
   }
 }
 
+// --------------------------------------------------------- mi ubicación
+// Radios que se prueban en orden si no hay paradas cerca del usuario. Antes
+// la app se rendía a 1,2 km y parecía que "la ubicación no funcionaba".
+const RADIOS_BUSQUEDA_PARADAS = [RADIO_PARADAS_CERCANAS, 5000, 20000];
+
+function logAccion(accion, datos, nivel) {
+  if (typeof window.trazographLog === "function") {
+    try {
+      window.trazographLog(accion, datos, nivel);
+    } catch (_) { /* el log nunca debe romper la app */ }
+  }
+}
+
+function contextoUbicacion() {
+  if (!navigator.geolocation) return "no-soportado";
+  // Los navegadores solo permiten GPS en HTTPS o en localhost/127.0.0.1.
+  // Abrir la app desde el teléfono como http://192.168.x.x:8000 la bloquea.
+  if (!window.isSecureContext) return "inseguro";
+  return "ok";
+}
+
+function mensajeUbicacionInsegura() {
+  return (
+    "El navegador bloquea el GPS en direcciones http:// de la red local. " +
+    "Abre https://trazograph.netlify.app o http://localhost:8000 para usar tu ubicación."
+  );
+}
+
+function consultarPermisoUbicacion() {
+  if (!navigator.permissions || !navigator.permissions.query) {
+    return Promise.resolve("desconocido");
+  }
+  return navigator.permissions
+    .query({ name: "geolocation" })
+    .then((estado) => estado.state)
+    .catch(() => "desconocido");
+}
+
+function obtenerPosicion(opciones) {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, opciones);
+  });
+}
+
+async function pedirUbicacion() {
+  const contexto = contextoUbicacion();
+  if (contexto === "no-soportado") {
+    const error = new Error("geolocalizacion-no-soportada");
+    error.motivo = "no-soportado";
+    throw error;
+  }
+  if (contexto === "inseguro") {
+    const error = new Error("contexto-inseguro");
+    error.motivo = "inseguro";
+    throw error;
+  }
+
+  const permiso = await consultarPermisoUbicacion();
+  logAccion("geo.permiso", { estado: permiso });
+  if (permiso === "denied") {
+    const error = new Error("permiso-denegado");
+    error.code = 1;
+    throw error;
+  }
+
+  try {
+    return await obtenerPosicion({
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 30000,
+    });
+  } catch (error) {
+    // Un portátil sin GPS suele agotar el tiempo con alta precisión.
+    // Reintentamos en modo aproximado (WiFi/IP) antes de rendirnos.
+    if (error && (error.code === 2 || error.code === 3)) {
+      logAccion(
+        "geo.reintento_sin_alta_precision",
+        { codigo: error.code, mensaje: error.message },
+        "warn"
+      );
+      return await obtenerPosicion({
+        enableHighAccuracy: false,
+        timeout: 20000,
+        maximumAge: 60000,
+      });
+    }
+    throw error;
+  }
+}
+
+function mensajeErrorUbicacion(error) {
+  if (error && error.motivo === "inseguro") return mensajeUbicacionInsegura();
+  if (error && error.motivo === "no-soportado") {
+    return "Tu navegador no soporta geolocalización. Toca el mapa o escribe el nombre de tu parada.";
+  }
+  const codigo = error && error.code;
+  if (codigo === 1) {
+    return (
+      "Permiso de ubicación denegado. Toca el candado de la barra de direcciones, " +
+      "permite la ubicación y recarga la página."
+    );
+  }
+  if (codigo === 2) {
+    return "No se pudo determinar tu ubicación (GPS no disponible). Toca el mapa o escribe el nombre de tu parada.";
+  }
+  if (codigo === 3) {
+    return "La ubicación tardó demasiado. Intenta otra vez o toca el mapa para elegir tu parada.";
+  }
+  return "No se pudo obtener tu ubicación. Revisa los permisos del navegador.";
+}
+
+async function buscarParadasCerca(lat, lon, limite = 12) {
+  for (const radio of RADIOS_BUSQUEDA_PARADAS) {
+    const nodos = await pedirJson(
+      `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${radio}&limite=${limite}`
+    );
+    if (Array.isArray(nodos) && nodos.length) return { nodos, radio };
+  }
+  return { nodos: [], radio: RADIOS_BUSQUEDA_PARADAS[RADIOS_BUSQUEDA_PARADAS.length - 1] };
+}
+
 async function solicitarUbicacionParaAsistente(pregunta) {
-  if (!navigator.geolocation) {
-    toast("Tu navegador no soporta geolocalización.", 4000);
+  toast("Solicitando acceso a tu ubicación...", 2000);
+  let pos;
+  try {
+    pos = await pedirUbicacion();
+  } catch (error) {
+    logAccion(
+      "ubicacion.error",
+      { origen: "asistente", codigo: error && error.code, motivo: error && error.motivo },
+      "error"
+    );
+    toast(mensajeErrorUbicacion(error), 8000, "error");
+    agregarMensajeChat(
+      "Para guiarte necesito tu GPS. Puedes activar 'Usar mi ubicación' en el mapa o desde el chat otra vez.",
+      "bot"
+    );
     return;
   }
-  toast("Solicitando acceso a tu ubicación...", 2000);
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
-      estado.miUbicacion = { lat, lon };
-      estado.precisionUbicacion = pos.coords.accuracy;
-      pintarMiUbicacion(lat, lon, pos.coords.accuracy);
-      actualizarChipUbicacion();
-      mapa.setView([lat, lon], 16);
-      toast("Ubicación obtenida. Calculando parada más cercana...", 2500);
-      try {
-        const payload = { texto: pregunta, usuario_id: estado.usuarioId, lat, lon };
-        const d = await pedirJson("/asistente", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        agregarMensajeChat(d.respuesta, "bot");
-        if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
-      } catch (e) {
-        toast("No se pudo calcular la ruta con tu ubicación", 4000);
-      }
-    },
-    (err) => {
-      let msg = "No se pudo obtener tu ubicación. Revisa permisos.";
-      if (err.code === 1) msg = "Permiso denegado. Activa GPS/permiso de ubicación.";
-      if (err.code === 3) msg = "Tiempo agotado al obtener ubicación.";
-      toast(msg, 5000);
-      agregarMensajeChat("Para guiarte necesito tu GPS. Puedes activar 'Usar mi ubicación' en el mapa o desde el chat otra vez.", "bot");
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-  );
+
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+  estado.miUbicacion = { lat, lon };
+  estado.precisionUbicacion = pos.coords.accuracy;
+  pintarMiUbicacion(lat, lon, pos.coords.accuracy);
+  actualizarChipUbicacion();
+  mapa.setView([lat, lon], 16);
+  logAccion("ubicacion.obtenida", {
+    origen: "asistente",
+    lat,
+    lon,
+    precision_m: pos.coords.accuracy,
+  });
+  toast("Ubicación obtenida. Calculando parada más cercana...", 2500);
+  try {
+    const payload = { texto: pregunta, usuario_id: estado.usuarioId, lat, lon };
+    const d = await pedirJson("/asistente", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    agregarMensajeChat(d.respuesta, "bot");
+    if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
+  } catch (e) {
+    logAccion("asistente.error_con_ubicacion", { mensaje: e && e.message }, "error");
+    toast("No se pudo calcular la ruta con tu ubicación", 4000, "error");
+  }
 }
 
 // --------------------------------------------------------- mi ubicación
 async function activarMiUbicacion() {
-  if (!navigator.geolocation) return toast("Tu navegador no soporta geolocalización.");
+  logAccion("ubicacion.solicitud", {
+    contexto_seguro: window.isSecureContext,
+    protocolo: location.protocol,
+    host: location.host,
+  });
   toast("Buscando tu ubicación…");
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      const { latitude: lat, longitude: lon, accuracy } = pos.coords;
-      estado.miUbicacion = { lat, lon };
-      estado.precisionUbicacion = accuracy;
-      pintarMiUbicacion(lat, lon, accuracy);
-      actualizarChipUbicacion();
-      mapa.setView([lat, lon], 15);
-      pintaSeleccion();
 
-      // Una sola pantalla: mostramos la parada recomendada y las alternativas
-      // sin abrir el buscador ni asignar el origen a ciegas.
-      $("hoja").classList.remove("compacta");
-      seleccionarPanel("mapa");
+  let pos;
+  try {
+    pos = await pedirUbicacion();
+  } catch (error) {
+    logAccion(
+      "ubicacion.error",
+      {
+        codigo: error && error.code,
+        motivo: error && error.motivo,
+        mensaje: error && error.message,
+        contexto_seguro: window.isSecureContext,
+      },
+      "error"
+    );
+    toast(mensajeErrorUbicacion(error), 8000, "error");
+    return;
+  }
 
-      try {
-        const nodos = await pedirJson(
-          `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${RADIO_PARADAS_CERCANAS}&limite=12`
-        );
-        mostrarCercaCard(nodos, { lat, lon });
-        actualizarInicio();
+  const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+  logAccion("ubicacion.obtenida", { lat, lon, precision_m: accuracy });
+  estado.miUbicacion = { lat, lon };
+  estado.precisionUbicacion = accuracy;
+  pintarMiUbicacion(lat, lon, accuracy);
+  actualizarChipUbicacion();
+  mapa.setView([lat, lon], 15);
+  pintaSeleccion();
 
-        if (!estado.cercanos.length) {
-          toast(
-            "No hay paradas registradas a menos de 1,2 km. Toca el mapa o escribe el nombre de una parada.",
-            6500
-          );
-        } else {
-          const principal = estado.cercanos[0];
-          const distancia = distanciaMetros(lat, lon, principal.lat, principal.lon);
-          toast(
-            `Parada más cercana: ${nombreBase(principal)}, a ${formatearDistancia(distancia)}. ` +
-            "Toca “Estoy en esta parada” para usarla.",
-            6000,
-            "exito"
-          );
-        }
-      } catch (error) {
-        toast("Ubicación lista, pero no se pudieron cargar paradas: " + error.message, 5000, "error");
-      }
-    },
-    () => toast("No se pudo obtener tu ubicación. Revisa los permisos del navegador.", 5000),
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
-  );
+  // Una sola pantalla: mostramos la parada recomendada y las alternativas
+  // sin abrir el buscador ni asignar el origen a ciegas.
+  $("hoja").classList.remove("compacta");
+  seleccionarPanel("mapa");
+
+  try {
+    const { nodos, radio } = await buscarParadasCerca(lat, lon, 12);
+    logAccion("paradas.cercanas", { total: nodos.length, radio_metros: radio });
+    mostrarCercaCard(nodos, { lat, lon });
+    actualizarInicio();
+
+    if (!estado.cercanos.length) {
+      toast(
+        "No hay paradas utilizables en 20 km a la redonda. Toca el mapa o escribe el nombre de una parada.",
+        8000,
+        "error"
+      );
+    } else {
+      const principal = estado.cercanos[0];
+      const distancia = distanciaMetros(lat, lon, principal.lat, principal.lon);
+      const avisoRadio =
+        radio > RADIO_PARADAS_CERCANAS
+          ? ` (no había paradas a ${formatearDistancia(RADIO_PARADAS_CERCANAS)}; amplié la búsqueda)`
+          : "";
+      toast(
+        `Parada más cercana: ${nombreBase(principal)}, a ${formatearDistancia(distancia)}.` +
+          `${avisoRadio} Toca “Estoy en esta parada” para usarla.`,
+        7000,
+        "exito"
+      );
+    }
+  } catch (error) {
+    logAccion("paradas.error", { mensaje: error && error.message }, "error");
+    toast(
+      "Ubicación lista, pero no se pudieron cargar paradas: " + (error && error.message),
+      7000,
+      "error"
+    );
+  }
 }
 
 function centrarEnMiUbicacion() {
+  logAccion("ubicacion.centrar", { tiene_ubicacion: Boolean(estado.miUbicacion) });
   if (!estado.miUbicacion) return activarMiUbicacion();
   mapa.setView([estado.miUbicacion.lat, estado.miUbicacion.lon], 15);
 }

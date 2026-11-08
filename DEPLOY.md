@@ -105,6 +105,37 @@ git push -u origin main
 
 ---
 
+## 6) Registro de fallas (logs)
+
+### Backend (Railway)
+
+Cada petición HTTP deja una línea en los logs con `request_id`, método, ruta,
+query, estado, duración y cliente:
+
+```
+2026-11-08T18:47:02-0400 INFO trazograph.api peticion id=web_mw8fa8lm_ux6l metodo=GET ruta=/nodos-cercanos query=lat=10.641&lon=-71.6065&radio_metros=1200&limite=12 estado=200 duracion_ms=807.7 cliente=127.0.0.1
+```
+
+- Ver los logs en vivo: `railway logs` (o Railway → servicio `api` → Logs).
+- Los errores 5xx incluyen la traza completa (`error_no_controlado`) y el
+  `request_id` también se devuelve en la cabecera `X-Request-ID` y en el JSON
+  `{"detail": "...", "request_id": "..."}`.
+- Nivel configurable con la variable `LOG_LEVEL` (`INFO` por defecto).
+
+### Frontend (navegador)
+
+`gui/static/logger.js` registra clics, búsquedas, peticiones a la API,
+solicitudes de GPS, errores de JavaScript y promesas rechazadas. Los últimos
+600 eventos se guardan en `localStorage`.
+
+- En la app: menú **☰ → 📄 Registro de actividad** descarga un JSON con todo.
+- En la consola: `trazograph.logs()`, `trazograph.descargar()`,
+  `trazograph.copiar()`, `trazograph.limpiar()`.
+- El `id` de cada petición del navegador coincide con el `id=` del log de
+  Railway, así se puede cruzar un fallo del cliente con el servidor.
+
+---
+
 ## Problemas comunes
 
 | Síntoma | Causa / solución |
@@ -114,3 +145,5 @@ git push -u origin main
 | La GUI en Netlify apunta a `localhost` | `gui/static/config.js` no resolvió el host; verifica ese archivo (fuera de local/LAN debe apuntar a Railway) |
 | `prepared statement` / pooler | Usa puerto 5432 (Session) o 6543 (Transaction); ambos soportados |
 | `CREATE EXTENSION postgis` denegado | Habilítala desde el panel de Supabase (Database → Extensions) |
+| “Usar mi ubicación” no hace nada desde el teléfono | El navegador solo permite GPS en HTTPS o `localhost`. Abre `https://trazograph.netlify.app`, no `http://IP:8000` |
+| “Permiso de ubicación denegado” | Toca el candado de la barra de direcciones → Ubicación → Permitir → recargar |

@@ -58,4 +58,8 @@ Write-Host ""
 Write-Host "Si el telefono no abre, ejecuta UNA vez como Administrador:" -ForegroundColor Yellow
 Write-Host '  netsh advfirewall firewall add rule name="TrazoGraph 8000" dir=in action=allow protocol=TCP localport=8000'
 Write-Host ""
+Write-Host "AVISO GPS: los navegadores solo permiten ubicacion en HTTPS o en localhost." -ForegroundColor Yellow
+Write-Host "Por http://$ip`:8000 el boton 'Usar mi ubicacion' quedara bloqueado en el telefono." -ForegroundColor Yellow
+Write-Host "Para GPS real en el telefono usa: https://trazograph.netlify.app" -ForegroundColor Cyan
+Write-Host ""
 Start-Process $url
