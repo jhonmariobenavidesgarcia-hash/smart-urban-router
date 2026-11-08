@@ -142,7 +142,15 @@ _INTENCIONES: List[tuple[str, Sequence[str]]] = [
         "para ir a",
         "me llevo a",
     )),
-    ("parada", ("solicitar parada", "pedir parada", "nueva parada", "a la voz")),
+    ("parada", (
+        "solicitar parada",
+        "pedir parada",
+        "pedir una parada",
+        "solicitar una parada",
+        "nueva parada",
+        "parada nueva",
+        "a la voz",
+    )),
     ("ruta", ("calcular ruta", "trazar ruta")),
 ]
 
@@ -173,9 +181,36 @@ def detectar_intencion(texto: str) -> str:
         "me llevo a",
     )
     if any(p in limpio for p in plan_keywords):
-        # Excepción: solo pedir/solicitar parada nueva SIN destino
+        # Excepción 1: preguntar por la ruta/zona segura sin un destino concreto.
+        # "Quiero ir por una zona segura" no es un viaje: es la FAQ de seguridad.
+        if any(
+            p in limpio
+            for p in (
+                "zona segura",
+                "ruta segura",
+                "ruta mas segura",
+                "camino seguro",
+                "zona peligrosa",
+            )
+        ) and not any(
+            x in limpio
+            for x in ("ir a", "ir hasta", "llevarme", "como llego", "como voy", "hasta")
+        ):
+            return "seguridad"
+
+        # Excepción 2: solo pedir/solicitar parada nueva SIN destino.
         if (
-            ("solicitar parada" in limpio or "pedir parada" in limpio or "nueva parada" in limpio)
+            any(
+                x in limpio
+                for x in (
+                    "solicitar parada",
+                    "pedir parada",
+                    "pedir una parada",
+                    "solicitar una parada",
+                    "nueva parada",
+                    "parada nueva",
+                )
+            )
             and not any(x in limpio for x in ("ir a", "ir hasta", "para ir a", "como llego", "como voy", "llevarme"))
         ):
             return "parada"
@@ -462,16 +497,24 @@ async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
         intencion = detectar_intencion(payload.texto)
         ahora = datetime.now()
 
+        # Si el cliente ya aportó origen y destino (por ejemplo, elegidos en el
+        # mapa), calculamos la ruta aunque el texto diga "cómo llego": antes se
+        # ignoraban los nodos y se volvía a pedir la ubicación.
+        if (
+            intencion in ("ruta", "plan_viaje")
+            and payload.origen_id is not None
+            and payload.destino_id is not None
+        ):
+            try:
+                return await _responder_ruta(payload)
+            except Exception as e:
+                print(f"[asistente] Error en ruta: {e}")
+                return await _responder_plan_viaje(payload)
+
         if intencion == "plan_viaje":
             return await _responder_plan_viaje(payload)
 
         if intencion == "ruta":
-            if payload.origen_id is not None and payload.destino_id is not None:
-                try:
-                    return await _responder_ruta(payload)
-                except Exception as e:
-                    print(f"[asistente] Error en ruta: {e}")
-                    return await _responder_plan_viaje(payload)
             return await _responder_plan_viaje(payload)
 
         if intencion == "parada":

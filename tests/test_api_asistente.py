@@ -38,7 +38,7 @@ async def _grafo_de_prueba():
         ("¿Cuánto cuesta el pasaje?", "tarifa"),
         ("Quiero ir por una zona segura", "seguridad"),
         ("¿A qué hora hay más tranca?", "hora_pico"),
-        ("Cómo llego a La Chinita", "ruta"),
+        ("Cómo llego a La Chinita", "plan_viaje"),
         ("Quiero reportar una vía inundada", "reportar"),
         ("Puedo pedir una parada nueva", "parada"),
         ("xyzqwerty", "desconocida"),
@@ -94,8 +94,9 @@ async def test_ruta_sin_coordenadas_pide_origen_destino() -> None:
         )
 
     cuerpo = respuesta.json()
-    assert cuerpo["intencion"] == "ruta"
-    assert "origen" in cuerpo["respuesta"].lower()
+    assert cuerpo["intencion"] == "plan_viaje"
+    assert cuerpo["datos"]["necesita_ubicacion"] is True
+    assert "ubicación" in cuerpo["respuesta"].lower()
 
 
 @pytest.mark.asyncio
