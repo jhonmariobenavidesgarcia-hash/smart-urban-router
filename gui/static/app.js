@@ -2594,8 +2594,8 @@ $("btn-buscar-destino").addEventListener("click", () => abrirSelector({ para: "d
 $("btn-intercambiar").addEventListener("click", intercambiarPuntos);
 $("btn-volver-plan").addEventListener("click", () => {
   cerrarGuia();
-  $("#panel-rutas").classList.add("oculto");
-  $("#panel-plan").classList.remove("oculto");
+  $("panel-rutas").classList.add("oculto");
+  $("panel-mapa").classList.remove("oculto");
   $("hoja").classList.remove("compacta");
   seleccionarPanel("mapa");
 });
@@ -2604,8 +2604,8 @@ const btnCerrarRutas = document.getElementById("btn-cerrar-rutas");
 if (btnCerrarRutas) {
   btnCerrarRutas.addEventListener("click", () => {
     cerrarGuia();
-    $("#panel-rutas").classList.add("oculto");
-    $("#panel-plan").classList.remove("oculto");
+    $("panel-rutas").classList.add("oculto");
+    $("panel-mapa").classList.remove("oculto");
     $("hoja").classList.remove("compacta");
     seleccionarPanel("mapa");
     // Volver al selector de origen/destino sin borrar puntos
@@ -2622,7 +2622,7 @@ if (btnCerrarPanelMapa) {
     if (hoja) hoja.classList.add("oculto");
     const panelMapa = document.getElementById("panel-mapa");
     if (panelMapa) panelMapa.classList.add("oculto");
-    $("#panel-rutas").classList.add("oculto");
+    $("panel-rutas").classList.add("oculto");
     seleccionarPanel("mapa");
     toast("Panel ocultado. Pulsa 'Planear viaje' para mostrarlo", 1500);
   });
@@ -2633,8 +2633,8 @@ document.querySelectorAll(".menu-item.tab[data-tab='mapa']").forEach((b) => {
   b.addEventListener("click", () => {
     const hoja = $("hoja");
     if (hoja) hoja.classList.remove("oculto");
-    $("#panel-mapa").classList.remove("oculto");
-    $("#panel-rutas").classList.add("oculto");
+    $("panel-mapa").classList.remove("oculto");
+    $("panel-rutas").classList.add("oculto");
     $("hoja").classList.remove("compacta");
     seleccionarPanel("mapa");
   });
