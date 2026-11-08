@@ -11,10 +11,23 @@ en metros (no en grados, que sería incorrecto).
 
 from __future__ import annotations
 
-from typing import Optional, TypedDict
+from math import asin, cos, radians, sin, sqrt
+from typing import List, Optional, TypedDict
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Distancia geodésica aproximada (haversine) entre dos puntos WGS84."""
+    radio_tierra = 6_371_000.0
+    d_lat = radians(lat2 - lat1)
+    d_lon = radians(lon2 - lon1)
+    a = (
+        sin(d_lat / 2) ** 2
+        + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lon / 2) ** 2
+    )
+    return 2 * radio_tierra * asin(sqrt(a))
 
 
 class NodoCercanoRow(TypedDict):
@@ -28,8 +41,7 @@ class NodoCercanoRow(TypedDict):
     distancia_metros: float
 
 
-_QUERY_NODO_MAS_CERCANO = text(
-    """
+_SELECCION_NODO_CERCANO = """
     SELECT
         id,
         nombre,
@@ -47,9 +59,11 @@ _QUERY_NODO_MAS_CERCANO = text(
         :radio_metros
     )
     ORDER BY geom <-> ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)
-    LIMIT 1
-    """
-)
+"""
+
+_QUERY_NODO_MAS_CERCANO = text(_SELECCION_NODO_CERCANO + " LIMIT 1")
+
+_QUERY_NODOS_CERCANOS = text(_SELECCION_NODO_CERCANO + " LIMIT :limite")
 
 
 async def nodo_mas_cercano(
@@ -78,3 +92,30 @@ async def nodo_mas_cercano(
     )
     fila = resultado.mappings().first()
     return dict(fila) if fila is not None else None  # type: ignore[return-value]
+
+
+async def nodos_cercanos(
+    session: AsyncSession,
+    lat: float,
+    lon: float,
+    radio_metros: float = 800.0,
+    limite: int = 8,
+) -> List[NodoCercanoRow]:
+    """
+    Devuelve las paradas/nodos más cercanos a una coordenada, ordenados por
+    distancia y limitados por un radio en metros.
+
+    La GUI la usa para que el usuario ELIJA la parada correcta cuando toca el
+    mapa o pide su ubicación, en lugar de aceptar en silencio la más cercana
+    (que puede estar a más de un kilómetro y ser la equivocada).
+    """
+    resultado = await session.execute(
+        _QUERY_NODOS_CERCANOS,
+        {
+            "lat": lat,
+            "lon": lon,
+            "radio_metros": radio_metros,
+            "limite": limite,
+        },
+    )
+    return [dict(fila) for fila in resultado.mappings().all()]  # type: ignore[misc]

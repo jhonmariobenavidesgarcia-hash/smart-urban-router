@@ -1,12 +1,12 @@
 """
 tests/test_api_trafico_nodos.py
 
-Pruebas de integración de GET /nodo-cercano y POST /actualizar-trafico
-SIN una base de datos PostGIS real: se sobreescribe la dependencia
-`get_db` con una sesión falsa y se mockean las funciones de
+Pruebas de integración de GET /nodo-cercano, GET /nodos-cercanos y
+POST /actualizar-trafico SIN una base de datos PostGIS real: se sobreescribe
+la dependencia `get_db` con una sesión falsa y se mockean las funciones de
 `database.geo_queries` / `database.traffic_repository` que sí necesitan
 Postgres real. Esto cubre el hueco que dejaba `test_api_rutas.py`
-(ver su docstring), que delegaba estos dos endpoints a verificación
+(ver su docstring), que delegaba estos endpoints a verificación
 manual contra una instancia real.
 
 Lo que SÍ se prueba de verdad aquí (sin mock):
@@ -118,6 +118,91 @@ async def test_nodo_cercano_sin_lat_lon_devuelve_422() -> None:
         respuesta = await client.get("/nodo-cercano")
 
     assert respuesta.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# GET /nodos-cercanos
+# ---------------------------------------------------------------------------
+
+
+def _lista_cercanos() -> list[dict]:
+    return [
+        {
+            "id": 7,
+            "nombre": "Centro (Plaza Bolívar) (parada)",
+            "tipo": "PARADA_AUTOBUS",
+            "lat": 10.641,
+            "lon": -71.6065,
+            "distancia_metros": 42.5,
+        },
+        {
+            "id": 8,
+            "nombre": "Centro (Plaza Bolívar) (esquina 1)",
+            "tipo": "ESQUINA",
+            "lat": 10.644,
+            "lon": -71.6045,
+            "distancia_metros": 180.0,
+        },
+    ]
+
+
+@pytest.mark.asyncio
+async def test_nodos_cercanos_devuelve_la_lista_ordenada(monkeypatch) -> None:
+    """La GUI necesita varias paradas para que el usuario elija la correcta."""
+    esperados = _lista_cercanos()
+    mock = AsyncMock(return_value=esperados)
+    monkeypatch.setattr(nodos_router, "nodos_cercanos", mock)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.get(
+            "/nodos-cercanos",
+            params={"lat": 10.641, "lon": -71.6065, "radio_metros": 800, "limite": 5},
+        )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == esperados
+    mock.assert_awaited_once()
+    kwargs = mock.await_args.kwargs
+    assert kwargs["radio_metros"] == pytest.approx(800.0)
+    assert kwargs["limite"] == 5
+
+
+@pytest.mark.asyncio
+async def test_nodos_cercanos_sin_resultados_devuelve_lista_vacia(monkeypatch) -> None:
+    """Zona sin paradas: 200 con [] en lugar de 404, para pintar un estado vacío."""
+    monkeypatch.setattr(
+        nodos_router, "nodos_cercanos", AsyncMock(return_value=[])
+    )
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.get(
+            "/nodos-cercanos", params={"lat": 0.0, "lon": 0.0}
+        )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
+
+
+@pytest.mark.asyncio
+async def test_nodos_cercanos_valida_limite_y_radio(monkeypatch) -> None:
+    """`limite` y `radio_metros` tienen cotas: evita consultas desmedidas."""
+    llamada = AsyncMock(return_value=[])
+    monkeypatch.setattr(nodos_router, "nodos_cercanos", llamada)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        demasiadas = await client.get(
+            "/nodos-cercanos", params={"lat": 10.0, "lon": -71.0, "limite": 999}
+        )
+        radio_cero = await client.get(
+            "/nodos-cercanos", params={"lat": 10.0, "lon": -71.0, "radio_metros": 0}
+        )
+
+    assert demasiadas.status_code == 422
+    assert radio_cero.status_code == 422
+    llamada.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------

@@ -1,7 +1,11 @@
 """
 api/routers/nodos.py
 
-Responsabilidad ÚNICA: exponer GET /nodo-cercano. Orquesta:
+Responsabilidad ÚNICA: exponer las consultas de proximidad de paradas:
+  - GET /nodo-cercano    la parada más cercana (compatibilidad / asistente)
+  - GET /nodos-cercanos  varias paradas cercanas, para que el usuario elija
+
+Orquesta:
   - database.geo_queries (consulta espacial PostGIS, capa 1)
 
 No contiene lógica del solver ni SQL fuera de `database/geo_queries.py`.
@@ -9,14 +13,22 @@ No contiene lógica del solver ni SQL fuera de `database/geo_queries.py`.
 
 from __future__ import annotations
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.schemas import NodoCercanoResponse
+from api.schemas import LugarOut, NodoCercanoResponse
 from database.connection import get_db
-from database.geo_queries import nodo_mas_cercano
+from database.geo_queries import distancia_metros, nodo_mas_cercano, nodos_cercanos
+from database.lugares_catalogo import buscar_lugares
 
 router = APIRouter(tags=["nodos"])
+
+# Solo estos nodos participan en el solver actual. Si una búsqueda por
+# proximidad devolviera un punto de interés sin aristas, el usuario no podría
+# usarlo como origen/destino; lo descartamos en el catálogo de lugares.
+_TIPOS_RUTABLES = {"PARADA_AUTOBUS", "ESQUINA"}
 
 
 @router.get("/nodo-cercano", response_model=NodoCercanoResponse)
@@ -44,3 +56,108 @@ async def nodo_cercano(
         )
 
     return NodoCercanoResponse(**fila)
+
+
+@router.get("/nodos-cercanos", response_model=list[NodoCercanoResponse])
+async def nodos_alrededor(
+    lat: float = Query(..., description="Latitud GPS del usuario."),
+    lon: float = Query(..., description="Longitud GPS del usuario."),
+    radio_metros: float = Query(
+        800.0, gt=0, le=20000, description="Radio máximo de búsqueda en metros."
+    ),
+    limite: int = Query(
+        8, ge=1, le=25, description="Número máximo de paradas a devolver."
+    ),
+    session: AsyncSession = Depends(get_db),
+) -> list[NodoCercanoResponse]:
+    """
+    Devuelve las paradas más cercanas (de la más próxima a la más lejana)
+    dentro del radio indicado. La GUI la usa para que el usuario confirme
+    cuál parada es la suya, en vez de asumir la más cercana.
+
+    Si no hay ninguna parada en el radio, devuelve una lista vacía (200).
+    """
+    filas = await nodos_cercanos(
+        session, lat=lat, lon=lon, radio_metros=radio_metros, limite=limite
+    )
+    return [NodoCercanoResponse(**fila) for fila in filas]
+
+
+@router.get("/lugares", response_model=list[LugarOut])
+async def lugares_conocidos(
+    texto: str = Query(
+        "",
+        max_length=80,
+        description=(
+            "Nombre o alias del lugar ('URU', 'Sabaneta', 'paseo ciencias'). "
+            "Vacío devuelve los lugares destacados."
+        ),
+    ),
+    lat: Optional[float] = Query(
+        None, ge=-90.0, le=90.0, description="Latitud del usuario (opcional)."
+    ),
+    lon: Optional[float] = Query(
+        None, ge=-180.0, le=180.0, description="Longitud del usuario (opcional)."
+    ),
+    limite: int = Query(
+        6, ge=1, le=10, description="Número máximo de lugares a devolver."
+    ),
+    radio_paradas: float = Query(
+        4000.0,
+        gt=0,
+        le=12000,
+        description="Radio para buscar paradas alrededor de cada lugar.",
+    ),
+    session: AsyncSession = Depends(get_db),
+) -> list[LugarOut]:
+    """
+    Busca lugares cotidianos que no son nodos del grafo y los relaciona con
+    sus paradas reales más cercanas.
+
+    La GUI usa esta respuesta para decir, por ejemplo:
+
+        "URU: bájate en la parada X y camina 120 m hacia la universidad".
+
+    No inventa paradas: las obtiene con la misma consulta espacial PostGIS que
+    `/nodos-cercanos`. Si no hay paradas en el radio, el lugar se devuelve con
+    `paradas: []` para que la interfaz lo explique.
+    """
+    encontrados = buscar_lugares(texto, limite=limite)
+    if not encontrados:
+        return []
+
+    respuesta: list[LugarOut] = []
+    for lugar in encontrados:
+        filas = await nodos_cercanos(
+            session,
+            lat=lugar["lat"],
+            lon=lugar["lon"],
+            radio_metros=radio_paradas,
+            limite=8,
+        )
+        paradas = [
+            NodoCercanoResponse(**fila)
+            for fila in filas
+            if fila["tipo"] in _TIPOS_RUTABLES
+        ][:3]
+
+        distancia_usuario = None
+        if lat is not None and lon is not None:
+            distancia_usuario = distancia_metros(
+                lat, lon, lugar["lat"], lugar["lon"]
+            )
+
+        respuesta.append(
+            LugarOut(
+                id=lugar["id"],
+                nombre=lugar["nombre"],
+                tipo=lugar["tipo"],
+                lat=lugar["lat"],
+                lon=lugar["lon"],
+                alias=lugar["alias"],
+                referencia=lugar["referencia"],
+                distancia_metros=distancia_usuario,
+                paradas=paradas,
+            )
+        )
+    return respuesta

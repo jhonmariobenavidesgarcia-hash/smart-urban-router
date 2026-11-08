@@ -62,6 +62,10 @@ def construir_tramos_ruta(
                 "nivel_riesgo_peatonal": arista.nivel_riesgo_peatonal,
                 "nivel_peligro_zona": arista.nivel_peligro_zona,
                 "pavimentado": arista.pavimentado,
+                "origen_id": detalle.get("origen_id"),
+                "destino_id": detalle.get("destino_id"),
+                "distancia_metros": detalle.get("distancia_metros"),
+                "tiempo_base_min": detalle.get("tiempo_base_min"),
                 "coords": detalle.get("coords", []),
             }
         )

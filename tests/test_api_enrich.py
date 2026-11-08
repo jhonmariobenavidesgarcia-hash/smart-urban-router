@@ -19,18 +19,26 @@ def _detalles_base() -> dict[int, dict]:
     return {
         1: {
             "id": 1,
+            "origen_id": 1,
+            "destino_id": 2,
             "modo": "PIE",
             "linea_id": None,
             "linea_nombre": None,
             "tarifa_bolivares": None,
+            "distancia_metros": 450.0,
+            "tiempo_base_min": 5.4,
             "coords": [[10.64, -71.60], [10.64, -71.61]],
         },
         2: {
             "id": 2,
+            "origen_id": 2,
+            "destino_id": 5,
             "modo": "AUTOBUS",
             "linea_id": 1,
             "linea_nombre": "MAÑONGO",
             "tarifa_bolivares": 0.6,
+            "distancia_metros": 1200.0,
+            "tiempo_base_min": 8.0,
             "coords": [[10.64, -71.61], [10.70, -71.62]],
         },
         3: {
@@ -139,6 +147,20 @@ def test_detalle_faltante_no_rompe() -> None:
     tramos, tarifa = construir_tramos_ruta([desconocida], _detalles_base())
     assert tarifa == 0.0  # sin tarifa conocida no suma
     assert tramos[0]["linea_nombre"] is None
+    assert tramos[0]["origen_id"] is None
+    assert tramos[0]["distancia_metros"] is None
+
+
+def test_tramos_incluyen_datos_para_la_guia_paso_a_paso() -> None:
+    """La GUI necesita origen/destino/distancia/tiempo para explicar el viaje."""
+    tramos, _ = construir_tramos_ruta(
+        [_arista(2, ModoTransporte.AUTOBUS)], _detalles_base()
+    )
+    tramo = tramos[0]
+    assert tramo["origen_id"] == 2
+    assert tramo["destino_id"] == 5
+    assert tramo["distancia_metros"] == pytest.approx(1200.0)
+    assert tramo["tiempo_base_min"] == pytest.approx(8.0)
 
 
 def test_resumir_camino_en_humano() -> None:

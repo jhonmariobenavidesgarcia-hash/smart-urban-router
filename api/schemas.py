@@ -79,6 +79,20 @@ class TramoRutaOut(BaseModel):
     nivel_riesgo_peatonal: int = 1
     nivel_peligro_zona: int = 0
     pavimentado: bool = True
+    # Datos de la arista, necesarios para construir la guía paso a paso
+    # (distancias, tiempos y nombres de las paradas de subida/bajada).
+    origen_id: Optional[int] = Field(
+        default=None, description="Nodo donde empieza el tramo."
+    )
+    destino_id: Optional[int] = Field(
+        default=None, description="Nodo donde termina el tramo."
+    )
+    distancia_metros: Optional[float] = Field(
+        default=None, description="Longitud del tramo en metros."
+    )
+    tiempo_base_min: Optional[float] = Field(
+        default=None, description="Tiempo base del tramo en minutos."
+    )
     coords: List[List[float]] = Field(
         default_factory=list,
         description="Polilínea del segmento como lista de [lat, lon].",
@@ -114,6 +128,29 @@ class NodoCercanoResponse(BaseModel):
     lat: float
     lon: float
     distancia_metros: float
+
+
+class LugarOut(BaseModel):
+    """Lugar cotidiano (URU, Sabaneta…) relacionado con paradas reales."""
+
+    id: str
+    nombre: str
+    tipo: str
+    lat: float
+    lon: float
+    alias: List[str] = Field(default_factory=list)
+    referencia: Optional[str] = None
+    distancia_metros: Optional[float] = Field(
+        default=None,
+        description="Distancia del usuario al lugar, si se envió lat/lon.",
+    )
+    paradas: List[NodoCercanoResponse] = Field(
+        default_factory=list,
+        description=(
+            "Paradas reales más cercanas al lugar, de la más próxima a la más "
+            "lejana. La primera es la 'parada sugerida' para bajarse."
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
