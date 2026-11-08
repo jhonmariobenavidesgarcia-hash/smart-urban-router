@@ -18,19 +18,44 @@ Para correr localmente:
 
 from __future__ import annotations
 
+import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.routers import asistente, catastro, ia, nodos, rutas, social, trafico
 from api.state import graph_cache
 from config.settings import get_settings
 from database.connection import cargar_grafo_desde_bd, cerrar_conexiones
+
+logger = logging.getLogger("trazograph.api")
+
+
+def _configurar_logging(nivel: str) -> None:
+    """
+    Logging estructurado y legible en los logs de Railway.
+
+    Cada línea incluye fecha ISO, nivel, logger y el mensaje con pares
+    clave=valor (request_id, método, ruta, estado, duración). Se silencia el
+    access log por defecto de uvicorn para no duplicar cada petición.
+    """
+    logging.basicConfig(
+        level=getattr(logging, nivel.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S%z",
+        force=True,
+    )
+    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+
+
+_configurar_logging(get_settings().log_level)
 
 
 @asynccontextmanager
@@ -39,11 +64,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Startup: carga el grafo completo (tabla `tramos`) a RAM una sola vez.
     Shutdown: cierra limpiamente el pool de conexiones a PostgreSQL.
     """
-    grafo_inicial = await cargar_grafo_desde_bd()
-    await graph_cache.set(grafo_inicial)
+    inicio = time.perf_counter()
+    try:
+        grafo_inicial = await cargar_grafo_desde_bd()
+        await graph_cache.set(grafo_inicial)
+        logger.info(
+            "startup grafo_cargado nodos=%d aristas=%d duracion_ms=%.1f",
+            len(grafo_inicial),
+            sum(len(a) for a in grafo_inicial.values()),
+            (time.perf_counter() - inicio) * 1000,
+        )
+    except Exception:
+        logger.exception("startup error_cargando_grafo duracion_ms=%.1f", (time.perf_counter() - inicio) * 1000)
+        raise
 
     yield
 
+    logger.info("shutdown cerrando_pool_bd")
     await cerrar_conexiones()
 
 
@@ -76,7 +113,74 @@ app.add_middleware(
     allow_credentials=_settings.cors_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
+    max_age=600,
 )
+
+
+@app.middleware("http")
+async def registrar_peticion(request: Request, call_next):
+    """
+    Log de CADA petición HTTP: método, ruta, query, estado, duración, cliente
+    y un `request_id` que también se devuelve en la cabecera `X-Request-ID`.
+
+    La GUI envía su propio `X-Request-ID`; así un fallo visto en el navegador
+    se puede cruzar con la línea exacta de los logs de Railway.
+    """
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
+    inicio = time.perf_counter()
+    query = request.url.query
+    if len(query) > 400:
+        query = query[:400] + "…"
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.error(
+            "peticion id=%s metodo=%s ruta=%s query=%s estado=500 duracion_ms=%.1f cliente=%s (ver traza en error_no_controlado)",
+            request_id,
+            request.method,
+            request.url.path,
+            query or "-",
+            (time.perf_counter() - inicio) * 1000,
+            request.client.host if request.client else "-",
+        )
+        raise
+
+    duracion_ms = (time.perf_counter() - inicio) * 1000
+    response.headers["X-Request-ID"] = request_id
+    logger.log(
+        logging.WARNING if response.status_code >= 400 else logging.INFO,
+        "peticion id=%s metodo=%s ruta=%s query=%s estado=%d duracion_ms=%.1f cliente=%s",
+        request_id,
+        request.method,
+        request.url.path,
+        query or "-",
+        response.status_code,
+        duracion_ms,
+        request.client.host if request.client else "-",
+    )
+    return response
+
+
+@app.exception_handler(Exception)
+async def error_no_controlado(request: Request, exc: Exception) -> JSONResponse:
+    """Convierte cualquier excepción no prevista en un 500 con `request_id`."""
+    request_id = getattr(request.state, "request_id", "-")
+    logger.exception(
+        "error_no_controlado id=%s metodo=%s ruta=%s",
+        request_id,
+        request.method,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Error interno del servidor. Comparte el request_id con soporte.",
+            "request_id": request_id,
+        },
+    )
 
 
 @app.get("/health", tags=["health"])

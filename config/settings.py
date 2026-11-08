@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
 
+    # Nivel de logging (DEBUG, INFO, WARNING, ERROR). En producción INFO.
+    log_level: str = "INFO"
+
     # Orígenes permitidos para CORS (frontend en Netlify -> API en Railway).
     # Separados por coma. "*" permite cualquiera (solo para desarrollo).
     cors_origins: str = "*"
