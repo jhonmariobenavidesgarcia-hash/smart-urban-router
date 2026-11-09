@@ -5,7 +5,7 @@
 -- NO EDITAR A MANO. Datos de DEMOSTRACIÓN de Maracaibo (coordenadas
 -- aproximadas de zonas conocidas). NO representan las líneas reales.
 --
--- Contenido: 64 nodos, 10 líneas, 178 tramos.
+-- Contenido: 64 nodos, 10 líneas, 194 tramos.
 -- =============================================================================
 
 BEGIN;
@@ -46,10 +46,10 @@ INSERT INTO nodos (id, nombre, tipo, geom) VALUES
     (14, 'Mercado Las Pulgas (esquina 1)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.61250000000001, 10.6282), 4326)),
     (15, 'Mercado Las Pulgas (esquina 2)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.6113, 10.6227), 4326)),
     (16, 'Mercado Las Pulgas (esquina 3)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.6179, 10.626999999999999), 4326)),
-    (17, 'Zona Industrial (El Milagro) (parada)', 'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.598, 10.62), 4326)),
-    (18, 'Zona Industrial (El Milagro) (esquina 1)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.596, 10.623), 4326)),
-    (19, 'Zona Industrial (El Milagro) (esquina 2)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.59479999999999, 10.6175), 4326)),
-    (20, 'Zona Industrial (El Milagro) (esquina 3)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.6014, 10.621799999999999), 4326)),
+    (17, 'Zona Industrial (El Milagro) (parada)', 'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.6124, 10.6254), 4326)),
+    (18, 'Zona Industrial (El Milagro) (esquina 1)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.6104, 10.628400000000001), 4326)),
+    (19, 'Zona Industrial (El Milagro) (esquina 2)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.60919999999999, 10.622900000000001), 4326)),
+    (20, 'Zona Industrial (El Milagro) (esquina 3)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.6158, 10.6272), 4326)),
     (21, 'La Cañada (parada)', 'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.63, 10.61), 4326)),
     (22, 'La Cañada (esquina 1)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.628, 10.613), 4326)),
     (23, 'La Cañada (esquina 2)', 'ESQUINA', ST_SetSRID(ST_MakePoint(-71.62679999999999, 10.6075), 4326)),
@@ -121,12 +121,28 @@ FROM (VALUES
     (11, 9, 'PIE', 447, 6.0, NULL),
     (9, 12, 'PIE', 422, 5.6, NULL),
     (12, 9, 'PIE', 422, 5.6, NULL),
+    (9, 17, 'PIE', 534, 7.1, NULL),
+    (17, 9, 'PIE', 534, 7.1, NULL),
+    (9, 18, 'PIE', 208, 2.8, NULL),
+    (18, 9, 'PIE', 208, 2.8, NULL),
     (13, 14, 'PIE', 399, 5.3, NULL),
     (14, 13, 'PIE', 399, 5.3, NULL),
     (13, 15, 'PIE', 447, 6.0, NULL),
     (15, 13, 'PIE', 447, 6.0, NULL),
     (13, 16, 'PIE', 422, 5.6, NULL),
     (16, 13, 'PIE', 422, 5.6, NULL),
+    (13, 17, 'PIE', 231, 3.1, NULL),
+    (17, 13, 'PIE', 231, 3.1, NULL),
+    (13, 20, 'PIE', 264, 3.5, NULL),
+    (20, 13, 'PIE', 264, 3.5, NULL),
+    (17, 9, 'PIE', 534, 7.1, NULL),
+    (9, 17, 'PIE', 534, 7.1, NULL),
+    (17, 13, 'PIE', 231, 3.1, NULL),
+    (13, 17, 'PIE', 231, 3.1, NULL),
+    (17, 14, 'PIE', 312, 4.2, NULL),
+    (14, 17, 'PIE', 312, 4.2, NULL),
+    (17, 15, 'PIE', 323, 4.3, NULL),
+    (15, 17, 'PIE', 323, 4.3, NULL),
     (17, 18, 'PIE', 399, 5.3, NULL),
     (18, 17, 'PIE', 399, 5.3, NULL),
     (17, 19, 'PIE', 447, 6.0, NULL),
@@ -205,10 +221,10 @@ FROM (VALUES
     (9, 1, 'PIE', 1429, 19.1, NULL),
     (9, 5, 'PIE', 513, 6.8, NULL),
     (5, 9, 'PIE', 513, 6.8, NULL),
-    (9, 13, 'PIE', 741, 9.9, NULL),
-    (13, 9, 'PIE', 741, 9.9, NULL),
-    (5, 17, 'PIE', 1018, 13.6, NULL),
-    (17, 5, 'PIE', 1018, 13.6, NULL),
+    (9, 17, 'PIE', 534, 7.1, NULL),
+    (17, 9, 'PIE', 534, 7.1, NULL),
+    (17, 13, 'PIE', 231, 3.1, NULL),
+    (13, 17, 'PIE', 231, 3.1, NULL),
     (13, 21, 'PIE', 2393, 31.9, NULL),
     (21, 13, 'PIE', 2393, 31.9, NULL),
     (1, 41, 'PIE', 2612, 34.8, NULL),
@@ -267,10 +283,10 @@ FROM (VALUES
     (13, 9, 'AUTOBUS', 741, 2.0, 8),
     (13, 5, 'AUTOBUS', 1165, 3.2, 8),
     (5, 13, 'AUTOBUS', 1165, 3.2, 8),
-    (13, 17, 'AUTOBUS', 1894, 5.2, 9),
-    (17, 13, 'AUTOBUS', 1894, 5.2, 9),
-    (17, 5, 'AUTOBUS', 1018, 2.8, 9),
-    (5, 17, 'AUTOBUS', 1018, 2.8, 9),
+    (13, 17, 'AUTOBUS', 231, 0.6, 9),
+    (17, 13, 'AUTOBUS', 231, 0.6, 9),
+    (17, 5, 'AUTOBUS', 935, 2.6, 9),
+    (5, 17, 'AUTOBUS', 935, 2.6, 9),
     (61, 57, 'AUTOBUS', 7537, 20.6, 10),
     (57, 61, 'AUTOBUS', 7537, 20.6, 10),
     (57, 21, 'AUTOBUS', 5526, 15.1, 10),
@@ -283,7 +299,7 @@ JOIN nodos d ON d.id = v.destino;
 
 -- Paradas "a la voz" de demostración
 INSERT INTO nodos_flexibles (nombre, geom, reportado_por) VALUES
-    ('Parada a la voz (Av. El Milagro)', ST_SetSRID(ST_MakePoint(-71.6010, 10.6220), 4326), 'demo'),
+    ('Parada a la voz (Zona Industrial - El Milagro)', ST_SetSRID(ST_MakePoint(-71.6120, 10.6225), 4326), 'demo'),
     ('Parada a la voz (frente a la bodega)', ST_SetSRID(ST_MakePoint(-71.6100, 10.6380), 4326), 'comunidad'),
     ('Parada a la voz (La Limpia)', ST_SetSRID(ST_MakePoint(-71.6450, 10.6290), 4326), 'comunidad');
 

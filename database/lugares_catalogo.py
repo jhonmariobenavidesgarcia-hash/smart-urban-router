@@ -233,10 +233,10 @@ LUGARES: tuple[LugarRow, ...] = (
         "id": "zona-industrial",
         "nombre": "Zona Industrial (El Milagro)",
         "tipo": "ZONA",
-        "lat": 10.6200,
-        "lon": -71.5980,
+        "lat": 10.6254,
+        "lon": -71.6124,
         "alias": ["zona industrial", "el milagro", "milagro"],
-        "referencia": "Zona Industrial, este de Maracaibo",
+        "referencia": "Zona Industrial (Cervecería Regional), suroeste de Maracaibo",
         "prioridad": 19,
     },
 )

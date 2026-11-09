@@ -27,7 +27,7 @@ ZONAS: list[tuple[str, float, float]] = [
     ("Paseo Ciencias", 10.6270, -71.6040),
     ("Vereda del Lago", 10.6283, -71.6085),
     ("Mercado Las Pulgas", 10.6252, -71.6145),
-    ("Zona Industrial (El Milagro)", 10.6200, -71.5980),
+    ("Zona Industrial (El Milagro)", 10.6254, -71.6124),
     ("La Cañada", 10.6100, -71.6300),
     ("La Limpia", 10.6280, -71.6480),
     ("Santa Rita", 10.6520, -71.6640),
@@ -213,7 +213,7 @@ JOIN nodos d ON d.id = v.destino;
 
 -- Paradas "a la voz" de demostración
 INSERT INTO nodos_flexibles (nombre, geom, reportado_por) VALUES
-    ('Parada a la voz (Av. El Milagro)', ST_SetSRID(ST_MakePoint(-71.6010, 10.6220), 4326), 'demo'),
+    ('Parada a la voz (Zona Industrial - El Milagro)', ST_SetSRID(ST_MakePoint(-71.6120, 10.6225), 4326), 'demo'),
     ('Parada a la voz (frente a la bodega)', ST_SetSRID(ST_MakePoint(-71.6100, 10.6380), 4326), 'comunidad'),
     ('Parada a la voz (La Limpia)', ST_SetSRID(ST_MakePoint(-71.6450, 10.6290), 4326), 'comunidad');
 

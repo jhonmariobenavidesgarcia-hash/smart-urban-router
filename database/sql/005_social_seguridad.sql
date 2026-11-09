@@ -101,7 +101,7 @@ SELECT * FROM (VALUES
     ('Sector La Cañada - tramo oscuro/aislado', 'ILUMINACION_NULA', 5,
      ST_GeomFromText('POLYGON((-71.6420 10.6020, -71.6180 10.6020, -71.6180 10.6180, -71.6420 10.6180, -71.6420 10.6020))', 4326)),
     ('Calle sin pavimento - Zona Industrial (El Milagro)', 'CALLE_SIN_PAVIMENTO', 4,
-     ST_GeomFromText('POLYGON((-71.6060 10.6120, -71.5900 10.6120, -71.5900 10.6280, -71.6060 10.6280, -71.6060 10.6120))', 4326)),
+     ST_GeomFromText('POLYGON((-71.6150 10.6215, -71.6080 10.6215, -71.6080 10.6280, -71.6150 10.6280, -71.6150 10.6215))', 4326)),
     ('Zona roja nocturna - Bella Vista', 'ZONA_ROJA', 5,
      ST_GeomFromText('POLYGON((-71.6820 10.6560, -71.6640 10.6560, -71.6640 10.6740, -71.6820 10.6740, -71.6820 10.6560))', 4326)),
     ('Sector aislado - vía San Francisco', 'ZONA_AISLADA', 3,

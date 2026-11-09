@@ -74,7 +74,7 @@ INSERT INTO nodos (id, nombre, tipo, geom) VALUES
     (4,  'Sambil Maracaibo',                'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6720,  10.6710), 4326)),
     (5,  'Universidad del Zulia (LUZ)',     'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6200,  10.7180), 4326)),
     (6,  'Terminal de Pasajeros',           'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.6830,  10.6840), 4326)),
-    (7,  'Zona Industrial (Av. El Milagro)','ESQUINA',        ST_SetSRID(ST_MakePoint(-71.5980,  10.6200), 4326)),
+    (7,  'Zona Industrial (Av. El Milagro)','ESQUINA',        ST_SetSRID(ST_MakePoint(-71.6124,  10.6254), 4326)),
     (8,  'Hospital Universitario',          'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6240,  10.7040), 4326)),
     (9,  'Aeropuerto La Chinita',           'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.7280,  10.5588), 4326)),
     (10, 'Paseo Ciencias (Plaza de la Marina)','ESQUINA',     ST_SetSRID(ST_MakePoint(-71.6040,  10.6270), 4326))
@@ -105,8 +105,8 @@ FROM (VALUES
     (2, 1,  'PIE',     1600, 20.0, NULL),
     (1, 3,  'PIE',      950, 12.0, NULL),
     (3, 1,  'PIE',      950, 12.0, NULL),
-    (3, 7,  'PIE',     1500, 19.0, NULL),
-    (7, 3,  'PIE',     1500, 19.0, NULL),
+    (3, 7,  'PIE',      230,  3.1, NULL),
+    (7, 3,  'PIE',      230,  3.1, NULL),
     (2, 10, 'PIE',      700,  9.0, NULL),
     (10, 2, 'PIE',      700,  9.0, NULL),
     (10, 1, 'PIE',     1200, 15.0, NULL),
@@ -139,8 +139,8 @@ SELECT setval('tramos_id_seq', (SELECT MAX(id) FROM tramos));
 
 -- Parada flexible de ejemplo (reportada por un usuario del público)
 INSERT INTO nodos_flexibles (nombre, geom, reportado_por) VALUES
-    ('Parada a la voz (Av. El Milagro)',
-     ST_SetSRID(ST_MakePoint(-71.6010, 10.6220), 4326),
+    ('Parada a la voz (Zona Industrial - El Milagro)',
+     ST_SetSRID(ST_MakePoint(-71.6120, 10.6225), 4326),
      'demo');
 
 COMMIT;
