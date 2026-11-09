@@ -24,8 +24,8 @@ from pathlib import Path
 # (nombre, lat, lon) — coordenadas APROXIMADAS de zonas conocidas de Maracaibo.
 ZONAS: list[tuple[str, float, float]] = [
     ("Centro (Plaza Bolívar)", 10.6410, -71.6065),
-    ("Paseo Ciencias", 10.6270, -71.6040),
-    ("Vereda del Lago", 10.6283, -71.6085),
+    ("Paseo Ciencias", 10.6419, -71.6091),
+    ("Vereda del Lago", 10.6556, -71.5939),
     ("Mercado Las Pulgas", 10.6252, -71.6145),
     ("Zona Industrial (El Milagro)", 10.6254, -71.6124),
     ("La Cañada", 10.6100, -71.6300),
@@ -58,6 +58,17 @@ LINEAS: list[tuple[str, list[int], float]] = [
 # Desplazamientos (dLat, dLon) de las esquinas alrededor de cada parada central.
 SATELITES = [(0.0030, 0.0020), (-0.0025, 0.0032), (0.0018, -0.0034)]
 
+# La Vereda del Lago es un parque alargado junto al lago: sus esquinas deben
+# quedar dentro del parque para no caer sobre el agua. Se usan desplazamientos
+# más cortos (~275 m) que los del resto de zonas.
+SATELITES_ESPECIALES: dict[str, list[tuple[float, float]]] = {
+    "Vereda del Lago": [(0.0015, 0.0020), (-0.0020, 0.0015), (-0.0015, -0.0020)],
+    # Las Pulgas y El Milagro están junto a la costa: sus esquinas se desplazan
+    # hacia el oeste (tierra adentro) para no caer sobre el Lago de Maracaibo.
+    "Mercado Las Pulgas": [(0.0030, -0.0030), (-0.0025, -0.0018), (0.0018, -0.0034)],
+    "Zona Industrial (El Milagro)": [(0.0030, -0.0030), (-0.0025, -0.0018), (0.0018, -0.0034)],
+}
+
 VELOCIDAD_PIE_KMH = 4.5
 VELOCIDAD_BUS_KMH = 22.0
 
@@ -89,7 +100,8 @@ def construir_nodos() -> tuple[list[tuple[int, str, str, float, float]], dict[in
         centro_de_zona[indice] = siguiente_id
         nodos.append((siguiente_id, f"{nombre} (parada)", "PARADA_AUTOBUS", lat, lon))
         siguiente_id += 1
-        for sat, (dlat, dlon) in enumerate(SATELITES, start=1):
+        satelites = SATELITES_ESPECIALES.get(nombre, SATELITES)
+        for sat, (dlat, dlon) in enumerate(satelites, start=1):
             nodos.append(
                 (siguiente_id, f"{nombre} (esquina {sat})", "ESQUINA", lat + dlat, lon + dlon)
             )

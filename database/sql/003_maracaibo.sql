@@ -69,7 +69,7 @@ CREATE INDEX IF NOT EXISTS idx_nodos_flexibles_geom ON nodos_flexibles USING GIS
 
 INSERT INTO nodos (id, nombre, tipo, geom) VALUES
     (1,  'Plaza Bolívar (Centro)',          'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.6065,  10.6410), 4326)),
-    (2,  'Vereda del Lago',                 'ESQUINA',        ST_SetSRID(ST_MakePoint(-71.6085,  10.6283), 4326)),
+    (2,  'Vereda del Lago',                 'ESQUINA',        ST_SetSRID(ST_MakePoint(-71.5939,  10.6556), 4326)),
     (3,  'Mercado Las Pulgas',              'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.6145,  10.6252), 4326)),
     (4,  'Sambil Maracaibo',                'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6720,  10.6710), 4326)),
     (5,  'Universidad del Zulia (LUZ)',     'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6200,  10.7180), 4326)),
@@ -77,7 +77,7 @@ INSERT INTO nodos (id, nombre, tipo, geom) VALUES
     (7,  'Zona Industrial (Av. El Milagro)','ESQUINA',        ST_SetSRID(ST_MakePoint(-71.6124,  10.6254), 4326)),
     (8,  'Hospital Universitario',          'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.6240,  10.7040), 4326)),
     (9,  'Aeropuerto La Chinita',           'PUNTO_INTERES',  ST_SetSRID(ST_MakePoint(-71.7280,  10.5588), 4326)),
-    (10, 'Paseo Ciencias (Plaza de la Marina)','ESQUINA',     ST_SetSRID(ST_MakePoint(-71.6040,  10.6270), 4326))
+    (10, 'Paseo Ciencias',                  'ESQUINA',        ST_SetSRID(ST_MakePoint(-71.6091,  10.6419), 4326))
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval('nodos_id_seq', (SELECT MAX(id) FROM nodos));
@@ -101,16 +101,16 @@ SELECT o.id, d.id, v.modo, v.dist, v.tiempo, v.linea, 1.0,
        ST_SetSRID(ST_MakeLine(o.geom, d.geom), 4326)
 FROM (VALUES
     -- Caminatas del centro/lago (PIE)
-    (1, 2,  'PIE',     1600, 20.0, NULL),
-    (2, 1,  'PIE',     1600, 20.0, NULL),
+    (1, 2,  'PIE',     2129, 28.4, NULL),
+    (2, 1,  'PIE',     2129, 28.4, NULL),
     (1, 3,  'PIE',      950, 12.0, NULL),
     (3, 1,  'PIE',      950, 12.0, NULL),
     (3, 7,  'PIE',      230,  3.1, NULL),
     (7, 3,  'PIE',      230,  3.1, NULL),
-    (2, 10, 'PIE',      700,  9.0, NULL),
-    (10, 2, 'PIE',      700,  9.0, NULL),
-    (10, 1, 'PIE',     1200, 15.0, NULL),
-    (1, 10, 'PIE',     1200, 15.0, NULL),
+    (2, 10, 'PIE',     2254, 30.1, NULL),
+    (10, 2, 'PIE',     2254, 30.1, NULL),
+    (10, 1, 'PIE',      301,  4.0, NULL),
+    (1, 10, 'PIE',      301,  4.0, NULL),
     (4, 6,  'PIE',     1200, 15.0, NULL),
     (6, 4,  'PIE',     1200, 15.0, NULL),
     (8, 5,  'PIE',     1700, 21.0, NULL),
