@@ -336,6 +336,16 @@ class SolicitudParadaRequest(BaseModel):
     alias: Optional[str] = None
 
 
+class ZonaRiesgoCercana(BaseModel):
+    """Zona de cuidado detectada cerca de una solicitud o foco de calor."""
+
+    id: int
+    nombre: str
+    tipo_riesgo: str
+    nivel_peligro: int
+    distancia_metros: float
+
+
 class SolicitudParadaOut(BaseModel):
     id: int
     texto: str
@@ -349,11 +359,86 @@ class SolicitudParadaOut(BaseModel):
     apoyos: int
     creado_en: Optional[str] = None
 
+    # Progreso hacia el "nacimiento" de la parada/ruta.
+    apoyos_objetivo: int = 5
+    dias_objetivo: int = 14
+    apoyos_faltantes: int = 0
+    dias_transcurridos: int = 0
+    dias_faltantes: int = 14
+    progreso_apoyos: float = 0.0
+    progreso_tiempo: float = 0.0
+    puede_nacer: bool = False
+    motivo_nacimiento: Optional[str] = None
+
+    # Aviso de seguridad: zona de precaución cercana.
+    zona_riesgo: Optional[ZonaRiesgoCercana] = None
+
 
 class ApoyoSolicitudResponse(BaseModel):
     id: int
     apoyos: int
     estado: str
+
+    apoyos_objetivo: int = 5
+    dias_objetivo: int = 14
+    apoyos_faltantes: int = 0
+    dias_transcurridos: int = 0
+    dias_faltantes: int = 14
+    progreso_apoyos: float = 0.0
+    progreso_tiempo: float = 0.0
+    puede_nacer: bool = False
+    motivo_nacimiento: Optional[str] = None
+
+
+class FocoCalorParada(BaseModel):
+    """Foco del mapa de calor: solicitudes agrupadas en un radio cercano."""
+
+    lat: float
+    lon: float
+    peso: float
+    total_solicitudes: int
+    apoyos: int
+    ids: List[int]
+    nivel: float
+    radio_metros: float
+    puede_nacer: bool = False
+    solicitud_nacible_id: Optional[int] = None
+    en_zona_riesgo: bool = False
+    zona_riesgo: Optional[ZonaRiesgoCercana] = None
+
+
+class MapaCalorParadasOut(BaseModel):
+    focos: List[FocoCalorParada]
+    total_solicitudes: int
+    umbral_apoyos: int
+    umbral_dias: int
+    radio_agrupacion_metros: float
+
+
+class NacimientoSolicitudOut(BaseModel):
+    id: int
+    nacida: bool
+    motivo: Optional[str] = None
+    tipo_nacimiento: Optional[str] = None
+    estado: str
+    nombre: Optional[str] = None
+    nodo_flexible_id: Optional[int] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    apoyos: int = 0
+    apoyos_objetivo: int = 5
+    apoyos_faltantes: int = 0
+    dias_objetivo: int = 14
+    dias_transcurridos: int = 0
+    dias_faltantes: int = 14
+    zona_riesgo: Optional[ZonaRiesgoCercana] = None
+
+
+class ProcesarNacimientosOut(BaseModel):
+    evaluadas: int
+    nacidas: List[NacimientoSolicitudOut]
+    umbral_apoyos: int
+    umbral_dias: int
 
 
 # ---------------------------------------------------------------------------

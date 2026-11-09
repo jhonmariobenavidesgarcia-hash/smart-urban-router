@@ -13,12 +13,14 @@ un reporte la orquesta el router (api/routers/social.py).
 from __future__ import annotations
 
 import datetime as dt
+import math
 from typing import Iterable, List
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.orm_models import (
+    NodoFlexible,
     ReporteComunitario,
     SolicitudParada,
     Tramo,
@@ -348,10 +350,99 @@ async def aplicar_reporte_a_tramos(
 
 ESTADOS_SOLICITUD = ("PENDIENTE", "APROBADA", "RECHAZADA")
 
+# Umbrales por defecto del "nacimiento" ciudadano. El router los toma de
+# config.settings para poder ajustarlos sin tocar el código.
+APOYOS_PARA_NACER = 5
+DIAS_PARA_NACER = 14
+RADIO_AGRUPACION_METROS = 300.0
+RADIO_RIESGO_METROS = 250.0
 
-def _serializar_solicitud(fila) -> dict:
-    id_, texto, linea, referencia, lat, lon, radio, estado, alias, apoyos, creado = fila
+_CONSULTA_SOLICITUD = select(
+    SolicitudParada.id,
+    SolicitudParada.texto,
+    SolicitudParada.linea_deseada,
+    SolicitudParada.referencia,
+    func.ST_Y(SolicitudParada.geom).label("lat"),
+    func.ST_X(SolicitudParada.geom).label("lon"),
+    SolicitudParada.radio_metros,
+    SolicitudParada.estado,
+    SolicitudParada.alias,
+    SolicitudParada.apoyos,
+    SolicitudParada.creado_en,
+)
+
+
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Distancia en metros entre dos coordenadas (para agrupar focos)."""
+    radio_tierra = 6_371_000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dphi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    )
+    return 2 * radio_tierra * math.asin(math.sqrt(a))
+
+
+def _evaluar_nacimiento(
+    apoyos: int | None,
+    creado_en: dt.datetime | str | None,
+    ahora: dt.datetime | None = None,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+) -> dict:
+    """
+    Calcula el progreso de una solicitud hacia su "nacimiento".
+
+    Una solicitud nace cuando alcanza los apoyos objetivo o cuando cumple
+    los días objetivo, lo que ocurra primero.
+    """
+    ahora = ahora or dt.datetime.now(dt.timezone.utc)
+    if isinstance(creado_en, str):
+        try:
+            creado = dt.datetime.fromisoformat(creado_en)
+        except ValueError:
+            creado = None
+    else:
+        creado = creado_en
+    if creado is not None and creado.tzinfo is None:
+        creado = creado.replace(tzinfo=dt.timezone.utc)
+
+    dias = 0.0
+    if creado is not None:
+        dias = max(0.0, (ahora - creado).total_seconds() / 86400.0)
+
+    apoyos = int(apoyos or 0)
+    objetivo_apoyos = max(1, int(apoyos_objetivo))
+    objetivo_dias = max(1, int(dias_objetivo))
+    nace_por_apoyos = apoyos >= objetivo_apoyos
+    nace_por_tiempo = dias >= objetivo_dias
+
     return {
+        "apoyos_objetivo": objetivo_apoyos,
+        "dias_objetivo": objetivo_dias,
+        "apoyos_faltantes": max(0, objetivo_apoyos - apoyos),
+        "dias_transcurridos": int(dias),
+        "dias_faltantes": max(0, int(math.ceil(objetivo_dias - dias))),
+        "progreso_apoyos": round(min(1.0, apoyos / objetivo_apoyos), 3),
+        "progreso_tiempo": round(min(1.0, dias / objetivo_dias), 3),
+        "puede_nacer": nace_por_apoyos or nace_por_tiempo,
+        "motivo_nacimiento": (
+            "APOYOS" if nace_por_apoyos else ("TIEMPO" if nace_por_tiempo else None)
+        ),
+    }
+
+
+def _serializar_solicitud(
+    fila,
+    ahora: dt.datetime | None = None,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    zona_riesgo: dict | None = None,
+) -> dict:
+    id_, texto, linea, referencia, lat, lon, radio, estado, alias, apoyos, creado = fila
+    datos = {
         "id": id_,
         "texto": texto,
         "linea_deseada": linea,
@@ -361,8 +452,63 @@ def _serializar_solicitud(fila) -> dict:
         "radio_metros": float(radio) if radio is not None else 400.0,
         "estado": estado,
         "alias": alias,
-        "apoyos": apoyos,
+        "apoyos": int(apoyos or 0),
         "creado_en": creado.isoformat() if creado else None,
+    }
+    datos.update(
+        _evaluar_nacimiento(
+            datos["apoyos"], creado, ahora, apoyos_objetivo, dias_objetivo
+        )
+    )
+    datos["zona_riesgo"] = zona_riesgo
+    return datos
+
+
+async def _zona_riesgo_cercana(
+    session: AsyncSession,
+    lat: float | None,
+    lon: float | None,
+    radio_metros: float = RADIO_RIESGO_METROS,
+) -> dict | None:
+    """
+    Devuelve la zona de cuidado más cercana a un punto (incluye el caso de
+    estar dentro del polígono). `None` si el punto está lejos de toda zona.
+    """
+    if lat is None or lon is None:
+        return None
+
+    punto = func.ST_SetSRID(func.ST_MakePoint(lon, lat), 4326)
+    distancia = func.ST_Distance(
+        func.Geography(ZonaPrecaucion.geom), func.Geography(punto)
+    )
+    fila = (
+        await session.execute(
+            select(
+                ZonaPrecaucion.id,
+                ZonaPrecaucion.nombre,
+                ZonaPrecaucion.tipo_riesgo,
+                ZonaPrecaucion.nivel_peligro,
+                distancia.label("distancia_m"),
+            )
+            .where(
+                func.ST_DWithin(
+                    func.Geography(ZonaPrecaucion.geom),
+                    func.Geography(punto),
+                    float(radio_metros),
+                )
+            )
+            .order_by(distancia)
+            .limit(1)
+        )
+    ).first()
+    if fila is None:
+        return None
+    return {
+        "id": fila.id,
+        "nombre": fila.nombre,
+        "tipo_riesgo": fila.tipo_riesgo,
+        "nivel_peligro": fila.nivel_peligro,
+        "distancia_metros": round(float(fila.distancia_m), 1),
     }
 
 
@@ -376,6 +522,9 @@ async def crear_solicitud_parada(
     radio_metros: float = 400.0,
     usuario_id: int | None = None,
     alias: str | None = None,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    radio_riesgo_metros: float = RADIO_RIESGO_METROS,
 ) -> dict:
     """Registra una petición de parada/línea. La ubica en el mapa si hay coords."""
     geom = None
@@ -395,6 +544,7 @@ async def crear_solicitud_parada(
     session.add(solicitud)
     await session.flush()
 
+    zona = await _zona_riesgo_cercana(session, lat, lon, radio_riesgo_metros)
     return _serializar_solicitud(
         (
             solicitud.id,
@@ -408,7 +558,10 @@ async def crear_solicitud_parada(
             solicitud.alias,
             solicitud.apoyos,
             solicitud.creado_en,
-        )
+        ),
+        apoyos_objetivo=apoyos_objetivo,
+        dias_objetivo=dias_objetivo,
+        zona_riesgo=zona,
     )
 
 
@@ -416,37 +569,314 @@ async def listar_solicitudes_parada(
     session: AsyncSession,
     estado: str | None = None,
     limite: int = 50,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    incluir_riesgo: bool = True,
+    radio_riesgo_metros: float = RADIO_RIESGO_METROS,
 ) -> List[dict]:
     """Lista las peticiones ciudadanas, más recientes primero."""
-    consulta = select(
-        SolicitudParada.id,
-        SolicitudParada.texto,
-        SolicitudParada.linea_deseada,
-        SolicitudParada.referencia,
-        func.ST_Y(SolicitudParada.geom).label("lat"),
-        func.ST_X(SolicitudParada.geom).label("lon"),
-        SolicitudParada.radio_metros,
-        SolicitudParada.estado,
-        SolicitudParada.alias,
-        SolicitudParada.apoyos,
-        SolicitudParada.creado_en,
-    ).order_by(SolicitudParada.creado_en.desc())
+    consulta = _CONSULTA_SOLICITUD.order_by(SolicitudParada.creado_en.desc())
     if estado is not None:
         consulta = consulta.where(SolicitudParada.estado == estado)
 
     filas = await session.execute(consulta.limit(limite))
-    return [_serializar_solicitud(fila) for fila in filas.all()]
+    resultado: List[dict] = []
+    for fila in filas.all():
+        zona = None
+        if incluir_riesgo:
+            zona = await _zona_riesgo_cercana(
+                session, fila.lat, fila.lon, radio_riesgo_metros
+            )
+        resultado.append(
+            _serializar_solicitud(
+                fila,
+                apoyos_objetivo=apoyos_objetivo,
+                dias_objetivo=dias_objetivo,
+                zona_riesgo=zona,
+            )
+        )
+    return resultado
 
 
-async def apoyar_solicitud(session: AsyncSession, solicitud_id: int) -> dict | None:
+async def apoyar_solicitud(
+    session: AsyncSession,
+    solicitud_id: int,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+) -> dict | None:
     """Suma un apoyo ciudadano a una solicitud; `None` si no existe."""
     solicitud = await session.get(SolicitudParada, solicitud_id)
     if solicitud is None:
         return None
     solicitud.apoyos += 1
     await session.flush()
+    progreso = _evaluar_nacimiento(
+        solicitud.apoyos, solicitud.creado_en, None, apoyos_objetivo, dias_objetivo
+    )
     return {
         "id": solicitud.id,
         "apoyos": solicitud.apoyos,
         "estado": solicitud.estado,
+        **progreso,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Nacimiento de paradas/rutas y mapa de calor ciudadano
+# ---------------------------------------------------------------------------
+
+def _nombre_parada(solicitud: SolicitudParada) -> str:
+    """Nombre legible para la parada que nace de una solicitud ciudadana."""
+    etiqueta = (
+        solicitud.referencia
+        or solicitud.linea_deseada
+        or solicitud.texto
+        or "petición ciudadana"
+    ).strip()
+    if len(etiqueta) > 120:
+        etiqueta = etiqueta[:117].rstrip() + "..."
+    return f"Parada ciudadana · {etiqueta}"
+
+
+async def nacer_solicitud(
+    session: AsyncSession,
+    solicitud_id: int,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    radio_riesgo_metros: float = RADIO_RIESGO_METROS,
+) -> dict | None:
+    """
+    Materializa una solicitud si ya cumplió su umbral de apoyos o de tiempo.
+
+    * Con coordenadas: crea una parada flexible (`nodos_flexibles`).
+    * Sin coordenadas (propuesta de línea): marca la solicitud como APROBADA.
+
+    Es idempotente: una solicitud ya procesada no vuelve a nacer.
+    """
+    solicitud = await session.get(SolicitudParada, solicitud_id)
+    if solicitud is None:
+        return None
+
+    fila = (
+        await session.execute(
+            _CONSULTA_SOLICITUD.where(SolicitudParada.id == solicitud_id)
+        )
+    ).first()
+    if fila is None:
+        return None
+
+    lat = float(fila.lat) if fila.lat is not None else None
+    lon = float(fila.lon) if fila.lon is not None else None
+    zona = await _zona_riesgo_cercana(session, lat, lon, radio_riesgo_metros)
+    datos = _serializar_solicitud(
+        fila,
+        apoyos_objetivo=apoyos_objetivo,
+        dias_objetivo=dias_objetivo,
+        zona_riesgo=zona,
+    )
+
+    if datos["estado"] != "PENDIENTE":
+        return {
+            **datos,
+            "nacida": False,
+            "motivo": "YA_PROCESADA",
+            "tipo_nacimiento": None,
+            "nodo_flexible_id": None,
+            "nombre": None,
+        }
+
+    if not datos["puede_nacer"]:
+        return {
+            **datos,
+            "nacida": False,
+            "motivo": "UMBRAL_NO_ALCANZADO",
+            "tipo_nacimiento": None,
+            "nodo_flexible_id": None,
+            "nombre": None,
+        }
+
+    tipo = "RUTA"
+    nodo_id = None
+    nombre = None
+    if lat is not None and lon is not None:
+        tipo = "PARADA"
+        nombre = _nombre_parada(solicitud)
+        flexible = NodoFlexible(
+            nombre=nombre,
+            geom=f"SRID=4326;POINT({lon} {lat})",
+            reportado_por=solicitud.alias or "comunidad",
+        )
+        session.add(flexible)
+        await session.flush()
+        nodo_id = flexible.id
+
+    solicitud.estado = "APROBADA"
+    await session.flush()
+
+    return {
+        **datos,
+        "estado": "APROBADA",
+        "nacida": True,
+        "motivo": datos["motivo_nacimiento"],
+        "tipo_nacimiento": tipo,
+        "nodo_flexible_id": nodo_id,
+        "nombre": nombre,
+    }
+
+
+async def procesar_nacimientos(
+    session: AsyncSession,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    limite: int = 200,
+    radio_riesgo_metros: float = RADIO_RIESGO_METROS,
+) -> dict:
+    """
+    Revisa las solicitudes pendientes y hace nacer las que ya cumplieron su
+    umbral. Se llama al abrir el panel de alertas y desde el botón manual.
+    """
+    pendientes = await listar_solicitudes_parada(
+        session,
+        estado="PENDIENTE",
+        limite=limite,
+        apoyos_objetivo=apoyos_objetivo,
+        dias_objetivo=dias_objetivo,
+        incluir_riesgo=False,
+    )
+    nacidas: List[dict] = []
+    for solicitud in pendientes:
+        if not solicitud["puede_nacer"]:
+            continue
+        resultado = await nacer_solicitud(
+            session,
+            solicitud["id"],
+            apoyos_objetivo=apoyos_objetivo,
+            dias_objetivo=dias_objetivo,
+            radio_riesgo_metros=radio_riesgo_metros,
+        )
+        if resultado is not None and resultado["nacida"]:
+            nacidas.append(resultado)
+
+    return {
+        "evaluadas": len(pendientes),
+        "nacidas": nacidas,
+        "umbral_apoyos": int(apoyos_objetivo),
+        "umbral_dias": int(dias_objetivo),
+    }
+
+
+def _agrupar_focos(
+    solicitudes: List[dict],
+    radio_metros: float = RADIO_AGRUPACION_METROS,
+) -> List[dict]:
+    """
+    Agrupa solicitudes cercanas en focos de calor (distancia al centroide
+    ponderada por apoyos). Función pura para poder probarla sin base de datos.
+    """
+    focos: List[dict] = []
+    ordenadas = sorted(
+        solicitudes,
+        key=lambda s: (int(s.get("apoyos") or 0), s.get("creado_en") or ""),
+        reverse=True,
+    )
+    for solicitud in ordenadas:
+        lat, lon = solicitud.get("lat"), solicitud.get("lon")
+        if lat is None or lon is None:
+            continue
+        peso = 1.0 + max(0, int(solicitud.get("apoyos") or 0))
+        destino = None
+        for foco in focos:
+            if _haversine_m(lat, lon, foco["lat"], foco["lon"]) <= radio_metros:
+                destino = foco
+                break
+
+        if destino is None:
+            focos.append(
+                {
+                    "lat": float(lat),
+                    "lon": float(lon),
+                    "peso": peso,
+                    "total_solicitudes": 1,
+                    "apoyos": int(solicitud.get("apoyos") or 0),
+                    "ids": [solicitud["id"]],
+                    "puede_nacer": bool(solicitud.get("puede_nacer")),
+                    "solicitud_nacible_id": (
+                        solicitud["id"] if solicitud.get("puede_nacer") else None
+                    ),
+                }
+            )
+            continue
+
+        total = destino["peso"] + peso
+        destino["lat"] = (destino["lat"] * destino["peso"] + lat * peso) / total
+        destino["lon"] = (destino["lon"] * destino["peso"] + lon * peso) / total
+        destino["peso"] = total
+        destino["total_solicitudes"] += 1
+        destino["apoyos"] += int(solicitud.get("apoyos") or 0)
+        destino["ids"].append(solicitud["id"])
+        destino["puede_nacer"] = destino["puede_nacer"] or bool(
+            solicitud.get("puede_nacer")
+        )
+        if solicitud.get("puede_nacer") and destino["solicitud_nacible_id"] is None:
+            destino["solicitud_nacible_id"] = solicitud["id"]
+
+    return focos
+
+
+async def mapa_calor_paradas(
+    session: AsyncSession,
+    apoyos_objetivo: int = APOYOS_PARA_NACER,
+    dias_objetivo: int = DIAS_PARA_NACER,
+    radio_agrupacion_metros: float = RADIO_AGRUPACION_METROS,
+    limite: int = 200,
+    radio_riesgo_metros: float = RADIO_RIESGO_METROS,
+) -> dict:
+    """
+    Devuelve los focos donde la comunidad está pidiendo paradas. El frontend
+    los pinta como capa de calor por debajo de las zonas de precaución.
+    """
+    solicitudes = await listar_solicitudes_parada(
+        session,
+        estado="PENDIENTE",
+        limite=limite,
+        apoyos_objetivo=apoyos_objetivo,
+        dias_objetivo=dias_objetivo,
+        incluir_riesgo=False,
+    )
+    con_coordenadas = [
+        s for s in solicitudes if s["lat"] is not None and s["lon"] is not None
+    ]
+    focos = _agrupar_focos(con_coordenadas, radio_agrupacion_metros)
+
+    for foco in focos:
+        zona = await _zona_riesgo_cercana(
+            session, foco["lat"], foco["lon"], radio_riesgo_metros
+        )
+        foco["zona_riesgo"] = zona
+        foco["en_zona_riesgo"] = zona is not None
+        # Intensidad 0..1: 1.0 al alcanzar los apoyos necesarios.
+        foco["nivel"] = round(
+            min(
+                1.0,
+                0.15
+                + 0.85 * (foco["peso"] - 1.0) / max(1.0, float(apoyos_objetivo)),
+            ),
+            3,
+        )
+        foco["radio_metros"] = round(
+            min(
+                600.0,
+                140.0 + foco["total_solicitudes"] * 35 + foco["apoyos"] * 12,
+            ),
+            1,
+        )
+        foco["peso"] = round(foco["peso"], 2)
+
+    focos.sort(key=lambda f: f["peso"], reverse=True)
+    return {
+        "focos": focos,
+        "total_solicitudes": len(con_coordenadas),
+        "umbral_apoyos": int(apoyos_objetivo),
+        "umbral_dias": int(dias_objetivo),
+        "radio_agrupacion_metros": float(radio_agrupacion_metros),
     }

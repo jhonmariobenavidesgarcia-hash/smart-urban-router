@@ -62,6 +62,7 @@ const ICONOS_LUGAR = {
 
 const estado = {
   nodos: [], tramos: [], lineas: [], flexibles: [], zonas: [], lineasPorNodo: new Map(),
+  focosCalor: [], calorVisible: false,
   origen: null, destino: null, waypoints: [],
   destinoLugar: null, cercanos: [], lugares: new Map(), lugaresCargados: false,
   ultimoClic: null, miUbicacion: null, precisionUbicacion: null,
@@ -248,6 +249,11 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 const capaTramos = L.layerGroup().addTo(mapa);
 const capaRiesgo = L.layerGroup().addTo(mapa);
+// El calor ciudadano va por debajo de las zonas de precaución: la seguridad
+// siempre se dibuja encima de la demanda de paradas.
+mapa.createPane("calor");
+mapa.getPane("calor").style.zIndex = 350;
+const capaCalor = L.layerGroup();
 const capaZonas = L.layerGroup().addTo(mapa);
 const capaNodos = L.markerClusterGroup({
   maxClusterRadius: 55,
@@ -2059,14 +2065,47 @@ function cambiarFiltro(filtro) {
 }
 
 // ------------------------------------------------ solicitudes de parada
+async function procesarNacimientos() {
+  try {
+    const res = await pedirJson("/solicitudes-parada/procesar-nacimientos", { method: "POST" });
+    if (res.nacidas && res.nacidas.length) {
+      const paradas = res.nacidas.filter((n) => n.tipo_nacimiento === "PARADA").length;
+      const rutas = res.nacidas.length - paradas;
+      const partes = [];
+      if (paradas) partes.push(`${paradas} parada(s)`);
+      if (rutas) partes.push(`${rutas} ruta(s)`);
+      toast(`🌱 Nacieron ${partes.join(" y ")} desde las solicitudes ciudadanas.`, 6000, "exito");
+      await cargarDatos();
+    }
+    return res;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function cargarSolicitudes() {
   try {
+    await procesarNacimientos();
     const items = await pedirJson("/solicitudes-parada");
     renderSolicitudes(items);
+    await cargarMapaCalor();
   } catch (error) {
     $("solicitudes-lista").innerHTML =
       `<p class="pista">No se pudieron cargar las solicitudes: ${escapar(error.message)}</p>`;
   }
+}
+
+function barraProgreso(porcentaje, clase = "") {
+  const pct = Math.max(0, Math.min(100, Math.round(Number(porcentaje) || 0)));
+  return `<div class="barra-progreso ${clase}"><span style="width:${pct}%"></span></div>`;
+}
+
+function avisoRiesgoSolicitud(s) {
+  if (!s.zona_riesgo) return "";
+  const z = s.zona_riesgo;
+  return `<div class="aviso-riesgo">⚠️ Cerca de una zona de cuidado: <b>${escapar(z.nombre)}</b> ` +
+    `(riesgo ${z.nivel_peligro}/5, a ${Math.round(z.distancia_metros)} m). ` +
+    `TrazoGraph revisará la seguridad antes de habilitar la parada.</div>`;
 }
 
 function renderSolicitudes(items) {
@@ -2076,18 +2115,29 @@ function renderSolicitudes(items) {
     return;
   }
   cont.innerHTML = items
-    .map((s) => `
-      <div class="tarjeta-feed">
+    .map((s) => {
+      const aprobada = s.estado === "APROBADA" ? " aprobada" : "";
+      return `
+      <div class="tarjeta-feed solicitud${aprobada}">
         <div class="cabecera">
           <span class="tipo">${s.linea_deseada ? "🚌 " + escapar(s.linea_deseada) : "📝 Solicitud"}</span>
           <span class="meta">${escapar(s.estado)}</span>
         </div>
         <p>${escapar(s.texto)}</p>
         ${s.referencia ? `<div class="meta">📍 ${escapar(s.referencia)}</div>` : ""}
+        <div class="progreso-solicitud">
+          <div class="meta">Apoyos ${s.apoyos}/${s.apoyos_objetivo} · faltan ${s.apoyos_faltantes}</div>
+          ${barraProgreso((s.progreso_apoyos || 0) * 100)}
+          <div class="meta">Tiempo ${s.dias_transcurridos}/${s.dias_objetivo} días · faltan ${s.dias_faltantes}</div>
+          ${barraProgreso((s.progreso_tiempo || 0) * 100, "tiempo")}
+        </div>
+        ${avisoRiesgoSolicitud(s)}
         <div class="votos">
           <button class="voto si" onclick="apoyarSolicitud(${s.id})">👍 Apoyar (${s.apoyos})</button>
+          ${s.puede_nacer ? `<button class="voto si btn-nacer" onclick="nacerSolicitud(${s.id})">🌱 Crear ${s.lat != null ? "parada" : "ruta"}</button>` : ""}
         </div>
-      </div>`)
+      </div>`;
+    })
     .join("");
 }
 
@@ -2100,6 +2150,132 @@ window.apoyarSolicitud = async function (id) {
     toast("Error: " + error.message, 4000, "error");
   }
 };
+
+window.nacerSolicitud = async function (id) {
+  try {
+    const res = await pedirJson(`/solicitud-parada/${id}/nacer`, { method: "POST" });
+    if (res.nacida) {
+      toast(
+        res.tipo_nacimiento === "PARADA"
+          ? `🌱 ¡Nueva parada creada! ${res.nombre || ""}`
+          : "🌱 ¡Propuesta de ruta aprobada para planificación!",
+        6000,
+        "exito"
+      );
+      await cargarDatos();
+    } else if (res.motivo === "UMBRAL_NO_ALCANZADO") {
+      toast("Aún no se alcanzan los apoyos ni los días necesarios para que nazca.", 5000);
+    } else {
+      toast("Esta solicitud ya fue procesada.", 4000);
+    }
+    await cargarSolicitudes();
+  } catch (error) {
+    toast("Error: " + error.message, 5000, "error");
+  }
+};
+
+window.nacerFoco = (id) => window.nacerSolicitud(id);
+
+// ------------------------------------------------------ mapa de calor
+async function cargarMapaCalor() {
+  try {
+    const datos = await pedirJson("/mapa-calor-paradas");
+    estado.focosCalor = datos.focos || [];
+    pintarCalor();
+    renderFocosCalor();
+  } catch (error) {
+    const cont = $("focos-calor-lista");
+    if (cont) {
+      cont.innerHTML =
+        `<p class="pista">No se pudo cargar el mapa de calor: ${escapar(error.message)}</p>`;
+    }
+  }
+}
+
+function colorCalor(nivel) {
+  if (nivel >= 0.75) return "#FF3D00";
+  if (nivel >= 0.45) return "#FFB300";
+  return "#FFD54F";
+}
+
+function pintarCalor() {
+  capaCalor.clearLayers();
+  if (!estado.calorVisible) return;
+  for (const f of estado.focosCalor) {
+    const color = colorCalor(f.nivel);
+    const radio = Math.max(120, Number(f.radio_metros) || 200);
+    for (let i = 3; i >= 1; i--) {
+      L.circle([f.lat, f.lon], {
+        pane: "calor",
+        radius: radio * (i / 3),
+        stroke: false,
+        fillColor: color,
+        fillOpacity: 0.1 + f.nivel * 0.09,
+        interactive: false,
+      }).addTo(capaCalor);
+    }
+    const riesgo = f.zona_riesgo
+      ? `<br>⚠️ Zona de cuidado: ${escapar(f.zona_riesgo.nombre)} (${f.zona_riesgo.nivel_peligro}/5)`
+      : "";
+    L.circleMarker([f.lat, f.lon], {
+      pane: "calor",
+      radius: 7,
+      color,
+      fillColor: color,
+      fillOpacity: 0.95,
+    }).addTo(capaCalor).bindPopup(
+      `<b>🔥 Foco ciudadano</b><br>` +
+      `${f.total_solicitudes} solicitud(es) · ${f.apoyos} apoyo(s)<br>` +
+      `Intensidad ${Math.round(f.nivel * 100)}%${riesgo}`
+    );
+  }
+}
+
+function renderFocosCalor() {
+  const cont = $("focos-calor-lista");
+  if (!cont) return;
+  const focos = estado.focosCalor;
+  if (!focos.length) {
+    cont.innerHTML = `<p class="pista">Aún no hay focos: las solicitudes con ubicación aparecerán aquí.</p>`;
+    return;
+  }
+  cont.innerHTML = focos
+    .map((f, i) => {
+      const riesgo = f.zona_riesgo
+        ? `<span class="riesgo-badge n${f.zona_riesgo.nivel_peligro}">⚠️ ${escapar(f.zona_riesgo.nombre)}</span>`
+        : `<span class="riesgo-badge n1">✅ Sin zona crítica cerca</span>`;
+      return `
+      <div class="tarjeta-feed foco-calor">
+        <div class="cabecera">
+          <span class="tipo">🔥 Foco ${i + 1} · ${f.total_solicitudes} solicitud(es)</span>
+          <span class="meta">${f.apoyos} apoyo(s)</span>
+        </div>
+        ${barraProgreso(f.nivel * 100)}
+        <div class="meta">${riesgo}</div>
+        ${f.puede_nacer && f.solicitud_nacible_id
+          ? `<button class="voto si btn-nacer" onclick="nacerFoco(${f.solicitud_nacible_id})">🌱 Hacer nacer la parada</button>`
+          : ""}
+      </div>`;
+    })
+    .join("");
+}
+
+async function toggleCalor(forzar) {
+  estado.calorVisible = forzar ?? !estado.calorVisible;
+  const btn = $("btn-calor");
+  if (estado.calorVisible) {
+    if (!mapa.hasLayer(capaCalor)) capaCalor.addTo(mapa);
+    await cargarMapaCalor();
+  } else if (mapa.hasLayer(capaCalor)) {
+    mapa.removeLayer(capaCalor);
+  }
+  if (btn) {
+    btn.classList.toggle("activo", estado.calorVisible);
+    btn.textContent = estado.calorVisible ? "🔥 Ocultar mapa de calor" : "🔥 Mapa de calor";
+  }
+  const leyenda = $("calor-leyenda");
+  if (leyenda) leyenda.classList.toggle("oculto", !estado.calorVisible);
+}
 
 function abrirSolicitud() {
   pintaSolicitudUbicacion();
@@ -2566,6 +2742,8 @@ $("btn-usar-centro").addEventListener("click", () => {
   pintaSolicitudUbicacion();
 });
 $("btn-refrescar-feed").addEventListener("click", cargarFeed);
+const btnCalor = $("btn-calor");
+if (btnCalor) btnCalor.addEventListener("click", () => toggleCalor());
 $("btn-reportar").addEventListener("click", () => { cerrarMenu(); abrirModalReporte(); });
 $("btn-add-waypoint").addEventListener("click", activarModoWaypoint);
 $("btn-asistente").addEventListener("click", () => { cerrarMenu(); alternarChat(true); });

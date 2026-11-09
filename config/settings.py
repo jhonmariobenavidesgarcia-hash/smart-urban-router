@@ -42,6 +42,17 @@ class Settings(BaseSettings):
     # asistente conversacional cuando el usuario no lo especifica).
     nodo_cercano_radio_metros: float = 500.0
 
+    # "Nacimiento" de paradas/rutas propuestas por la comunidad: una
+    # solicitud se materializa cuando alcanza estos apoyos o cuando pasan
+    # estos días desde su creación (lo que ocurra primero).
+    solicitud_apoyos_para_nacer: int = 5
+    solicitud_dias_para_nacer: int = 14
+
+    # Radio para agrupar solicitudes cercanas en un mismo foco de calor y
+    # radio para avisar si una solicitud cae cerca de una zona de cuidado.
+    solicitud_radio_agrupacion_metros: float = 300.0
+    solicitud_radio_riesgo_metros: float = 250.0
+
     @property
     def cors_origins_list(self) -> List[str]:
         """Devuelve los orígenes ya separados y limpios."""

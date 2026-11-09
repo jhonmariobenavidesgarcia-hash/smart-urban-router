@@ -278,3 +278,134 @@ async def test_apoyar_solicitud_inexistente_404(monkeypatch) -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         respuesta = await client.post("/solicitud-parada/999/apoyar")
     assert respuesta.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Mapa de calor y nacimiento de paradas/rutas
+# ---------------------------------------------------------------------------
+
+
+def _foco_falso(**cambios) -> dict:
+    base = {
+        "lat": 10.6254,
+        "lon": -71.6124,
+        "peso": 4.0,
+        "total_solicitudes": 3,
+        "apoyos": 3,
+        "ids": [1, 2, 3],
+        "nivel": 0.66,
+        "radio_metros": 245.0,
+        "puede_nacer": False,
+        "solicitud_nacible_id": None,
+        "en_zona_riesgo": True,
+        "zona_riesgo": {
+            "id": 2,
+            "nombre": "Calle sin pavimento - Zona Industrial (El Milagro)",
+            "tipo_riesgo": "CALLE_SIN_PAVIMENTO",
+            "nivel_peligro": 4,
+            "distancia_metros": 12.5,
+        },
+    }
+    base.update(cambios)
+    return base
+
+
+@pytest.mark.asyncio
+async def test_mapa_calor_paradas(monkeypatch) -> None:
+    monkeypatch.setattr(
+        social_router,
+        "mapa_calor_paradas",
+        AsyncMock(
+            return_value={
+                "focos": [_foco_falso()],
+                "total_solicitudes": 3,
+                "umbral_apoyos": 5,
+                "umbral_dias": 14,
+                "radio_agrupacion_metros": 300.0,
+            }
+        ),
+    )
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.get("/mapa-calor-paradas")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["total_solicitudes"] == 3
+    assert cuerpo["focos"][0]["zona_riesgo"]["nivel_peligro"] == 4
+
+
+@pytest.mark.asyncio
+async def test_nacer_solicitud(monkeypatch) -> None:
+    monkeypatch.setattr(
+        social_router,
+        "nacer_solicitud",
+        AsyncMock(
+            return_value={
+                **_solicitud_falsa(apoyos=5, estado="APROBADA"),
+                "nacida": True,
+                "motivo": "APOYOS",
+                "tipo_nacimiento": "PARADA",
+                "nombre": "Parada ciudadana · Av. Circunvalación 3",
+                "nodo_flexible_id": 12,
+                "puede_nacer": True,
+                "apoyos_objetivo": 5,
+                "apoyos_faltantes": 0,
+                "dias_objetivo": 14,
+                "dias_transcurridos": 2,
+                "dias_faltantes": 12,
+            }
+        ),
+    )
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post("/solicitud-parada/1/nacer")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["nacida"] is True
+    assert cuerpo["tipo_nacimiento"] == "PARADA"
+    assert cuerpo["nodo_flexible_id"] == 12
+
+
+@pytest.mark.asyncio
+async def test_nacer_solicitud_inexistente_404(monkeypatch) -> None:
+    monkeypatch.setattr(social_router, "nacer_solicitud", AsyncMock(return_value=None))
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post("/solicitud-parada/999/nacer")
+    assert respuesta.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_procesar_nacimientos(monkeypatch) -> None:
+    monkeypatch.setattr(
+        social_router,
+        "procesar_nacimientos",
+        AsyncMock(
+            return_value={
+                "evaluadas": 4,
+                "nacidas": [
+                    {
+                        **_solicitud_falsa(apoyos=5, estado="APROBADA"),
+                        "nacida": True,
+                        "motivo": "APOYOS",
+                        "tipo_nacimiento": "PARADA",
+                        "nombre": "Parada ciudadana · Av. Circunvalación 3",
+                        "nodo_flexible_id": 12,
+                    }
+                ],
+                "umbral_apoyos": 5,
+                "umbral_dias": 14,
+            }
+        ),
+    )
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post("/solicitudes-parada/procesar-nacimientos")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["evaluadas"] == 4
+    assert len(cuerpo["nacidas"]) == 1
+    assert cuerpo["nacidas"][0]["nacida"] is True

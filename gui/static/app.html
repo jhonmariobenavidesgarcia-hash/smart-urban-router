@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261036" />
+  <link rel="stylesheet" href="style.css?v=20261108a" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -224,6 +224,17 @@
         </div>
         <h3 class="subtitulo">Zonas de precaución</h3>
         <div id="zonas-lista" class="feed"></div>
+        <h3 class="subtitulo">Mapa de calor ciudadano</h3>
+        <div class="calor-controles">
+          <button id="btn-calor" class="btn secundario" type="button">🔥 Mapa de calor</button>
+          <span class="pista">Agrupa las solicitudes a ~300 m</span>
+        </div>
+        <div id="calor-leyenda" class="leyenda-calor oculto">
+          <span><i class="punto-calor bajo"></i> Baja</span>
+          <span><i class="punto-calor medio"></i> Media</span>
+          <span><i class="punto-calor alto"></i> Alta</span>
+        </div>
+        <div id="focos-calor-lista" class="feed"></div>
         <h3 class="subtitulo">Solicitudes de la comunidad</h3>
         <div id="solicitudes-lista" class="feed"></div>
       </div>
@@ -346,6 +357,6 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="config.js?v=20261102"></script>
   <script src="logger.js?v=20261108"></script>
-  <script src="app.js?v=20261108b"></script>
+  <script src="app.js?v=20261108c"></script>
 </body>
 </html>

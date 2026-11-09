@@ -315,6 +315,60 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 .riesgo-badge.n3 { background: color-mix(in srgb, var(--ambar) 25%, transparent); color: var(--ambar); }
 .riesgo-badge.n4, .riesgo-badge.n5 { background: color-mix(in srgb, var(--peligro) 25%, transparent); color: var(--peligro); }
 
+/* ==================== Solicitudes y mapa de calor ===================== */
+.calor-controles {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 6px 0 8px;
+}
+.calor-controles .btn { flex: 0 0 auto; }
+.calor-controles .btn.activo {
+  border-color: var(--ambar);
+  color: var(--ambar);
+  background: color-mix(in srgb, var(--ambar) 14%, transparent);
+}
+.leyenda-calor {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  font-size: .72rem; color: var(--texto-suave); margin: 0 0 8px;
+}
+.punto-calor {
+  display: inline-block; width: 10px; height: 10px;
+  border-radius: 50%; margin-right: 4px; vertical-align: middle;
+}
+.punto-calor.bajo { background: #FFD54F; }
+.punto-calor.medio { background: #FFB300; }
+.punto-calor.alto { background: #FF3D00; }
+
+.progreso-solicitud { margin: 8px 0 6px; }
+.barra-progreso {
+  height: 7px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--texto-suave) 18%, transparent);
+  margin: 4px 0 8px;
+}
+.barra-progreso > span {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--primario);
+  transition: width .45s ease;
+}
+.barra-progreso.tiempo > span { background: var(--ambar); }
+.barra-progreso.foco > span { background: linear-gradient(90deg, #FFD54F, #FFB300, #FF3D00); }
+
+.aviso-riesgo {
+  background: color-mix(in srgb, var(--peligro) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--peligro) 35%, transparent);
+  border-radius: 10px; padding: 8px 10px;
+  font-size: .76rem; line-height: 1.35; margin: 6px 0;
+}
+.tarjeta-feed.solicitud.aprobada {
+  border-color: color-mix(in srgb, var(--primario) 45%, transparent);
+  background: color-mix(in srgb, var(--primario) 8%, var(--tarjeta-2));
+}
+.tarjeta-feed.foco-calor { border-left: 3px solid var(--ambar); }
+.btn-nacer {
+  border-color: var(--primario) !important;
+  color: var(--primario) !important;
+  font-weight: 700;
+}
+
 /* =============================== Modales ============================== */
 .modal {
   position: absolute; inset: 0; z-index: 900;

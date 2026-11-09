@@ -23,7 +23,10 @@ from api.schemas import (
     ApoyoSolicitudResponse,
     ConfirmarReporteRequest,
     ConfirmarReporteResponse,
+    MapaCalorParadasOut,
+    NacimientoSolicitudOut,
     PerfilSocialOut,
+    ProcesarNacimientosOut,
     ReporteEventoRequest,
     ReporteEventoResponse,
     ReporteFeedOut,
@@ -33,6 +36,7 @@ from api.schemas import (
     ZonaPrecaucionRequest,
 )
 from api.state import graph_cache
+from config.settings import get_settings
 from database.connection import cargar_grafo_desde_bd, get_db
 from database.social_repository import (
     FACTOR_POR_TIPO,
@@ -46,13 +50,17 @@ from database.social_repository import (
     feed_cerca,
     listar_solicitudes_parada,
     listar_zonas_precaucion,
+    mapa_calor_paradas,
+    nacer_solicitud,
     obtener_o_crear_usuario,
     perfil_usuario,
+    procesar_nacimientos,
 )
 
 router = APIRouter(tags=["social"])
 
 TIPOS_ALERTA = list(VIDA_POR_TIPO.keys())
+_settings = get_settings()
 
 
 @router.get("/zonas-precaucion", response_model=list[ZonaPrecaucionOut])
@@ -189,6 +197,9 @@ async def solicitar_parada(
         radio_metros=payload.radio_metros,
         usuario_id=payload.usuario_id,
         alias=payload.alias,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+        radio_riesgo_metros=_settings.solicitud_radio_riesgo_metros,
     )
     await session.commit()
     return SolicitudParadaOut(**solicitud)
@@ -201,7 +212,14 @@ async def ver_solicitudes_parada(
     session: AsyncSession = Depends(get_db),
 ) -> list[SolicitudParadaOut]:
     """Lista las peticiones ciudadanas (opcionalmente filtradas por estado)."""
-    filas = await listar_solicitudes_parada(session, estado=estado, limite=limite)
+    filas = await listar_solicitudes_parada(
+        session,
+        estado=estado,
+        limite=limite,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+        radio_riesgo_metros=_settings.solicitud_radio_riesgo_metros,
+    )
     return [SolicitudParadaOut(**fila) for fila in filas]
 
 
@@ -211,8 +229,78 @@ async def apoyar_parada(
     session: AsyncSession = Depends(get_db),
 ) -> ApoyoSolicitudResponse:
     """Suma un apoyo a una solicitud (mide demanda real de la comunidad)."""
-    resultado = await apoyar_solicitud(session, solicitud_id)
+    resultado = await apoyar_solicitud(
+        session,
+        solicitud_id,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+    )
     if resultado is None:
         raise HTTPException(status_code=404, detail="La solicitud no existe.")
     await session.commit()
     return ApoyoSolicitudResponse(**resultado)
+
+
+@router.get("/mapa-calor-paradas", response_model=MapaCalorParadasOut)
+async def ver_mapa_calor_paradas(
+    session: AsyncSession = Depends(get_db),
+) -> MapaCalorParadasOut:
+    """
+    Focos de calor de las peticiones ciudadanas: agrupa solicitudes cercanas
+    para mostrar dónde nacería una nueva parada. Incluye aviso de seguridad
+    si el foco cae cerca de una zona de precaución.
+    """
+    datos = await mapa_calor_paradas(
+        session,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+        radio_agrupacion_metros=_settings.solicitud_radio_agrupacion_metros,
+        radio_riesgo_metros=_settings.solicitud_radio_riesgo_metros,
+    )
+    return MapaCalorParadasOut(**datos)
+
+
+@router.post(
+    "/solicitud-parada/{solicitud_id}/nacer",
+    response_model=NacimientoSolicitudOut,
+)
+async def hacer_nacer_solicitud(
+    solicitud_id: int,
+    session: AsyncSession = Depends(get_db),
+) -> NacimientoSolicitudOut:
+    """
+    Materializa una solicitud que ya cumplió sus umbrales: crea una parada
+    flexible si tiene coordenadas o marca la propuesta de línea como aprobada.
+    """
+    resultado = await nacer_solicitud(
+        session,
+        solicitud_id,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+        radio_riesgo_metros=_settings.solicitud_radio_riesgo_metros,
+    )
+    if resultado is None:
+        raise HTTPException(status_code=404, detail="La solicitud no existe.")
+    await session.commit()
+    return NacimientoSolicitudOut(**resultado)
+
+
+@router.post(
+    "/solicitudes-parada/procesar-nacimientos",
+    response_model=ProcesarNacimientosOut,
+)
+async def procesar_nacimientos_ciudadanos(
+    session: AsyncSession = Depends(get_db),
+) -> ProcesarNacimientosOut:
+    """
+    Revisa todas las solicitudes pendientes y hace nacer las que ya cumplieron
+    el umbral de apoyos o de tiempo. Idempotente.
+    """
+    datos = await procesar_nacimientos(
+        session,
+        apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
+        dias_objetivo=_settings.solicitud_dias_para_nacer,
+        radio_riesgo_metros=_settings.solicitud_radio_riesgo_metros,
+    )
+    await session.commit()
+    return ProcesarNacimientosOut(**datos)
