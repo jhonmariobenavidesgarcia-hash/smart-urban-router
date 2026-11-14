@@ -1,0 +1,30 @@
+# =============================================================================
+# render.yaml - despliegue del backend (FastAPI) en Render, plan gratuito.
+#
+# El frontend estático sigue en Netlify; Render solo ejecuta la API.
+#
+# Notas:
+#   * El plan free duerme el servicio tras ~15 min sin tráfico: la primera
+#     petición después de dormir tarda ~30-60 s (arranque en frío).
+#   * DATABASE_URL se define en el panel de Render al crear el Blueprint;
+#     nunca se guarda en el repositorio.
+#   * Región virginia: la más cercana a Supabase (aws-0-us-east-1).
+# =============================================================================
+
+services:
+  - type: web
+    name: trazograph-api
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    healthCheckPath: /health
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://trazograph.netlify.app
+      - key: LOG_LEVEL
+        value: INFO
