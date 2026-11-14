@@ -26,3 +26,5 @@
     ? ""
     : "https://api-production-76c59.up.railway.app";
 })();
+
+/* deploy-check: 2026-11-13 */
