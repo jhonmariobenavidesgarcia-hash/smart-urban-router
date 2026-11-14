@@ -6,7 +6,8 @@
  *
  *   - Local / LAN (localhost, 127.0.0.1, 192.168.x.x, 10.x, 172.16-31.x):
  *     usa el MISMO origen ("") para hablar con el FastAPI local.
- *   - Cualquier otro host (Netlify, dominio propio): usa el backend en Railway.
+ *   - Cualquier otro host (Netlify, dominio propio): usa el backend público
+ *     configurado en la línea TRAZAGRAPH_API_BASE.
  *
  * Si otro script define window.TRAZAGRAPH_API_BASE antes que este, se respeta.
  */
@@ -24,7 +25,5 @@
 
   window.TRAZAGRAPH_API_BASE = esLocal
     ? ""
-    : "https://api-production-76c59.up.railway.app";
+    : "https://confidentiality-posing-deadline-special.trycloudflare.com";
 })();
-
-/* deploy-check: 2026-11-13 */
