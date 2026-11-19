@@ -22,8 +22,12 @@ $dirTemp = Join-Path $env:TEMP "opencode"
 New-Item -ItemType Directory -Force -Path $dirTemp | Out-Null
 $cloudflared = Join-Path $dirTemp "cloudflared.exe"
 
-function Detener-Todo {
+function Detener-Tunel {
     Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+
+function Detener-Todo {
+    Detener-Tunel
     Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
         Where-Object { $_.CommandLine -like "*uvicorn*api.main:app*8011*" } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -59,8 +63,8 @@ if (-not $apiViva) {
 if (-not $apiViva) { throw "La API no arranco. Revisa $dirTemp\uv_err.log" }
 Write-Output "API local: OK"
 
-# 2) Tunel publico
-Detener-Todo
+# 2) Tunel publico (solo se reinicia el tunel; la API ya esta arriba)
+Detener-Tunel
 Remove-Item (Join-Path $dirTemp "cf_err.log") -ErrorAction SilentlyContinue
 Start-Process -FilePath $cloudflared `
     -ArgumentList "tunnel", "--url", "http://127.0.0.1:8011", "--no-autoupdate" `

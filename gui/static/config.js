@@ -25,5 +25,5 @@
 
   window.TRAZAGRAPH_API_BASE = esLocal
     ? ""
-    : "https://confidentiality-posing-deadline-special.trycloudflare.com";
+    : "https://transcripts-touring-embedded-frontpage.trycloudflare.com";
 })();
