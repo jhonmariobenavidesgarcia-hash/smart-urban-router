@@ -18,10 +18,15 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.schemas import LugarOut, NodoCercanoResponse
+from api.schemas import LugarBasicoOut, LugarOut, NodoCercanoResponse
 from database.connection import get_db
 from database.geo_queries import distancia_metros, nodo_mas_cercano, nodos_cercanos
-from database.lugares_catalogo import buscar_lugares
+from database.lugares_catalogo import (
+    CATEGORIAS,
+    buscar_lugares,
+    categoria_de,
+    listar_lugares,
+)
 
 router = APIRouter(tags=["nodos"])
 
@@ -83,6 +88,42 @@ async def nodos_alrededor(
     return [NodoCercanoResponse(**fila) for fila in filas]
 
 
+@router.get("/lugares-catalogo", response_model=list[LugarBasicoOut])
+async def catalogo_lugares(
+    categoria: Optional[str] = Query(
+        None,
+        description=(
+            "Grupo visible en la GUI: UNIVERSIDADES, SALUD, COLEGIOS, "
+            "COMPRAS, TERMINALES, VIAS o ZONAS."
+        ),
+    ),
+    texto: str = Query("", max_length=80, description="Filtro opcional por nombre."),
+    limite: int = Query(100, ge=1, le=100, description="Máximo de lugares."),
+) -> list[LugarBasicoOut]:
+    """
+    Catálogo de puntos de interés de Maracaibo, sin consultar PostGIS.
+
+    La GUI lo usa para dibujar los POIs en el mapa y para filtrar por
+    categoría al instante. La relación con paradas reales sigue en /lugares.
+    """
+    if categoria and categoria.upper() not in CATEGORIAS:
+        return []
+    encontrados = listar_lugares(categoria=categoria, texto=texto, limite=limite)
+    return [
+        LugarBasicoOut(
+            id=l["id"],
+            nombre=l["nombre"],
+            tipo=l["tipo"],
+            categoria=categoria_de(l),
+            lat=l["lat"],
+            lon=l["lon"],
+            alias=l["alias"],
+            referencia=l["referencia"],
+        )
+        for l in encontrados
+    ]
+
+
 @router.get("/lugares", response_model=list[LugarOut])
 async def lugares_conocidos(
     texto: str = Query(
@@ -101,6 +142,10 @@ async def lugares_conocidos(
     ),
     limite: int = Query(
         6, ge=1, le=10, description="Número máximo de lugares a devolver."
+    ),
+    categoria: Optional[str] = Query(
+        None,
+        description="Filtra por grupo de la GUI (UNIVERSIDADES, SALUD, …).",
     ),
     radio_paradas: float = Query(
         4000.0,
@@ -122,7 +167,9 @@ async def lugares_conocidos(
     `/nodos-cercanos`. Si no hay paradas en el radio, el lugar se devuelve con
     `paradas: []` para que la interfaz lo explique.
     """
-    encontrados = buscar_lugares(texto, limite=limite)
+    if categoria and categoria.upper() not in CATEGORIAS:
+        return []
+    encontrados = buscar_lugares(texto, limite=limite, categoria=categoria)
     if not encontrados:
         return []
 
@@ -152,6 +199,7 @@ async def lugares_conocidos(
                 id=lugar["id"],
                 nombre=lugar["nombre"],
                 tipo=lugar["tipo"],
+                categoria=categoria_de(lugar),
                 lat=lugar["lat"],
                 lon=lugar["lon"],
                 alias=lugar["alias"],

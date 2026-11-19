@@ -147,6 +147,22 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   flex: 1; min-width: 0; border: none; background: transparent; color: var(--texto);
   font-size: 1rem; outline: none;
 }
+/* Categorías de puntos de interés: búsqueda rápida sin jerga técnica. */
+.lb-categorias {
+  display: flex; gap: 6px; overflow-x: auto; flex: 0 0 auto;
+  padding: 10px 12px 4px; scrollbar-width: none;
+}
+.lb-categorias::-webkit-scrollbar { display: none; }
+.cat-chip {
+  flex: 0 0 auto; border: 1px solid var(--borde); border-radius: 999px;
+  background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
+  color: var(--texto-suave); font: inherit; font-size: .76rem; font-weight: 600;
+  padding: 6px 11px; cursor: pointer; white-space: nowrap;
+}
+.cat-chip.activo {
+  background: color-mix(in srgb, var(--primario) 18%, var(--tarjeta-2));
+  border-color: var(--primario); color: var(--texto);
+}
 .lb-sub { padding: 10px 14px 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; color: var(--texto-suave); }
 .lb-resultados { overflow-y: auto; padding: 4px 10px 6px; display: grid; gap: 6px; }
 .lb-nota { font-size: .7rem; color: var(--texto-suave); margin: 0; padding: 8px 14px 12px; }
@@ -609,42 +625,103 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
 .paso-ruta-texto span { font-size: .8rem; color: var(--texto-suave); line-height: 1.4; }
 .paso-ruta-texto small { font-size: .72rem; color: var(--texto-suave); }
 
-/* ---- Guía paso a paso ---- */
-.guia {
-  position: absolute; left: 10px; right: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  z-index: 880; max-height: min(78vh, 620px);
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 12px 14px 14px;
-  background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
-  border-radius: 20px; box-shadow: var(--sombra);
+/* ================= Navegación sobre el mapa (estilo Waze) ================
+   El mapa SIEMPRE queda visible: solo se superponen una maniobra arriba y un
+   resumen compacto abajo. No hay pantalla modal ni brújula. */
+.nav-banner {
+  position: absolute; z-index: 870;
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px);
+  left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 18px;
+  background: color-mix(in srgb, var(--tarjeta) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primario) 55%, var(--borde));
+  box-shadow: 0 14px 38px -12px rgba(0,0,0,.75);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-  overflow-y: auto; overscroll-behavior: contain;
 }
-.guia-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.guia-progreso { font-size: .74rem; font-weight: 700; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .6px; }
-.guia-barra { height: 4px; border-radius: 999px; background: var(--borde); overflow: hidden; }
-#guia-barra-fill { display: block; height: 100%; width: 0; background: var(--primario); transition: width .25s ease; }
-.guia-paso { display: flex; flex-direction: column; gap: 4px; }
-.guia-icono { font-size: 1.8rem; line-height: 1; }
-.guia-paso h2 { font-size: 1.15rem; margin: 2px 0 0; line-height: 1.25; }
-.guia-detalle { margin: 0; font-size: .88rem; color: var(--texto); line-height: 1.45; }
-.guia-meta { font-size: .8rem; font-weight: 700; color: var(--primario); }
-.guia-cercania { margin: 0; font-size: .74rem; color: var(--texto-suave); }
-.guia-controles { display: flex; gap: 8px; }
-.guia-controles .btn { flex: 1; }
-.guia-lista { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
-.guia-item button {
-  display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left;
-  border: 1px solid transparent; background: transparent; color: var(--texto-suave);
-  border-radius: 10px; padding: 7px 8px; cursor: pointer; font: inherit;
+.nav-icono {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px;
+  display: grid; place-items: center; font-size: 1.5rem; line-height: 1;
+  background: var(--primario); color: #062b18;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--primario) 45%, transparent);
 }
-.guia-item.actual button { background: color-mix(in srgb, var(--primario) 14%, transparent); border-color: var(--primario); color: var(--texto); }
-.guia-item.hecho button { opacity: .6; }
-.guia-item-icono { flex: 0 0 auto; width: 1.2rem; text-align: center; }
-.guia-item-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.guia-item-texto b { font-size: .78rem; }
-.guia-item-texto small { font-size: .7rem; font-weight: 400; color: var(--texto-suave); }
+.nav-banner-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-instruccion {
+  font-size: 1.02rem; font-weight: 800; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-via { font-size: .8rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-distancia { flex: 0 0 auto; font-size: 1.25rem; font-weight: 800; color: var(--primario); }
+
+.nav-bar {
+  position: absolute; z-index: 870;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: min(720px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px; border-radius: 18px;
+  background: color-mix(in srgb, var(--tarjeta) 94%, transparent);
+  border: 1px solid var(--glass-borde);
+  box-shadow: 0 14px 38px -12px rgba(0,0,0,.75);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.nav-eta, .nav-metricas { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nav-eta-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; color: var(--texto-suave); }
+.nav-eta b { font-size: 1.02rem; }
+.nav-metricas b { font-size: 1.02rem; color: var(--primario); }
+.nav-metricas span { font-size: .76rem; color: var(--texto-suave); }
+.nav-via-pill {
+  flex: 1; min-width: 0; text-align: center;
+  padding: 8px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--azul) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--azul) 45%, transparent);
+  color: var(--texto); font-size: .8rem; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.btn-nav-fin {
+  flex: 0 0 auto; border: 1px solid var(--peligro); border-radius: 12px;
+  background: color-mix(in srgb, var(--peligro) 18%, transparent);
+  color: var(--texto); font: inherit; font-size: .84rem; font-weight: 800;
+  padding: 10px 14px; cursor: pointer;
+}
+.btn-nav-fin:hover { background: var(--peligro); color: #fff; }
+
+/* Trazo de ruta de alto contraste, flechas de sentido y puntero direccional.
+   El grosor y el color se aplican como opciones de Leaflet en app.js; estas
+   clases solo garantizan el aspecto del SVG si Leaflet las respeta. */
+.ruta-base { stroke: #10184a; stroke-width: 11; stroke-opacity: .95; }
+.ruta-nucleo { stroke: #6D5CFF; stroke-width: 7; stroke-opacity: 1; }
+.ruta-brillo { stroke: #B9AEFF; stroke-width: 2; stroke-opacity: .9; }
+.flecha-ruta {
+  display: grid; place-items: center; width: 18px; height: 18px;
+  color: #fff; font-size: 13px; line-height: 1;
+  text-shadow: 0 1px 3px rgba(0,0,0,.9); pointer-events: none;
+}
+.cursor-nav {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--azul) 30%, transparent);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--azul) 18%, transparent), 0 4px 12px rgba(0,0,0,.6);
+}
+.cursor-nav span { font-size: 20px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+
+/* Puntos de interés categorizados sobre el mapa. */
+.poi-pin {
+  display: grid; place-items: center; width: 26px; height: 26px;
+  border-radius: 9px; font-size: 13px; line-height: 1;
+  background: color-mix(in srgb, var(--tarjeta) 88%, transparent);
+  border: 1px solid var(--glass-borde);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+.poi-pin.categoria-UNIVERSIDADES { border-color: var(--azul); }
+.poi-pin.categoria-SALUD { border-color: var(--peligro); }
+.poi-pin.categoria-COLEGIOS { border-color: var(--ambar); }
+.poi-pin.categoria-COMPRAS { border-color: #FF80AB; }
+.poi-pin.categoria-TERMINALES { border-color: var(--primario); }
+.poi-pin.categoria-VIAS { border-color: #B388FF; }
+body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important; }
 
 @media (max-width: 899.98px) {
   /* El botón principal queda siempre visible aunque el panel esté contraído:
@@ -662,29 +739,42 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   .lista-busqueda { left: 18px; right: auto; width: 420px; }
   .chips { left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 4px); max-width: none; }
 
-  .hoja, .hoja.compacta {
+  /* Un único sidebar. El mapa se queda con todo el ancho restante y no hay
+     paneles secondary flotando encima ni dos barras de desplazamiento. */
+  .hoja, .hoja.compacta, #hoja {
     left: 18px; right: auto; top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 8px);
-    bottom: 18px; width: 384px; height: auto; max-height: none;
+    bottom: 18px; width: 380px; height: auto; max-height: none;
     border-radius: 22px; border-bottom: 1px solid var(--glass-borde);
+    overflow: hidden; overscroll-behavior: contain;
   }
   .asa { display: none; }
+  #panel-mapa, #panel-rutas, #panel-feed, #panel-alertas {
+    width: 100%; max-width: none; height: 100%;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: 18px;
+  }
+  #panel-mapa #btn-calcular { position: sticky; bottom: 0; z-index: 4; }
 
   .tarjeta-ruta {
-    left: calc(384px + 42px); right: auto; bottom: 18px;
-    width: min(380px, calc(100vw - 384px - 60px));
+    left: calc(380px + 36px); right: auto; bottom: 18px;
+    width: min(380px, calc(100vw - 380px - 72px));
   }
   .chat { left: auto; right: 18px; bottom: 18px; width: 380px; max-height: min(72vh, 640px); }
 
-  /* El selector de paradas respira como panel lateral de 420px. */
-  .lista-busqueda { top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px); max-height: calc(100dvh - var(--top) - 60px); }
+  /* El selector vive en la misma columna del sidebar: nunca sobre el mapa. */
+  .lista-busqueda {
+    left: 18px; right: auto; width: 380px;
+    top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px);
+    max-height: calc(100dvh - var(--top) - 44px);
+  }
   .lb-resultados { max-height: none; flex: 1; }
 
-  /* La guía paso a paso va a la derecha, sin tapar el panel de planeación. */
-  .guia {
-    left: auto; right: 18px; bottom: 18px; width: 400px;
-    max-height: min(72vh, 660px);
+  /* Navegación sobre el mapa, desplazada a la zona libre a la derecha. */
+  .nav-banner, .nav-bar {
+    left: calc(50% + 199px);
+    width: min(680px, calc(100vw - 460px));
+    transform: translateX(-50%);
   }
-
   .toast { bottom: 22px; }
 }
 
@@ -861,84 +951,8 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   color: var(--azul); font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer;
 }
 
-/* ---- Guía: tarjeta de bajada ---- */
-.guia-bajada {
-  display: flex; flex-direction: column; gap: 4px; padding: 14px;
-  border: 1px solid var(--primario); border-radius: 16px;
-  background: color-mix(in srgb, var(--primario) 14%, transparent);
-}
-.gb-eyebrow {
-  font-size: .72rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
-  color: var(--primario);
-}
-.gb-parada { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
-.gb-caminata { font-size: .84rem; line-height: 1.45; }
-
-/* ---- Modo caminata / brújula (pantalla completa) ---- */
-.caminata {
-  position: fixed; inset: 0; z-index: 1000;
-  display: flex; flex-direction: column; gap: 10px;
-  padding: max(12px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  background:
-    radial-gradient(130% 70% at 50% 0%, color-mix(in srgb, var(--primario) 18%, transparent), transparent 62%),
-    var(--fondo);
-  overflow-y: auto; overscroll-behavior: contain;
-}
-.cam-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto; }
-.cam-titulo {
-  font-size: .78rem; font-weight: 800; letter-spacing: .7px; text-transform: uppercase;
-  color: var(--texto-suave);
-}
-.cam-brujula {
-  position: relative; width: min(74vw, 46vh, 320px); aspect-ratio: 1;
-  margin: 2px auto; display: grid; place-items: center; flex: 0 0 auto;
-}
-.cam-aro {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 2px solid var(--glass-borde);
-  background: radial-gradient(circle at 50% 50%,
-    color-mix(in srgb, var(--tarjeta-2) 88%, transparent) 0 58%,
-    transparent 59%);
-  box-shadow: inset 0 0 0 10px color-mix(in srgb, var(--tarjeta-2) 40%, transparent), var(--sombra);
-}
-.cam-norte, .cam-este, .cam-sur, .cam-oeste {
-  position: absolute; font-size: .72rem; font-weight: 800; color: var(--texto-suave);
-}
-.cam-norte { top: 8%; left: 50%; transform: translateX(-50%); color: var(--peligro); }
-.cam-sur { bottom: 8%; left: 50%; transform: translateX(-50%); }
-.cam-este { right: 9%; top: 50%; transform: translateY(-50%); }
-.cam-oeste { left: 9%; top: 50%; transform: translateY(-50%); }
-.cam-flecha {
-  font-size: clamp(3.4rem, 17vw, 6.5rem); line-height: 1;
-  filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--primario) 42%, transparent));
-  transition: transform .18s ease-out;
-}
-.cam-grados {
-  position: absolute; bottom: 16%; left: 50%; transform: translateX(-50%);
-  font-size: .74rem; font-weight: 700; color: var(--texto-suave);
-}
-.cam-principal {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  text-align: center; flex: 0 0 auto;
-}
-.cam-distancia {
-  font-size: clamp(2.3rem, 13vw, 3.3rem); font-weight: 800; line-height: 1;
-  letter-spacing: -1px;
-}
-.cam-instruccion {
-  font-size: clamp(1.08rem, 4.6vw, 1.35rem); font-weight: 800; line-height: 1.25;
-  max-width: 34ch;
-}
-.cam-destino { font-size: .84rem; color: var(--texto-suave); }
-.cam-eta { font-size: .84rem; font-weight: 700; color: var(--primario); }
-.cam-acciones { display: grid; gap: 8px; margin-top: auto; padding-top: 8px; flex: 0 0 auto; }
-.cam-nota {
-  margin: 0; font-size: .7rem; line-height: 1.4; color: var(--texto-suave);
-  text-align: center;
-}
-
 /* =========================================================================
-   Pantallas pequeñas: selector, guía y caminata ocupan toda la pantalla
+   Pantallas pequeñas: el selector ocupa la pantalla, la navegación no
    ========================================================================= */
 @media (max-width: 899.98px) {
   .lista-busqueda {
@@ -958,17 +972,14 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   .lb-lugares { max-height: 24vh; }
   .lb-destacado { margin-top: 8px; }
 
-  .guia {
-    position: fixed; inset: 0; z-index: 900;
-    max-height: none; border: none; border-radius: 0;
-    padding: max(14px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    gap: 10px;
-  }
-  .guia-detalle-pasos { margin-top: auto; }
-  .guia-lista { max-height: 30vh; overflow-y: auto; }
-
-  /* El buscador y la guía tapan el mapa: el toast se mantiene legible. */
-  .toast { z-index: 1100; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+  /* La navegación nunca tapa el mapa: maniobra arriba, resumen abajo. */
+  .nav-banner { width: calc(100vw - 20px); padding: 10px 12px; gap: 9px; }
+  .nav-icono { width: 38px; height: 38px; font-size: 1.25rem; }
+  .nav-instruccion { font-size: .92rem; }
+  .nav-distancia { font-size: 1.05rem; }
+  .nav-bar { width: calc(100vw - 20px); gap: 9px; padding: 10px 11px; }
+  .nav-via-pill { display: none; }
+  .toast { z-index: 1100; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Pantallas muy estrechas: dos acciones se apilan sin apretarse. */
@@ -978,25 +989,6 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   .cc-acciones .btn, .ld-acciones .btn { padding: 11px 10px; min-height: 46px; }
   .hero-eyebrow { font-size: .66rem; }
   .cc-otras { font-size: .74rem; }
-}
-
-/* Teléfonos bajos (320×568): la brújula y las acciones deben caber sin scroll. */
-@media (max-height: 620px) {
-  .cam-brujula { width: min(58vw, 34vh); }
-  .cam-distancia { font-size: clamp(1.9rem, 11vw, 2.6rem); }
-  .cam-instruccion { font-size: clamp(.98rem, 4.2vw, 1.2rem); }
-  .cam-acciones { gap: 6px; }
-  .cam-acciones .btn { padding: 10px 12px; min-height: 44px; }
-  .cam-nota { font-size: .66rem; }
-}
-
-/* Escritorio: la caminata se centra y no se estira sin control. */
-@media (min-width: 900px) {
-  .caminata { align-items: center; }
-  .caminata .cam-cab, .caminata .cam-principal, .caminata .cam-acciones, .caminata .cam-nota {
-    width: 100%; max-width: 560px;
-  }
-  .cam-brujula { width: min(320px, 50vh); }
 }
 
 /* Tabletas y PC: mejorar legibilidad, espaciados y evitar scroll horizontal */
@@ -1025,11 +1017,12 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
     --top: 70px;
   }
   #topbar { padding: 0 clamp(16px, 4vw, 28px); gap: clamp(12px, 2vw, 18px); }
-  .panel { max-width: 420px; right: clamp(14px, 3vw, 24px); left: auto; bottom: clamp(14px, 3vw, 24px); height: min(82vh, 880px); }
-  #hoja { height: 100%; max-height: 100%; border-radius: calc(var(--radio) + 6px); }
+  /* Antes aquí se reposicionaba `.panel` a la derecha mientras `#hoja`
+     seguía a la izquierda: ese era el solapamiento en PC. Ahora cada vista
+     secundaria se integra dentro del mismo contenedor con un solo scroll. */
+  #hoja { height: auto; max-height: none; border-radius: calc(var(--radio) + 6px); }
   .hoja-cab { display: none; }
   .panel-contenido { padding: clamp(16px, 2vw, 20px); }
-  .guia-lista { max-height: 36vh; }
   .chat-mensajes { padding: clamp(14px, 2vw, 18px); }
   .bot-msg, .user-msg { max-width: 78%; }
 }

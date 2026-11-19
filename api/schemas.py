@@ -130,16 +130,22 @@ class NodoCercanoResponse(BaseModel):
     distancia_metros: float
 
 
-class LugarOut(BaseModel):
-    """Lugar cotidiano (URU, Sabaneta…) relacionado con paradas reales."""
+class LugarBasicoOut(BaseModel):
+    """Punto de interés del catálogo, sin consultar paradas (para el mapa)."""
 
     id: str
     nombre: str
     tipo: str
+    categoria: str
     lat: float
     lon: float
     alias: List[str] = Field(default_factory=list)
     referencia: Optional[str] = None
+
+
+class LugarOut(LugarBasicoOut):
+    """Lugar cotidiano (URU, Sabaneta…) relacionado con paradas reales."""
+
     distancia_metros: Optional[float] = Field(
         default=None,
         description="Distancia del usuario al lugar, si se envió lat/lon.",

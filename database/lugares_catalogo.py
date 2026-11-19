@@ -239,7 +239,340 @@ LUGARES: tuple[LugarRow, ...] = (
         "referencia": "Zona Industrial (Cervecería Regional), suroeste de Maracaibo",
         "prioridad": 19,
     },
+    # ---------------------------------------------------------------------
+    # Puntos de interés ampliados (MVP). Coordenadas de referencia
+    # aproximadas: sirven para sugerir la parada de bajada más cercana, no
+    # para navegar puerta a puerta. Se marcan como "referencia aproximada"
+    # en el campo `referencia` para no dar una precisión que no tenemos.
+    # ---------------------------------------------------------------------
+    # Universidades
+    {
+        "id": "luz-nucleo-tecnico",
+        "nombre": "LUZ · Núcleo Técnico",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.7150,
+        "lon": -71.6225,
+        "alias": ["nucleo tecnico", "núcleo técnico", "luz tecnico", "luz nucleo tecnico"],
+        "referencia": "Núcleo Técnico de LUZ · referencia aproximada",
+        "prioridad": 20,
+    },
+    {
+        "id": "luz-nucleo-medicina",
+        "nombre": "LUZ · Núcleo de Medicina",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.7170,
+        "lon": -71.6175,
+        "alias": ["medicina", "nucleo medicina", "núcleo de medicina", "facultad de medicina"],
+        "referencia": "Núcleo de Medicina de LUZ · referencia aproximada",
+        "prioridad": 21,
+    },
+    {
+        "id": "ujgh",
+        "nombre": "UJGH",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.6700,
+        "lon": -71.6350,
+        "alias": ["ujgh", "universidad ujgh"],
+        "referencia": "Institución universitaria de Maracaibo · referencia aproximada",
+        "prioridad": 22,
+    },
+    {
+        "id": "urbe",
+        "nombre": "Universidad Rafael Belloso Chacín (URBE)",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.6720,
+        "lon": -71.6480,
+        "alias": ["urbe", "universidad urbe", "belloso chacín", "belloso chacIn"],
+        "referencia": "Sede Maracaibo · referencia aproximada",
+        "prioridad": 23,
+    },
+    {
+        "id": "unica",
+        "nombre": "Universidad Católica Cecilio Acosta (UNICA)",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.6690,
+        "lon": -71.6300,
+        "alias": ["unica", "cecilio acosta", "universidad catolica cecilio acosta"],
+        "referencia": "Sede Maracaibo · referencia aproximada",
+        "prioridad": 24,
+    },
+    {
+        "id": "iutm",
+        "nombre": "Instituto Universitario de Tecnología de Maracaibo (IUTM)",
+        "tipo": "UNIVERSIDAD",
+        "lat": 10.6540,
+        "lon": -71.6270,
+        "alias": ["iutm", "instituto de tecnologia", "tecnologia maracaibo"],
+        "referencia": "Maracaibo · referencia aproximada",
+        "prioridad": 25,
+    },
+    # Salud
+    {
+        "id": "hospital-coromoto",
+        "nombre": "Hospital Coromoto",
+        "tipo": "HOSPITAL",
+        "lat": 10.6760,
+        "lon": -71.6320,
+        "alias": ["coromoto", "hospital coromoto"],
+        "referencia": "Sector Coromoto · referencia aproximada",
+        "prioridad": 26,
+    },
+    {
+        "id": "hospital-chiquinquirá",
+        "nombre": "Hospital Chiquinquirá",
+        "tipo": "HOSPITAL",
+        "lat": 10.6480,
+        "lon": -71.6130,
+        "alias": ["chiquinquirá", "chiquinquira", "hospital chiquinquira"],
+        "referencia": "Casco central · referencia aproximada",
+        "prioridad": 27,
+    },
+    {
+        "id": "hospital-madre-rafols",
+        "nombre": "Hospital Madre Rafols",
+        "tipo": "HOSPITAL",
+        "lat": 10.6430,
+        "lon": -71.6160,
+        "alias": ["madre rafols", "hospital madre rafols"],
+        "referencia": "Sector El Saladillo · referencia aproximada",
+        "prioridad": 28,
+    },
+    {
+        "id": "hospital-general-sur",
+        "nombre": "Hospital General del Sur",
+        "tipo": "HOSPITAL",
+        "lat": 10.5930,
+        "lon": -71.6420,
+        "alias": ["general del sur", "hospital general del sur", "hospital del sur"],
+        "referencia": "Zona sur de Maracaibo · referencia aproximada",
+        "prioridad": 29,
+    },
+    {
+        "id": "clinica-bella-vista",
+        "nombre": "Clínica Bella Vista",
+        "tipo": "CLINICA",
+        "lat": 10.6640,
+        "lon": -71.6690,
+        "alias": ["clinica bella vista", "clínica bella vista"],
+        "referencia": "Av. Bella Vista · referencia aproximada",
+        "prioridad": 30,
+    },
+    # Colegios e institutos
+    {
+        "id": "colegio-la-salle",
+        "nombre": "Colegio La Salle",
+        "tipo": "COLEGIO",
+        "lat": 10.6450,
+        "lon": -71.6170,
+        "alias": ["la salle", "colegio la salle"],
+        "referencia": "Parroquia Libertador · referencia aproximada",
+        "prioridad": 31,
+    },
+    {
+        "id": "colegio-san-jose",
+        "nombre": "Colegio San José",
+        "tipo": "COLEGIO",
+        "lat": 10.6500,
+        "lon": -71.6200,
+        "alias": ["san jose", "san José", "colegio san jose"],
+        "referencia": "Centro de Maracaibo · referencia aproximada",
+        "prioridad": 32,
+    },
+    {
+        "id": "colegio-chiquinquira",
+        "nombre": "Colegio Nuestra Señora de Chiquinquirá",
+        "tipo": "COLEGIO",
+        "lat": 10.6420,
+        "lon": -71.6100,
+        "alias": ["chiquinquira", "chiquinquirá", "colegio chiquinquira"],
+        "referencia": "Casco central · referencia aproximada",
+        "prioridad": 33,
+    },
+    {
+        "id": "instituto-mercedes-chacin",
+        "nombre": "Instituto Mercedes Chacín",
+        "tipo": "COLEGIO",
+        "lat": 10.6560,
+        "lon": -71.6220,
+        "alias": ["mercedes chacín", "mercedes chacIn", "instituto mercedes chacin"],
+        "referencia": "Maracaibo · referencia aproximada",
+        "prioridad": 34,
+    },
+    {
+        "id": "unidad-educativa-bellas-artes",
+        "nombre": "Unidad Educativa Bellas Artes",
+        "tipo": "COLEGIO",
+        "lat": 10.6440,
+        "lon": -71.6120,
+        "alias": ["bellas artes", "unidad educativa bellas artes"],
+        "referencia": "Parroquia Libertador · referencia aproximada",
+        "prioridad": 35,
+    },
+    # Compras y mercados
+    {
+        "id": "galerias-mall",
+        "nombre": "Galerías Mall",
+        "tipo": "CENTRO_COMERCIAL",
+        "lat": 10.6680,
+        "lon": -71.6420,
+        "alias": ["galerias", "galerías", "galerias mall", "galerías mall"],
+        "referencia": "Zona comercial de Bella Vista · referencia aproximada",
+        "prioridad": 36,
+    },
+    {
+        "id": "lago-mall",
+        "nombre": "Lago Mall",
+        "tipo": "CENTRO_COMERCIAL",
+        "lat": 10.6650,
+        "lon": -71.6520,
+        "alias": ["lago mall", "mall del lago"],
+        "referencia": "Av. Bella Vista · referencia aproximada",
+        "prioridad": 37,
+    },
+    {
+        "id": "mercado-central",
+        "nombre": "Mercado Central",
+        "tipo": "MERCADO",
+        "lat": 10.6400,
+        "lon": -71.6120,
+        "alias": ["mercado central", "mercado de maracaibo"],
+        "referencia": "Casco central · referencia aproximada",
+        "prioridad": 38,
+    },
+    # Terminales
+    {
+        "id": "terminal-san-francisco",
+        "nombre": "Terminal de San Francisco",
+        "tipo": "TERMINAL",
+        "lat": 10.5720,
+        "lon": -71.6580,
+        "alias": ["terminal san francisco", "terminal de san francisco"],
+        "referencia": "Municipio San Francisco · referencia aproximada",
+        "prioridad": 39,
+    },
+    # Avenidas y vías
+    {
+        "id": "av-bella-vista",
+        "nombre": "Avenida Bella Vista",
+        "tipo": "AVENIDA",
+        "lat": 10.6650,
+        "lon": -71.6730,
+        "alias": ["av bella vista", "avenida bella vista", "av. bella vista"],
+        "referencia": "Eje comercial Bella Vista · referencia aproximada",
+        "prioridad": 40,
+    },
+    {
+        "id": "av-5-de-julio",
+        "nombre": "Avenida 5 de Julio",
+        "tipo": "AVENIDA",
+        "lat": 10.6465,
+        "lon": -71.6190,
+        "alias": ["5 de julio", "avenida 5 de julio", "av 5 de julio"],
+        "referencia": "Eje centro-oeste · referencia aproximada",
+        "prioridad": 41,
+    },
+    {
+        "id": "av-la-limpia",
+        "nombre": "Avenida La Limpia",
+        "tipo": "AVENIDA",
+        "lat": 10.6285,
+        "lon": -71.6475,
+        "alias": ["av la limpia", "avenida la limpia"],
+        "referencia": "Sector La Limpia · referencia aproximada",
+        "prioridad": 42,
+    },
+    {
+        "id": "av-delicias",
+        "nombre": "Avenida Delicias",
+        "tipo": "AVENIDA",
+        "lat": 10.6370,
+        "lon": -71.6250,
+        "alias": ["delicias", "avenida delicias", "av delicias"],
+        "referencia": "Sector Delicias · referencia aproximada",
+        "prioridad": 43,
+    },
+    {
+        "id": "circunvalacion-1",
+        "nombre": "Circunvalación 1",
+        "tipo": "AVENIDA",
+        "lat": 10.6510,
+        "lon": -71.6340,
+        "alias": ["circunvalacion 1", "circunvalación 1", "circunvalacion uno"],
+        "referencia": "Anillo vial interior · referencia aproximada",
+        "prioridad": 44,
+    },
+    {
+        "id": "circunvalacion-2",
+        "nombre": "Circunvalación 2",
+        "tipo": "AVENIDA",
+        "lat": 10.6390,
+        "lon": -71.6410,
+        "alias": ["circunvalacion 2", "circunvalación 2", "circunvalacion dos"],
+        "referencia": "Anillo vial exterior · referencia aproximada",
+        "prioridad": 45,
+    },
+    # Zonas y puntos neurálgicos
+    {
+        "id": "malecon-lago",
+        "nombre": "Malecón del Lago",
+        "tipo": "PASEO",
+        "lat": 10.6485,
+        "lon": -71.6020,
+        "alias": ["malecon", "malecón", "malecon del lago", "paseo del lago"],
+        "referencia": "Orilla del Lago de Maracaibo · referencia aproximada",
+        "prioridad": 46,
+    },
+    {
+        "id": "plaza-bolivar",
+        "nombre": "Plaza Bolívar",
+        "tipo": "CENTRO",
+        "lat": 10.6410,
+        "lon": -71.6065,
+        "alias": ["plaza bolivar", "plaza bolívar"],
+        "referencia": "Casco central de Maracaibo",
+        "prioridad": 47,
+    },
+    {
+        "id": "parque-del-lago",
+        "nombre": "Parque del Lago (Ejido)",
+        "tipo": "PARQUE",
+        "lat": 10.6600,
+        "lon": -71.5920,
+        "alias": ["parque del lago", "parque ejido"],
+        "referencia": "Zona este de Maracaibo · referencia aproximada",
+        "prioridad": 48,
+    },
 )
+
+
+# Categorías visibles en el buscador. El backend sigue exponiendo `tipo` para
+# no romper a los clientes actuales; `categoria` es un agrupador de UI.
+CATEGORIAS: dict[str, str] = {
+    "UNIVERSIDADES": "Universidades",
+    "SALUD": "Hospitales y clínicas",
+    "COLEGIOS": "Colegios e institutos",
+    "COMPRAS": "Compras y mercados",
+    "TERMINALES": "Terminales y aeropuertos",
+    "VIAS": "Avenidas y vías",
+    "ZONAS": "Zonas y paseos",
+}
+
+TIPO_CATEGORIA: dict[str, str] = {
+    "UNIVERSIDAD": "UNIVERSIDADES",
+    "HOSPITAL": "SALUD",
+    "CLINICA": "SALUD",
+    "COLEGIO": "COLEGIOS",
+    "CENTRO_COMERCIAL": "COMPRAS",
+    "MERCADO": "COMPRAS",
+    "TERMINAL": "TERMINALES",
+    "AEROPUERTO": "TERMINALES",
+    "AVENIDA": "VIAS",
+}
+
+
+def categoria_de(lugar: LugarRow) -> str:
+    """Categoría agrupada de un lugar (los tipos no categorizados son zonas)."""
+    return TIPO_CATEGORIA.get(lugar["tipo"], "ZONAS")
 
 
 def normalizar(texto: object) -> str:
@@ -257,7 +590,11 @@ def _campos_busqueda(lugar: LugarRow) -> list[str]:
     return [normalizar(lugar["nombre"]), *[normalizar(a) for a in lugar["alias"]]]
 
 
-def buscar_lugares(texto: str, limite: int = 6) -> List[LugarRow]:
+def buscar_lugares(
+    texto: str,
+    limite: int = 6,
+    categoria: Optional[str] = None,
+) -> List[LugarRow]:
     """
     Busca lugares conocidos por nombre o alias.
 
@@ -268,18 +605,25 @@ def buscar_lugares(texto: str, limite: int = 6) -> List[LugarRow]:
       4. Todas las palabras escritas aparecen en el nombre/alias.
 
     Sin texto devuelve los lugares "destacados" (prioridad más baja) para que
-    la interfaz pueda sugerir destinos sin obligar a escribir.
+    la interfaz pueda sugerir destinos sin obligar a escribir. Si se indica
+    `categoria`, solo se consideran los lugares de ese grupo de la UI.
     """
     consulta = normalizar(texto)
-    limite = max(1, min(int(limite), 12))
+    limite = max(1, min(int(limite), 100))
+    categoria_normalizada = normalizar(categoria).upper() if categoria else None
+    catalogo = (
+        [l for l in LUGARES if categoria_de(l) == categoria_normalizada]
+        if categoria_normalizada
+        else list(LUGARES)
+    )
 
     if not consulta:
-        return sorted(LUGARES, key=lambda l: (l["prioridad"], l["nombre"]))[:limite]
+        return sorted(catalogo, key=lambda l: (l["prioridad"], l["nombre"]))[:limite]
 
     tokens = [t for t in consulta.split() if t]
     puntuados: list[tuple[int, int, str, LugarRow]] = []
 
-    for lugar in LUGARES:
+    for lugar in catalogo:
         campos = _campos_busqueda(lugar)
         texto_completo = " ".join(campos)
 
@@ -299,6 +643,15 @@ def buscar_lugares(texto: str, limite: int = 6) -> List[LugarRow]:
 
     puntuados.sort(key=lambda fila: (-fila[0], fila[1], fila[2]))
     return [fila[3] for fila in puntuados[:limite]]
+
+
+def listar_lugares(
+    categoria: Optional[str] = None,
+    texto: str = "",
+    limite: int = 100,
+) -> List[LugarRow]:
+    """Devuelve el catálogo agrupado, sin consultar la base de datos."""
+    return buscar_lugares(texto, limite=limite, categoria=categoria)
 
 
 def obtener_lugar(lugar_id: str) -> Optional[LugarRow]:

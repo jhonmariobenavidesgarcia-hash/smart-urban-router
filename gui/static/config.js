@@ -25,5 +25,5 @@
 
   window.TRAZAGRAPH_API_BASE = esLocal
     ? ""
-    : "https://transcripts-touring-embedded-frontpage.trycloudflare.com";
+    : "https://sri-volt-interpretation-referral.trycloudflare.com";
 })();

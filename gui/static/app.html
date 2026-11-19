@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261108a" />
+  <link rel="stylesheet" href="style.css?v=20261119a" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -73,21 +73,31 @@
       </div>
       <div class="lb-buscador">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="txt-buscar" type="text" placeholder="Busca por zona, parada o línea…" autocomplete="off" />
+        <input id="txt-buscar" type="text" placeholder="Busca una universidad, hospital, parada o avenida…" autocomplete="off" />
+      </div>
+      <div id="lb-categorias" class="lb-categorias" role="group" aria-label="Categorías de lugares">
+        <button class="cat-chip activo" data-categoria="" type="button">Todos</button>
+        <button class="cat-chip" data-categoria="UNIVERSIDADES" type="button">🎓 Universidades</button>
+        <button class="cat-chip" data-categoria="SALUD" type="button">🏥 Salud</button>
+        <button class="cat-chip" data-categoria="COLEGIOS" type="button">🏫 Colegios</button>
+        <button class="cat-chip" data-categoria="COMPRAS" type="button">🛍️ Compras</button>
+        <button class="cat-chip" data-categoria="TERMINALES" type="button">🚌 Terminales</button>
+        <button class="cat-chip" data-categoria="VIAS" type="button">🛣️ Avenidas</button>
+        <button class="cat-chip" data-categoria="ZONAS" type="button">🏘️ Zonas</button>
       </div>
       <div id="lb-destacado" class="lb-destacado oculto"></div>
       <div id="lb-lugares-bloque" class="lb-lugares-bloque oculto">
         <div class="lb-sub">🏛️ Lugares conocidos</div>
         <div id="lb-lugares" class="lb-lugares"></div>
       </div>
-      <div class="lb-filtros" id="lb-filtros" role="group" aria-label="Filtrar por tipo de punto">
+      <div class="lb-filtros" id="lb-filtros" role="group" aria-label="Filtrar paradas">
         <button class="chip-filtro activo" data-filtro="todas" type="button">Todas</button>
         <button class="chip-filtro" data-filtro="parada" type="button">Paradas de bus</button>
         <button class="chip-filtro" data-filtro="esquina" type="button">Esquinas</button>
       </div>
       <div class="lb-sub"><span id="lb-subtitulo">Cerca de ti</span></div>
       <div id="resultados-busqueda" class="lb-resultados"></div>
-      <p class="lb-nota" id="lb-nota">Toca una parada para usarla. La distancia y el tiempo son aproximados (a pie, ~5 km/h).</p>
+      <p class="lb-nota" id="lb-nota">Elige un lugar o una parada. Te diremos dónde bajarte y cuánto caminar.</p>
     </div>
 
     <!-- ================== Tarjeta compacta de ruta ====================== -->
@@ -194,7 +204,7 @@
         <div id="ruta-contenido" class="oculto">
           <div id="ruta-resumen" class="tarjeta-resumen"></div>
           <div id="ruta-bajada" class="ruta-bajada oculto"></div>
-          <button id="btn-iniciar-guia" class="btn primario ancho" type="button">▶️ Empezar el viaje</button>
+          <button id="btn-iniciar-guia" class="btn primario ancho" type="button">▶️ Iniciar recorrido</button>
           <div id="advertencias"></div>
           <details id="detalle-pasos" class="detalle-pasos">
             <summary>Ver los pasos del viaje</summary>
@@ -240,30 +250,28 @@
       </div>
     </section>
 
-    <!-- ============ Guía de ruta paso a paso =============== -->
-    <section id="guia" class="guia oculto" aria-label="Guía de ruta paso a paso" aria-live="polite">
-      <div class="guia-cab">
-        <span id="guia-progreso" class="guia-progreso">Paso 1 de 1</span>
-        <button id="btn-cerrar-guia" class="btn-mini" type="button">Salir</button>
+    <!-- ========= Navegación sobre el mapa (estilo Waze) ========= -->
+    <section id="nav-banner" class="nav-banner oculto" aria-label="Próxima maniobra" aria-live="polite">
+      <span id="nav-icono" class="nav-icono" aria-hidden="true">➤</span>
+      <div class="nav-banner-texto">
+        <div id="nav-instruccion" class="nav-instruccion">Sigue la ruta</div>
+        <div id="nav-via" class="nav-via">Hacia tu destino</div>
       </div>
-      <div class="guia-barra" aria-hidden="true"><span id="guia-barra-fill"></span></div>
-      <div class="guia-paso">
-        <span id="guia-icono" class="guia-icono" aria-hidden="true">🚶</span>
-        <h2 id="guia-instruccion">Camina hasta la parada</h2>
-        <p id="guia-detalle" class="guia-detalle"></p>
-        <div id="guia-meta" class="guia-meta"></div>
-        <p id="guia-cercania" class="guia-cercania"></p>
+      <span id="nav-distancia" class="nav-distancia">— m</span>
+      <button id="btn-nav-cerrar" class="btn-mini" type="button" aria-label="Salir de la navegación">✕</button>
+    </section>
+
+    <section id="nav-bar" class="nav-bar oculto" aria-label="Resumen del viaje">
+      <div class="nav-eta">
+        <span class="nav-eta-label">Llegas a</span>
+        <b id="nav-eta">—</b>
       </div>
-      <div id="guia-bajada" class="guia-bajada oculto"></div>
-      <button id="btn-guiar-caminando" class="btn primario ancho oculto" type="button">🧭 Guíame caminando</button>
-      <div class="guia-controles">
-        <button id="btn-paso-anterior" class="btn secundario" type="button">← Anterior</button>
-        <button id="btn-paso-siguiente" class="btn primario" type="button">Siguiente →</button>
+      <div class="nav-metricas">
+        <b id="nav-duracion">— min</b>
+        <span id="nav-distancia-total">— km</span>
       </div>
-      <details class="guia-detalle-pasos">
-        <summary>Ver todos los pasos</summary>
-        <ol id="guia-lista" class="guia-lista"></ol>
-      </details>
+      <span id="nav-via-pill" class="nav-via-pill">Ruta activa</span>
+      <button id="btn-nav-finalizar" class="btn-nav-fin" type="button">Finalizar</button>
     </section>
 
     <!-- ============ Modal de reporte rápido (FAB) =============== -->
@@ -285,35 +293,6 @@
         <input id="txt-reporte" class="entrada" type="text" maxlength="280" placeholder="Nota breve (opcional)" />
       </div>
     </div>
-
-    <!-- ============ Modo caminata con brújula (móvil) ============ -->
-    <section id="caminata" class="caminata oculto" aria-label="Guía de caminata con brújula" aria-live="polite">
-      <div class="cam-cab">
-        <span id="cam-titulo" class="cam-titulo">Caminando a la parada</span>
-        <button id="btn-cerrar-caminata" class="btn-mini" type="button">Salir</button>
-      </div>
-      <div class="cam-brujula" id="cam-brujula">
-        <div class="cam-aro" aria-hidden="true">
-          <span class="cam-norte">N</span>
-          <span class="cam-este">E</span>
-          <span class="cam-sur">S</span>
-          <span class="cam-oeste">O</span>
-        </div>
-        <div id="cam-flecha" class="cam-flecha" aria-hidden="true">⬆️</div>
-        <div id="cam-grados" class="cam-grados">—</div>
-      </div>
-      <div class="cam-principal">
-        <div id="cam-distancia" class="cam-distancia">— m</div>
-        <div id="cam-instruccion" class="cam-instruccion">Buscando tu ubicación…</div>
-        <div id="cam-destino" class="cam-destino"></div>
-        <div id="cam-eta" class="cam-eta"></div>
-      </div>
-      <div class="cam-acciones">
-        <button id="btn-cam-llegue" class="btn primario ancho" type="button">✅ Ya estoy aquí</button>
-        <button id="btn-cam-centrar" class="btn secundario ancho" type="button">🗺️ Ver en el mapa</button>
-      </div>
-      <p class="cam-nota" id="cam-nota">Sostén el teléfono plano y gira sobre ti para orientar la flecha.</p>
-    </section>
 
     <div id="toast" class="toast oculto"></div>
 
@@ -357,6 +336,6 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="config.js?v=20261102"></script>
   <script src="logger.js?v=20261108"></script>
-  <script src="app.js?v=20261108c"></script>
+  <script src="app.js?v=20261119a"></script>
 </body>
 </html>
