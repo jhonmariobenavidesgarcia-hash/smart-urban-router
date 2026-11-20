@@ -8,6 +8,48 @@ OpenStreetMap) y asistente conversacional propio (IA local, sin nube).
 > 📄 Ver [`CONTEXTO.md`](./CONTEXTO.md) para el resumen ejecutivo de
 > arquitectura, diagramas de flujo y contratos de la API.
 
+## ⚠️ Alcance real: DEMO universitaria (simulación)
+
+**TrazoGraph es una simulación académica, no un servicio de transporte en
+producción.** El despliegue público (`https://trazograph.netlify.app/app`) se
+debe presentar y evaluar como una demo funcional de un MVP.
+
+### Qué es simulado (no lo trates como dato real)
+
+- **Red y catastro:** el grafo, paradas, líneas, POIs y tiempos son datos de
+  ejemplo generados para Maracaibo (`scripts/generar_demo_maracaibo.py`), no
+  una ingesta GTFS ni información oficial de la Alcaldía o de las empresas.
+- **Tiempos y tarifas:** son estimaciones heurísticas calculadas en el cliente;
+  no representan frecuencias, congestión real ni precios vigentes.
+- **Asistente y capa social:** responden con reglas locales; los reportes,
+  apoyos y reputación son datos de prueba sin autenticación de personas.
+- **Backend de la demo:** la GUI apunta hoy a un túnel efímero de Cloudflare
+  configurado en `gui/static/config.js`. Si la PC o el proceso que lo abre se
+  apaga, la app lo avisa y deja de ofrecer rutas: **no hay rutas falsas ni
+  respuestas "mock"**. Para un servicio permanente haría falta el despliegue
+  real descrito en [`DEPLOY.md`](./DEPLOY.md).
+
+### Reglas explícitas del MVP
+
+- **Máximo 600 m a pie.** La app no propone caminatas largas (p. ej. 6,1 km /
+  1 h 21 min) ni autoasigna una parada a 1,9 km. Si no hay parada a 600 m del
+  punto real, se pide otro punto; el botón «A pie» se deshabilita con aviso.
+- **Caminata calle por calle o nada.** Si el enrutador vial no devuelve
+  geometría real, se muestra el aviso en el panel y no se dibuja una recta de
+  dos puntos sobre casas y cuadras.
+- **Sin datos inventados.** No se muestran `0 m`, ni tarjetas de una ruta
+  anterior pegadas al cambiar de origen/destino.
+- **`/health` honesto.** Con el servicio arrancado, comprueba PostgreSQL con
+  `SELECT 1`; si la BD no responde devuelve `503`. Un `200` significa que la
+  API **y** su base están vivas.
+- **Reportes con caducidad real.** El peso añadido por un evento (tranca,
+  palo de agua, etc.) vuelve a su valor base cuando el reporte expira; votos y
+  apoyos usan incrementos atómicos y deduplicación en memoria por votante
+  identificado (sin migraciones; en producción requiere tablas con `UNIQUE`).
+
+Para los detalles del diagnóstico (qué funciona, qué no y qué queda pendiente
+para producción), ver `INFORME_SEGURIDAD.md` y el acta de auditoría de BD.
+
 ## Estructura del proyecto
 
 ```
@@ -108,7 +150,13 @@ cd infra; docker compose up -d; cd ..
 
 ## Qué hace la interfaz
 
-- **Mapa** (Leaflet + OSM) con paradas, tramos, líneas y zonas de cuidado.
+- **Mapa** (Leaflet + OSM) con paradas individuales (sin globos de clúster que
+  parecen paradas duplicadas), tramos con geometría vial verificada y zonas de
+  cuidado **ocultas por defecto**: se activan con el perfil 🛡️ Más Segura o con
+  el interruptor *Mostrar zonas en el mapa*. Las rectas esquemáticas de 2
+  vértices del solver (que cruzaban cuadras y la orilla del lago) **no se
+  dibujan en la red de fondo**; solo se traza geometría calle por calle cuando
+  se calcula una ruta.
 - **Inicio en una sola acción**: al pulsar **Usar mi ubicación** aparece la
   parada más cercana con su distancia, tiempo a pie y líneas. La acción
   principal se adapta: “✅ Estoy en esta parada” si estás cerca o
@@ -160,8 +208,10 @@ cd infra; docker compose up -d; cd ..
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-150 tests corren **sin Postgres real**: se inyecta un grafo en
+157 tests corren **sin Postgres real**: se inyecta un grafo en
 `api.state.graph_cache` y se mockean las capas `database` cuando hace falta.
+Ningún test ejercita PostgreSQL/PostGIS de verdad; ver el hallazgo D-23 del
+acta de auditoría antes de prometer soporte a producción.
 
 ## Seguridad
 

@@ -129,6 +129,12 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 }
 .chip.pico { background: var(--ambar); border-color: var(--ambar); color: #241a00; font-weight: 700; }
 .chip.reportes { background: var(--peligro); border-color: var(--peligro); color: #fff; font-weight: 700; }
+/* Etiqueta permanente de alcance: la app es una simulación, no un servicio real. */
+.chip.chip-demo {
+  background: color-mix(in srgb, var(--primario) 18%, var(--glass));
+  border-color: var(--primario); color: var(--texto); font-weight: 700;
+  cursor: help;
+}
 /* GPS de escritorio / red: deja claro que el punto es estimado. */
 .chip.chip-aproximado {
   background: color-mix(in srgb, var(--ambar) 22%, var(--glass));
@@ -346,6 +352,15 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 .riesgo-badge.n1, .riesgo-badge.n2 { background: color-mix(in srgb, var(--primario) 25%, transparent); color: var(--primario); }
 .riesgo-badge.n3 { background: color-mix(in srgb, var(--ambar) 25%, transparent); color: var(--ambar); }
 .riesgo-badge.n4, .riesgo-badge.n5 { background: color-mix(in srgb, var(--peligro) 25%, transparent); color: var(--peligro); }
+
+/* Interruptor explícito de zonas de precaución: el mapa no las muestra
+   salvo que el usuario lo pida o elija el perfil "Más segura". */
+.opcion-check {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 6px 0 2px; font-size: .8rem; color: var(--texto);
+  cursor: pointer;
+}
+.opcion-check input { accent-color: var(--primario); width: 16px; height: 16px; }
 
 /* ==================== Solicitudes y mapa de calor ===================== */
 .calor-controles {
@@ -657,6 +672,11 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   transition: border-color .18s, background .18s, transform .18s;
 }
 .modo-opcion:hover { transform: translateY(-1px); border-color: var(--primario); }
+/* Caminata por encima del umbral: se deshabilita y se explica por qué. */
+.modo-opcion:disabled {
+  opacity: .48; cursor: not-allowed; transform: none;
+  border-color: var(--borde); box-shadow: none;
+}
 .modo-opcion.activo {
   border-color: var(--primario);
   background: color-mix(in srgb, var(--primario) 15%, var(--tarjeta-2));

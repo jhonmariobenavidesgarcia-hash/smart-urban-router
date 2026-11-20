@@ -7,6 +7,15 @@
 **Autorización:** revisión sobre un proyecto propio, en entorno local. No se probaron servicios de terceros ni se ejecutaron ataques de denegación de servicio.
 
 > **Aviso:** este documento describe debilidades reales del prototipo. Debe tratarse como material interno hasta aplicar las correcciones. No incluye credenciales reales: cualquier valor sensible aparece redactado.
+>
+> **Actualización de alcance (19 nov 2026):** el sistema desplegado es una
+> **demo universitaria con datos simulados**; el backend público es un túnel
+> efímero de Cloudflare, no Railway (antes se decía lo contrario). Se han
+> corregido tres fallos que hacían que la app mintiera o fuera especialmente
+> frágil: límite de caminata de 600 m en la GUI, `/health` con `SELECT 1` y
+> fallo rápido del engine, y reversión de pesos expirados + escrituras
+> atómicas/idempotentes en la capa social. El resto de hallazgos siguen
+> abiertos; ver `README.md` para el alcance completo de la demo.
 
 ---
 
@@ -109,7 +118,7 @@ async def actualizar_trafico(payload: ActualizarTraficoRequest, ...):
     await graph_cache.set(grafo_actualizado)
 ```
 
-La GUI pública apunta a un backend real de Railway (`gui/static/config.js`, línea 27), por lo que **si el servicio está desplegado, estos endpoints son alcanzables desde Internet**.
+La GUI pública apunta al backend configurado en `gui/static/config.js` (hoy, un túnel público efímero de Cloudflare; el plan de producción es Railway), por lo que **mientras ese túnel esté activo estos endpoints son alcanzables desde Internet**.
 
 #### Impacto
 
@@ -585,7 +594,7 @@ No todo es deuda; estos puntos reducen el riesgo y deben mantenerse:
 | `gui/static/index.html` | S-02: Pase Libre íntegramente cliente; S-07: CDN sin SRI |
 | `gui/static/app.html` | S-07: Leaflet/MarkerCluster sin `integrity`; `onclick` inline |
 | `gui/static/app.js` | S-07: handlers inline; escapado correcto en la mayoría de rutas |
-| `gui/static/config.js` | Backend público de Railway hardcodeado |
+| `gui/static/config.js` | Backend público de la demo (túnel Cloudflare) hardcodeado; antes se documentó como Railway |
 | `config/settings.py` | S-03, S-05: secretos y CORS por defecto |
 | `.env` / `.env.example` | S-03: credenciales reales vs. marcadores |
 | `netlify.toml` | S-07: cabeceras incompletas |

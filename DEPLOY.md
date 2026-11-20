@@ -1,10 +1,35 @@
-# DEPLOY.md — Despliegue de TrazoGraph (Supabase + Railway + Netlify)
+# DEPLOY.md — Despliegue de TrazoGraph (Supabase + Render + Netlify)
 
 Guía paso a paso para publicar el sistema completo. Orden recomendado:
-**1) Base de datos → 2) GitHub → 3) Backend (Railway) → 4) Frontend (Netlify)**.
+**1) Base de datos → 2) GitHub → 3) Backend (Render) → 4) Frontend (Netlify)**.
 
-> El proyecto ya trae los archivos de despliegue: `netlify.toml`, `railway.json`,
-> `Procfile`, `.python-version`. El `.env` **no** se sube (está en `.gitignore`).
+> El proyecto ya trae los archivos de despliegue: `netlify.toml`, `render.yaml`,
+> `railway.json`, `Procfile`, `.python-version`. El `.env` **no** se sube (está en
+> `.gitignore`). Railway se descartó: el trial expiró y no permite desplegar.
+
+## Estado actual del despliegue (importante)
+
+- **Frontend:** publicado en Netlify en `https://trazograph.netlify.app/app`
+  (usa `/app`, sin barra final). Es una **demo**: incluye el chip
+  «🧪 Modo demo · datos simulados» y los datos del catastro son de ejemplo.
+- **Backend:** alojado en **Render** (fuera de la PC del usuario), plan free,
+  servicio `trazograph-api` → `https://trazograph-api.onrender.com`. La GUI de
+  Netlify apunta a esa URL desde `gui/static/config.js`. `DATABASE_URL` está
+  configurada como **secreto** en Render (nunca se sube al repo) y
+  `CORS_ORIGINS=https://trazograph.netlify.app`. `/health` devuelve
+  `{"status":"ok"}` comprobando la BD con `SELECT 1`.
+  - El plan free **duerme** el servicio tras ~15 min sin tráfico: la primera
+    petición puede tardar 30-60 s en despertar. No es una caída.
+  - No se usa Cloudflared ni ningún túnel en la PC: nada depende de que la PC
+    esté encendida. El servidor de Render **no gasta tokens de IA**.
+- **Monitorización:** `GET /health` comprueba la BD (`SELECT 1`). Si falla,
+  devuelve `503`; antes devolvía `ok` incluso sin base de datos.
+- **Límites de la demo:** sin autenticación/RBAC, sin GTFS real, sin migraciones
+  automáticas en el arranque, sin re-sembrado oficial y sin tests sobre
+  PostgreSQL real. **No usar para decisiones de viaje reales.**
+
+Las secciones siguientes describen **cómo se debería desplegar** la versión
+completa; son el paso pendiente para pasar de demo a producción.
 
 ---
 
@@ -48,24 +73,26 @@ git push -u origin main
 
 ---
 
-## 3) Backend — Railway
+## 3) Backend — Render (plan free)
 
-1. **New Project → Deploy from GitHub repo** y elige `trazograph`.
-2. Railway detecta Python (Nixpacks) con `Procfile` + `.python-version`.
-   No toques comandos: `railway.json` define el arranque y el healthcheck.
-3. En **Variables** del servicio:
+1. Instala la GitHub App de Render en el repo (solo `smart-urban-router`).
+2. **New → Web Service** → elige `jhonmariobenavidesgarcia-hash/smart-urban-router`,
+   rama `main`. Render detecta Python desde `render.yaml`:
+   - Build: `pip install --upgrade pip && pip install -r requirements.txt`
+   - Start: `uvicorn api.main:app --host 0.0.0.0 --port $PORT`
+   - Health check: `/health`, región `virginia`, plan `free`.
+3. En **Environment** del servicio:
    | Variable | Valor |
    |----------|-------|
-   | `DATABASE_URL` | cadena de Supabase con `?ssl=require` |
-   | `CORS_ORIGINS` | `https://TU-SITIO.netlify.app` |
-   | `CORS_ALLOW_CREDENTIALS` | `false` |
-   | `NODO_CERCANO_RADIO_METROS` | `500.0` |
-4. En **Settings → Networking → Generate Domain**: obtén la URL pública.
-   Puedes añadir un dominio `trazograph-api.up.railway.app` o similar.
-5. Verifica: `https://TU-API.up.railway.app/health` → `{"status":"ok"}`.
+   | `DATABASE_URL` | cadena de Supabase con `?ssl=require` (**secreto**) |
+   | `CORS_ORIGINS` | `https://trazograph.netlify.app` |
+   | `LOG_LEVEL` | `INFO` |
+4. Render asigna la URL `https://trazograph-api.onrender.com`.
+5. Verifica: `https://trazograph-api.onrender.com/health` → `{"status":"ok"}`.
 
-> Nota: el arranque carga el grafo desde Supabase; si `DATABASE_URL` está mal,
-> el healthcheck falla y Railway reinicia. Aplica las migraciones **antes**.
+> Nota: `/health` comprueba la BD; si `DATABASE_URL` está mal devuelve `503`.
+> Aplica las migraciones **antes** de desplegar. Para apagar el servicio y
+> dejar de consumir recursos del host, usa **Suspend** en el panel de Render.
 
 ---
 
@@ -79,14 +106,16 @@ git push -u origin main
 3. **Deploy**. No hace falta configurar ninguna variable de entorno.
 4. Abre `https://TU-SITIO.netlify.app` → **portada** (`index.html`). El botón
    *“Probar TrazoGraph”* abre la aplicación (`app.html`, mapa + asistente 💬).
-   Ambos viven en el mismo sitio; la app consulta el backend de Railway.
+   Ambos viven en el mismo sitio; la app consulta el backend indicado en
+   `config.js` (Render, `https://trazograph-api.onrender.com`).
 
 > Si Netlify ya tiene guardado un **Base directory** o **Build command** en la
 > UI, bórralos: los valores previos de la UI pueden chocar con `netlify.toml`.
 
 > La URL del backend se resuelve en **runtime** dentro de
-> `gui/static/config.js`: usa Railway cuando la GUI no se sirve desde local o
-> LAN. Para apuntar a otro backend, edita ese archivo y vuelve a desplegar.
+> `gui/static/config.js`: en hosts locales/LAN usa el mismo origen; en Netlify
+> apunta a `https://trazograph-api.onrender.com`. Para cambiar de backend,
+> edita ese archivo y vuelve a desplegar.
 
 > **Pase Libre (demo):** el módulo de pases de 30 días vive en la portada
 > (`gui/static/index.html`) y se genera en el navegador (clave + QR guardados
@@ -97,17 +126,18 @@ git push -u origin main
 
 ## 5) Verificación end-to-end
 
-1. `GET https://TU-API.up.railway.app/health` → ok.
-2. `GET https://TU-API.up.railway.app/nodos` → lista con datos (64+ en el demo).
-3. En Netlify: toca el mapa, calcula una ruta, prueba una parada intermedia y
-   pregunta en el chat "¿cuánto cuesta el pasaje?".
-4. `POST https://TU-API.up.railway.app/asistente` con `{"texto":"hola"}` → `intencion: saludo`.
+1. `GET https://trazograph-api.onrender.com/health` → `{"status":"ok"}` (si el
+   plan free está dormido, la primera llamada tarda ~30-60 s).
+2. `GET https://trazograph-api.onrender.com/nodos` → 64 nodos del demo.
+3. `GET .../tramos`, `/lineas`, `/estado-red` → datos del catastro simulado.
+4. En Netlify `https://trazograph.netlify.app/app`: toca el mapa, calcula una
+   ruta, prueba una parada intermedia y pregunta "¿cuánto cuesta el pasaje?".
 
 ---
 
 ## 6) Registro de fallas (logs)
 
-### Backend (Railway)
+### Backend (Render)
 
 Cada petición HTTP deja una línea en los logs con `request_id`, método, ruta,
 query, estado, duración y cliente:
@@ -116,7 +146,8 @@ query, estado, duración y cliente:
 2026-11-08T18:47:02-0400 INFO trazograph.api peticion id=web_mw8fa8lm_ux6l metodo=GET ruta=/nodos-cercanos query=lat=10.641&lon=-71.6065&radio_metros=1200&limite=12 estado=200 duracion_ms=807.7 cliente=127.0.0.1
 ```
 
-- Ver los logs en vivo: `railway logs` (o Railway → servicio `api` → Logs).
+- Ver los logs en vivo: Render → servicio `trazograph-api` → **Logs**
+  (o `render logs srv-dbvr9frm8hqs738opj60` con la CLI de Render).
 - Los errores 5xx incluyen la traza completa (`error_no_controlado`) y el
   `request_id` también se devuelve en la cabecera `X-Request-ID` y en el JSON
   `{"detail": "...", "request_id": "..."}`.
@@ -132,7 +163,7 @@ solicitudes de GPS, errores de JavaScript y promesas rechazadas. Los últimos
 - En la consola: `trazograph.logs()`, `trazograph.descargar()`,
   `trazograph.copiar()`, `trazograph.limpiar()`.
 - El `id` de cada petición del navegador coincide con el `id=` del log de
-  Railway, así se puede cruzar un fallo del cliente con el servidor.
+  Render, así se puede cruzar un fallo del cliente con el servidor.
 
 ---
 
@@ -140,9 +171,9 @@ solicitudes de GPS, errores de JavaScript y promesas rechazadas. Los últimos
 
 | Síntoma | Causa / solución |
 |---------|------------------|
-| Railway reinicia en bucle | `DATABASE_URL` incorrecta o sin migraciones aplicadas |
+| Render se reinicia en bucle | `DATABASE_URL` incorrecta o sin migraciones aplicadas |
 | Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio de Netlify (sin `/` final) |
-| La GUI en Netlify apunta a `localhost` | `gui/static/config.js` no resolvió el host; verifica ese archivo (fuera de local/LAN debe apuntar a Railway) |
+| La GUI en Netlify apunta a `localhost` | `gui/static/config.js` no resolvió el host; verifica ese archivo (fuera de local/LAN debe apuntar a Render) |
 | `prepared statement` / pooler | Usa puerto 5432 (Session) o 6543 (Transaction); ambos soportados |
 | `CREATE EXTENSION postgis` denegado | Habilítala desde el panel de Supabase (Database → Extensions) |
 | “Usar mi ubicación” no hace nada desde el teléfono | El navegador solo permite GPS en HTTPS o `localhost`. Abre `https://trazograph.netlify.app`, no `http://IP:8000` |

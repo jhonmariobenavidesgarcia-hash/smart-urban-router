@@ -80,6 +80,8 @@ async def test_reportar_evento_afecta_el_grafo(monkeypatch) -> None:
     monkeypatch.setattr(
         social_router, "aplicar_reporte_a_tramos", AsyncMock(return_value=4)
     )
+    reversion = AsyncMock(return_value=0)
+    monkeypatch.setattr(social_router, "revertir_pesos_expirados", reversion)
     recarga = AsyncMock(return_value={1: []})
     monkeypatch.setattr(social_router, "cargar_grafo_desde_bd", recarga)
     set_grafo = AsyncMock()
@@ -102,6 +104,7 @@ async def test_reportar_evento_afecta_el_grafo(monkeypatch) -> None:
     cuerpo = respuesta.json()
     assert cuerpo["tramos_afectados"] == 4
     assert cuerpo["grafo_recargado"] is True
+    reversion.assert_awaited_once()
     recarga.assert_awaited_once()
     set_grafo.assert_awaited_once()
 
@@ -135,6 +138,9 @@ async def test_feed_cerca(monkeypatch) -> None:
         }
     ]
     monkeypatch.setattr(social_router, "feed_cerca", AsyncMock(return_value=filas))
+    monkeypatch.setattr(
+        social_router, "revertir_pesos_expirados", AsyncMock(return_value=0)
+    )
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         respuesta = await client.get("/feed-cerca?lat=10.64&lon=-71.60&radio_km=3")

@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database.orm_models import (
     NodoFlexible,
     ReporteComunitario,
+    ReporteTrafico,
     SolicitudParada,
     Tramo,
     UsuarioSocial,
@@ -54,6 +55,26 @@ def _reputacion(confirmados: int, totales: int) -> float:
     if totales <= 0:
         return 0.0
     return round(confirmados / totales, 3)
+
+
+# Control de duplicados SIN migraciones: la demo no tiene tabla de votos ni
+# autenticación. Guardamos en memoria quién ya votó/apoyó cada objetivo para
+# que un doble clic (o un reintento del cliente) no infle confianza ni apoyos.
+# Se reinicia con el proceso; para producción haría falta una tabla con
+# UNIQUE(votante_id, objetivo_id) y una FK real de identidad.
+_votos_registrados: set[tuple[str, int, int]] = set()
+
+
+def _ya_registro(accion: str, objetivo_id: int, votante_id: int | None) -> bool:
+    """True si ese votante ya registró esa acción. Votantes anónimos no se
+    deduplican: no hay con qué distinguir a dos personas distintas."""
+    if votante_id is None:
+        return False
+    clave = (accion, int(objetivo_id), int(votante_id))
+    if clave in _votos_registrados:
+        return True
+    _votos_registrados.add(clave)
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -277,32 +298,57 @@ async def confirmar_reporte(
     session: AsyncSession,
     reporte_id: int,
     es_valido: bool,
+    votante_id: int | None = None,
 ) -> dict:
-    """Valida o desmiente un reporte y ajusta la reputación del autor."""
+    """Valida o desmiente un reporte y ajusta la reputación del autor.
+
+    Los incrementos son `UPDATE ... SET x = x + 1` (atómicos en BD) y el mismo
+    votante no puede contar dos veces mientras el proceso siga vivo.
+    """
     reporte = await session.get(ReporteComunitario, reporte_id)
     if reporte is None:
         raise ValueError(f"El reporte {reporte_id} no existe.")
 
-    if es_valido:
-        reporte.votos_positivos += 1
-        reporte.confiabilidad_score += 1.0
-    else:
-        reporte.votos_negativos += 1
-        reporte.confiabilidad_score -= 1.5
+    duplicado = _ya_registro("confirmar", reporte_id, votante_id)
+    if not duplicado:
+        if es_valido:
+            valores = {
+                "votos_positivos": ReporteComunitario.votos_positivos + 1,
+                "confiabilidad_score": ReporteComunitario.confiabilidad_score + 1.0,
+            }
+        else:
+            valores = {
+                "votos_negativos": ReporteComunitario.votos_negativos + 1,
+                "confiabilidad_score": ReporteComunitario.confiabilidad_score - 1.5,
+            }
+        await session.execute(
+            update(ReporteComunitario)
+            .where(ReporteComunitario.id == reporte_id)
+            .values(**valores)
+            .execution_options(synchronize_session="fetch")
+        )
 
-    if es_valido and reporte.usuario_id is not None:
-        usuario = await session.get(UsuarioSocial, reporte.usuario_id)
-        if usuario is not None:
-            usuario.reportes_confirmados += 1
-            usuario.reputacion = _reputacion(
-                usuario.reportes_confirmados, usuario.reportes_totales
+        if es_valido and reporte.usuario_id is not None:
+            await session.execute(
+                update(UsuarioSocial)
+                .where(UsuarioSocial.id == reporte.usuario_id)
+                .values(reportes_confirmados=UsuarioSocial.reportes_confirmados + 1)
+                .execution_options(synchronize_session="fetch")
             )
+            usuario = await session.get(UsuarioSocial, reporte.usuario_id)
+            if usuario is not None:
+                await session.refresh(usuario)
+                usuario.reputacion = _reputacion(
+                    usuario.reportes_confirmados, usuario.reportes_totales
+                )
 
+    await session.refresh(reporte)
     return {
         "id": reporte.id,
         "confiabilidad_score": reporte.confiabilidad_score,
         "votos_positivos": reporte.votos_positivos,
         "votos_negativos": reporte.votos_negativos,
+        "duplicado": duplicado,
     }
 
 
@@ -342,6 +388,84 @@ async def aplicar_reporte_a_tramos(
         .values(peso_dinamico=func.greatest(Tramo.peso_dinamico, float(factor)))
     )
     return int(resultado.rowcount or 0)
+
+
+async def revertir_pesos_expirados(
+    session: AsyncSession,
+    radio_metros: float = RADIO_AFECTACION_METROS,
+) -> int:
+    """Recalcula los pesos elevados por reportes que ya caducaron.
+
+    No añade columnas ni migraciones: reconstruye el valor esperado desde las
+    dos fuentes que escriben `tramos.peso_dinamico`:
+
+      * último `reportes_trafico.factor_velocidad` del tramo (o 1.0);
+      * máximo factor de los `reportes_comunitarios` todavía vigentes que
+        afectan al tramo (o 1.0).
+
+    Devuelve cuántos tramos se corrigieron para que el router recargue el
+    grafo en RAM. Sin esta función un reporte de "tranca" degradaba la vía
+    para siempre aunque el evento desapareciera del feed a los 120 min.
+    """
+    elevados = (
+        await session.execute(
+            select(Tramo.id, Tramo.peso_dinamico).where(Tramo.peso_dinamico > 1.0)
+        )
+    ).all()
+    if not elevados:
+        return 0
+
+    ids = [fila.id for fila in elevados]
+
+    # Base de tráfico: el factor más reciente registrado para cada tramo.
+    historial = (
+        await session.execute(
+            select(ReporteTrafico.tramo_id, ReporteTrafico.factor_velocidad)
+            .where(ReporteTrafico.tramo_id.in_(ids))
+            .order_by(ReporteTrafico.fecha_hora.desc())
+        )
+    ).all()
+    base: dict[int, float] = {}
+    for tramo_id, factor in historial:
+        base.setdefault(int(tramo_id), float(factor))
+
+    # Aporte social: solo reportes activos que sigan afectando al tramo.
+    aporte: dict[int, float] = {}
+    for tipo, factor in FACTOR_POR_TIPO.items():
+        if factor <= 1.0:
+            continue
+        filas = (
+            await session.execute(
+                select(Tramo.id)
+                .join(
+                    ReporteComunitario,
+                    func.ST_DWithin(
+                        func.Geography(Tramo.geom),
+                        func.Geography(ReporteComunitario.geom),
+                        radio_metros,
+                    ),
+                )
+                .where(ReporteComunitario.tipo_alerta == tipo)
+                .where(ReporteComunitario.expira_en > func.now())
+                .where(Tramo.id.in_(ids))
+            )
+        ).all()
+        for (tramo_id,) in filas:
+            clave = int(tramo_id)
+            aporte[clave] = max(aporte.get(clave, 1.0), float(factor))
+
+    corregidos = 0
+    for fila in elevados:
+        tramo_id = int(fila.id)
+        objetivo = max(base.get(tramo_id, 1.0), aporte.get(tramo_id, 1.0))
+        if float(fila.peso_dinamico) > objetivo + 1e-9:
+            await session.execute(
+                update(Tramo)
+                .where(Tramo.id == tramo_id)
+                .values(peso_dinamico=objetivo)
+            )
+            corregidos += 1
+    return corregidos
 
 
 # ---------------------------------------------------------------------------
@@ -603,13 +727,27 @@ async def apoyar_solicitud(
     solicitud_id: int,
     apoyos_objetivo: int = APOYOS_PARA_NACER,
     dias_objetivo: int = DIAS_PARA_NACER,
+    votante_id: int | None = None,
 ) -> dict | None:
-    """Suma un apoyo ciudadano a una solicitud; `None` si no existe."""
+    """Suma un apoyo ciudadano a una solicitud; `None` si no existe.
+
+    Incremento atómico en BD y un apoyo como máximo por votante identificado
+    mientras el proceso esté vivo (sin tablas nuevas).
+    """
     solicitud = await session.get(SolicitudParada, solicitud_id)
     if solicitud is None:
         return None
-    solicitud.apoyos += 1
-    await session.flush()
+
+    duplicado = _ya_registro("apoyar", solicitud_id, votante_id)
+    if not duplicado:
+        await session.execute(
+            update(SolicitudParada)
+            .where(SolicitudParada.id == solicitud_id)
+            .values(apoyos=SolicitudParada.apoyos + 1)
+            .execution_options(synchronize_session="fetch")
+        )
+        await session.refresh(solicitud)
+
     progreso = _evaluar_nacimiento(
         solicitud.apoyos, solicitud.creado_en, None, apoyos_objetivo, dias_objetivo
     )
@@ -618,6 +756,7 @@ async def apoyar_solicitud(
         "apoyos": solicitud.apoyos,
         "estado": solicitud.estado,
         **progreso,
+        "duplicado": duplicado,
     }
 
 
@@ -695,6 +834,27 @@ async def nacer_solicitud(
             "nombre": None,
         }
 
+    # Reclamo atómico: solo una petición puede pasar de PENDIENTE a APROBADA.
+    # Antes se comprobaba el estado y después se insertaba la parada, así que
+    # dos llamadas concurrentes podían crear dos nodos flexibles idénticos.
+    reclamada = await session.execute(
+        update(SolicitudParada)
+        .where(SolicitudParada.id == solicitud_id)
+        .where(SolicitudParada.estado == "PENDIENTE")
+        .values(estado="APROBADA")
+        .execution_options(synchronize_session="fetch")
+    )
+    if int(reclamada.rowcount or 0) == 0:
+        return {
+            **datos,
+            "estado": "APROBADA",
+            "nacida": False,
+            "motivo": "YA_PROCESADA",
+            "tipo_nacimiento": None,
+            "nodo_flexible_id": None,
+            "nombre": None,
+        }
+
     tipo = "RUTA"
     nodo_id = None
     nombre = None
@@ -710,7 +870,7 @@ async def nacer_solicitud(
         await session.flush()
         nodo_id = flexible.id
 
-    solicitud.estado = "APROBADA"
+    # El estado ya quedó APROBADA en el reclamo atómico de arriba.
     await session.flush()
 
     return {

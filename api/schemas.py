@@ -308,6 +308,8 @@ class ReporteFeedOut(BaseModel):
 class ConfirmarReporteRequest(BaseModel):
     reporte_id: int
     es_valido: bool
+    # Identidad opcional para deduplicar el voto en memoria (demo sin auth).
+    usuario_id: Optional[int] = None
 
 
 class ConfirmarReporteResponse(BaseModel):
@@ -315,6 +317,7 @@ class ConfirmarReporteResponse(BaseModel):
     confiabilidad_score: float
     votos_positivos: int
     votos_negativos: int
+    duplicado: bool = False
 
 
 class PerfilSocialOut(BaseModel):
@@ -384,6 +387,7 @@ class ApoyoSolicitudResponse(BaseModel):
     id: int
     apoyos: int
     estado: str
+    duplicado: bool = False
 
     apoyos_objetivo: int = 5
     dias_objetivo: int = 14

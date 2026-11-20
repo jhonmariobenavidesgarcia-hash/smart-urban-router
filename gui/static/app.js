@@ -14,6 +14,10 @@
 // Base de la API: mismo origen por defecto; en producción (Netlify) se define
 // window.TRAZAGRAPH_API_BASE desde config.js para apuntar al backend en Railway.
 const API = (window.TRAZAGRAPH_API_BASE || "").replace(/\/+$/, "");
+// Regla de negocio del MVP: NUNCA se ofrece caminar más de 600 m hasta una
+// parada, ni una ruta peatonal alternativa más larga que eso. Por encima se
+// pide otro punto: no se propone "6,1 km / 1 h 21 min a pie" como si nada.
+const LIMITE_CAMINATA_PARADA = 600;
 const RADIO_PARADAS_CERCANAS = 1200;
 const RADIO_LUGARES = 4000;
 const RADIO_FEED_KM = 3;
@@ -89,6 +93,9 @@ const ICONOS_LUGAR = {
 const estado = {
   nodos: [], tramos: [], lineas: [], flexibles: [], zonas: [], lineasPorNodo: new Map(),
   focosCalor: [], calorVisible: false,
+  // Las zonas de precaución son informativas por defecto; solo se dibujan en
+  // el mapa si el usuario lo pide o elige el perfil "Más segura".
+  zonasVisibles: false,
   origen: null, destino: null, waypoints: [],
   // Punto real elegido en el mapa o en el buscador. La parada del solver es
   // `origen`; desde aquí se traza la caminata inicial por calles reales.
@@ -102,6 +109,9 @@ const estado = {
   ubicacionFijadaManual: false, modoSeleccion: null, modoColocarOrigen: false,
   perfil: "rapida", ruta: null, modoViaje: "bus", rutaBus: null, rutaPie: null,
   reintentandoPie: false,
+  // Texto del aviso peatonal: se guarda en el estado para que sobreviva a
+  // pintaRuta(), que reemplaza el innerHTML de #advertencias.
+  avisoPie: null,
   geometriasViales: { activa: false, final: null },
   // Avisos de enrutamiento de la ÚLTIMA ruta calculada (no se arrastran).
   avisosEnrutamiento: [],
@@ -1184,6 +1194,42 @@ function distanciaLugarParada(lugar, parada) {
   return distanciaMetros(lugar.lat, lugar.lon, parada.lat, parada.lon);
 }
 
+/** Regla de acceso a la parada: solo se ofrece caminar distancias razonables. */
+function caminataEsRazonable(metros) {
+  const m = Number(metros);
+  return Number.isFinite(m) && m >= 0 && m <= LIMITE_CAMINATA_PARADA;
+}
+
+/** Distancia del punto real del usuario a una parada (Infinity si falta algo). */
+function distanciaHastaParada(parada, ref) {
+  if (!parada || !ref) return Infinity;
+  return distanciaMetros(ref.lat, ref.lon, parada.lat, parada.lon);
+}
+
+function paradaEsCaminable(parada, ref) {
+  return caminataEsRazonable(distanciaHastaParada(parada, ref));
+}
+
+/** Distancia de la alternativa "A pie" de la ruta ya calculada. */
+function distanciaPeatonalPropuesta() {
+  const tramoPie = estado.rutaPie?.tramos_ruta?.[0];
+  if (tramoPie) return distanciaTramo(tramoPie);
+  if (!estado.origen || !estado.destino) return Infinity;
+  const inicio = estado.origenPunto
+    ? [estado.origenPunto.lat, estado.origenPunto.lon]
+    : [estado.origen.lat, estado.origen.lon];
+  return distanciaMetros(inicio[0], inicio[1], estado.destino.lat, estado.destino.lon);
+}
+
+function rutaPieDisponible() {
+  return caminataEsRazonable(distanciaPeatonalPropuesta());
+}
+
+function avisoDistanciaPie() {
+  return `La caminata supera ${formatearDistancia(LIMITE_CAMINATA_PARADA)}: ` +
+    "no ofrecemos el modo a pie. Elige otra parada u otro punto de subida.";
+}
+
 function distanciaInicialEsActual(geo) {
   const origen = estado.origen;
   const punto = estado.origenPunto;
@@ -1406,14 +1452,15 @@ const capaRiesgo = L.layerGroup().addTo(mapa);
 mapa.createPane("calor");
 mapa.getPane("calor").style.zIndex = 350;
 const capaCalor = L.layerGroup();
-const capaZonas = L.layerGroup().addTo(mapa);
-const capaNodos = L.markerClusterGroup({
-  maxClusterRadius: 55,
-  showCoverageOnHover: false,
-  spiderfyOnMaxZoom: true,
-  disableClusteringAtZoom: 16,
-  removeOutsideVisibleBounds: true,
-}).addTo(mapa);
+// Las zonas de precaución NO se añaden al mapa por defecto: solo se muestran
+// cuando el usuario activa el perfil "Más segura" o el interruptor explícito.
+// Antes siempre estaban visibles y un polígono rectangular tapaba calles y
+// la orilla del lago sin que nadie lo hubiera pedido.
+const capaZonas = L.layerGroup();
+// Se eliminó markerClusterGroup: sus globos verdes con el número de paradas
+// ("2", "2") se confundían con dos nodos duplicados. Con 64 paradas basta con
+// marcadores individuales: cada uno muestra su nombre y sus líneas al abrirlo.
+const capaNodos = L.layerGroup().addTo(mapa);
 const capaFlexibles = L.layerGroup().addTo(mapa);
 const capaFeed = L.layerGroup().addTo(mapa);
 const capaRuta = L.layerGroup({ pane: "rutaActiva" }).addTo(mapa);
@@ -1585,6 +1632,12 @@ function dibujarRed() {
 
   for (const t of estado.tramos) {
     if (!t.coords || t.coords.length < 2) continue;
+    // Las aristas del solver son LINESTRING de 2 vértices: rectas entre
+    // paradas que atraviesan cuadras y la orilla del lago (p. ej. el salto
+    // Vereda del Lago → Centro). No son calles: se excluyen de la red de fondo.
+    // Solo se dibuja geometría vial verificada, que es la que usa la ruta
+    // calculada; así no se pinta ninguna diagonal falsa sobre el mapa.
+    if (!esGeometriaReal({ coords: t.coords })) continue;
     // Las aristas PIE del solver son rectas esquemáticas entre nodos: dibujarlas
     // hace que parezca que la ruta a pie corta cuadras. Solo se pinta la red de
     // buses; la caminata real se dibuja en capaRuta con geometría de OSM.
@@ -1665,6 +1718,8 @@ function pintarZonas() {
       `<b>${escapar(z.nombre)}</b><br><small>${escapar(z.tipo_riesgo)} · riesgo ${z.nivel_peligro}/5</small>`
     );
   }
+  // El listado sigue siendo informativo aunque el mapa esté limpio.
+  aplicarVisibilidadZonas();
   const lista = $("zonas-lista");
   lista.innerHTML = estado.zonas.length
     ? estado.zonas.map((z) => `
@@ -1676,6 +1731,20 @@ function pintarZonas() {
           <div class="meta">${escapar(z.tipo_riesgo)}</div>
         </div>`).join("")
     : `<p class="pista">No hay zonas de cuidado registradas.</p>`;
+}
+
+/** Las zonas de riesgo no se imponen sobre el mapa: solo se añaden a la capa
+ *  cuando el perfil es "segura" o el usuario marca el interruptor. Así el
+ *  rectángulo rojo sobre Avenida Las Delicias / la orilla no tapa la vía
+ *  cuando no se está evaluando seguridad. */
+function aplicarVisibilidadZonas() {
+  const visible = Boolean(estado.zonasVisibles);
+  if (visible && !mapa.hasLayer(capaZonas)) capaZonas.addTo(mapa);
+  if (!visible && mapa.hasLayer(capaZonas)) mapa.removeLayer(capaZonas);
+  const chk = $("chk-zonas");
+  if (chk) chk.checked = visible;
+  const aviso = $("zonas-aviso");
+  if (aviso) aviso.classList.toggle("oculto", visible);
 }
 
 // ----------------------------------------------------------------- selección
@@ -1742,10 +1811,16 @@ function asignarPunto(para, nodo, opciones = {}) {
  */
 function elegirLugar(lugar, para) {
   if (!lugar) return;
-  const paradas = (lugar.paradas || []).filter(esRutable);
+  // El catálogo devuelve paradas hasta a varios km. Solo son utilizables las
+  // que quedan dentro del umbral de caminata del MVP (600 m desde el lugar).
+  const paradas = (lugar.paradas || [])
+    .filter(esRutable)
+    .filter((p) => paradaEsCaminable(p, lugar))
+    .sort((a, b) => distanciaLugarParada(lugar, a) - distanciaLugarParada(lugar, b));
   if (!paradas.length) {
     toast(
-      `No encontramos una parada registrada cerca de ${lugar.nombre}. Toca el mapa para buscar otra zona.`,
+      `No hay paradas a ${formatearDistancia(LIMITE_CAMINATA_PARADA)} de ${lugar.nombre}. ` +
+      "Elige otro lugar o toca el mapa para fijar un punto de subida.",
       6500,
       "error"
     );
@@ -2039,12 +2114,23 @@ function mostrarCercaCard(nodos, ref) {
     return;
   }
   const centro = ref || estado.miUbicacion || estado.ultimoClic;
-  const conDistancia = rutables.map((n) => ({
-    nodo: n,
-    distancia: centro
-      ? distanciaMetros(centro.lat, centro.lon, n.lat, n.lon)
-      : Number(n.distancia_metros) || Infinity,
-  })).sort((a, b) => a.distancia - b.distancia);
+  const conDistancia = rutables
+    .map((n) => ({
+      nodo: n,
+      distancia: centro
+        ? distanciaMetros(centro.lat, centro.lon, n.lat, n.lon)
+        : Number(n.distancia_metros) || Infinity,
+    }))
+    // Doble barrera: aunque la búsqueda trajera paradas lejanas, la tarjeta
+    // nunca invita a caminar más allá del umbral.
+    .filter(({ distancia }) => caminataEsRazonable(distancia))
+    .sort((a, b) => a.distancia - b.distancia);
+  if (!conDistancia.length) {
+    cont.classList.add("oculto");
+    cont.innerHTML = "";
+    estado.cercanos = [];
+    return;
+  }
   estado.cercanos = conDistancia.map(({ nodo }) => nodo);
   const principal = conDistancia[0];
   const lejos = principal.distancia > 250;
@@ -2181,9 +2267,14 @@ async function colocarOrigenEnMapa(lat, lon, opciones = {}) {
   actualizarChipUbicacion();
   try {
     const { nodos } = await buscarParadasCerca(lat, lon, 12);
-    const paradas = nodos.filter(esRutable);
+    const paradas = nodos.filter((n) => esRutable(n) && paradaEsCaminable(n, { lat, lon }));
     if (!paradas.length) {
-      toast("No hay paradas cerca de ese punto. Prueba en otra cuadra o escribe el nombre de la avenida.", 6000, "error");
+      toast(
+        `No hay paradas a ${formatearDistancia(LIMITE_CAMINATA_PARADA)} de ese punto. ` +
+        "Prueba en otra cuadra o escribe el nombre de la avenida.",
+        6000,
+        "error"
+      );
       return;
     }
     const punto = { lat, lon, nombre: opciones.nombre || "Punto elegido en el mapa" };
@@ -2777,6 +2868,7 @@ function pintaRuta(datos) {
     );
   }
   $("advertencias").innerHTML = bloques.join("");
+  renderAvisoPie();
 
   const pie = (datos.tramos_ruta || [])
     .filter((t) => t.modo === "PIE")
@@ -2902,11 +2994,18 @@ function pintarSelectorModos() {
   const minPie = tramoPie
     ? tiempoTotalRuta(estado.rutaPie)
     : distPie / VELOCIDAD_CAMINATA;
-  $("modo-pie-tiempo").textContent = minutos(minPie);
-  $("modo-pie-detalle").textContent =
-    `${formatearDistancia(distPie)}${tramoPie ? "" : " aprox."} · ${viaTramo(tramoPie || {}) || "por calles"}`;
+  // Nunca mostramos una alternativa peatonal larga como "6,1 km / 1 h 21 min":
+  // por encima del umbral el botón queda deshabilitado y se explica el motivo.
+  const piePermitida = rutaPieDisponible();
+  $("modo-pie-tiempo").textContent = piePermitida ? minutos(minPie) : "—";
+  $("modo-pie-detalle").textContent = piePermitida
+    ? `${formatearDistancia(distPie)}${tramoPie ? "" : " aprox."} · ${viaTramo(tramoPie || {}) || "por calles"}`
+    : `Máximo ${formatearDistancia(LIMITE_CAMINATA_PARADA)} a pie`;
 
   document.querySelectorAll(".modo-opcion").forEach((boton) => {
+    const esPie = boton.dataset.modo === "pie";
+    boton.disabled = esPie && !piePermitida;
+    if (esPie && !piePermitida) boton.title = avisoDistanciaPie();
     boton.classList.toggle("activo", boton.dataset.modo === estado.modoViaje);
   });
 }
@@ -2930,17 +3029,26 @@ function geometriaRespaldoBus(base) {
 /** Aviso inline (nunca un toast rojo que tape el mapa) y reintento en segundo
  *  plano si en ese momento no había red, servicio o geometría verificada. */
 function mostrarAvisoPie(texto) {
+  estado.avisoPie = texto;
+  renderAvisoPie();
+}
+
+/** Vuelve a inyectar el aviso después de que pintaRuta() limpie el contenedor. */
+function renderAvisoPie() {
   const cont = $("advertencias");
   if (!cont) return;
-  quitarAvisoPie();
+  const anterior = $("aviso-pie");
+  if (anterior) anterior.remove();
+  if (!estado.avisoPie) return;
   const div = document.createElement("div");
   div.id = "aviso-pie";
   div.className = "aviso aviso-suave";
-  div.textContent = `🚶 ${texto}`;
+  div.textContent = `🚶 ${estado.avisoPie}`;
   cont.prepend(div);
 }
 
 function quitarAvisoPie() {
+  estado.avisoPie = null;
   const aviso = $("aviso-pie");
   if (aviso) aviso.remove();
 }
@@ -2977,6 +3085,16 @@ async function prepararRutaPie() {
     ? [estado.origenPunto.lat, estado.origenPunto.lon]
     : [estado.origen.lat, estado.origen.lon];
   const recta = [inicio, [estado.destino.lat, estado.destino.lon]];
+  const distanciaRecta = distanciaMetros(
+    inicio[0], inicio[1], estado.destino.lat, estado.destino.lon
+  );
+  if (!caminataEsRazonable(distanciaRecta)) {
+    logAccion("peatonal.fuera_de_umbral", {
+      origen_id: estado.origen.id, destino_id: estado.destino.id,
+      metros: Math.round(distanciaRecta), limite_metros: LIMITE_CAMINATA_PARADA,
+    }, "error");
+    return null;
+  }
   const geo = await rutaPeatonal(recta, { respaldo: geometriaRespaldoBus(base) });
   // Si no hay geometría calle por calle no ofrecemos el modo a pie: dibujar
   // la recta del solver sería una ruta falsa sobre casas y cuadras.
@@ -2990,6 +3108,16 @@ async function prepararRutaPie() {
   const coords = geo.coords;
   const distancia = geo.distanciaMetros;
   const tiempo = geo.tiempoMin;
+  // La distancia de la geometría vial puede ser mayor que la recta: tampoco
+  // en ese caso ofrecemos una caminata por encima del umbral.
+  if (!caminataEsRazonable(distancia)) {
+    logAccion("peatonal.fuera_de_umbral", {
+      origen_id: estado.origen.id, destino_id: estado.destino.id,
+      metros: Math.round(distancia), limite_metros: LIMITE_CAMINATA_PARADA,
+      fuente: geo?.fuente || null,
+    }, "error");
+    return null;
+  }
 
   const ruta = {
     ...base,
@@ -3026,6 +3154,16 @@ async function seleccionarModo(modo, opciones = {}) {
   if (!opciones.forzar && modo === estado.modoViaje && estado.ruta) return estado.ruta;
 
   if (modo === "pie") {
+    if (!rutaPieDisponible()) {
+      mostrarAvisoPie(avisoDistanciaPie());
+      logAccion("peatonal.modo_fuera_de_umbral", {
+        origen_id: estado.origen?.id ?? null,
+        destino_id: estado.destino?.id ?? null,
+        metros: Math.round(distanciaPeatonalPropuesta()),
+        limite_metros: LIMITE_CAMINATA_PARADA,
+      }, "error");
+      return null;
+    }
     const ruta = await prepararRutaPie();
     if (!ruta) {
       // Sin geometría verificada conservamos la ruta en bus, avisamos en línea
@@ -3523,6 +3661,10 @@ function pausarNav() {
 async function cambiarModoNav() {
   if (!estado.rutaBus || !estado.nav.activa) return;
   const nuevo = estado.modoViaje === "bus" ? "pie" : "bus";
+  if (nuevo === "pie" && !rutaPieDisponible()) {
+    toast(avisoDistanciaPie(), 3200);
+    return;
+  }
   toast(nuevo === "pie" ? "Calculando ruta a pie…" : "Volviendo a la ruta en bus…", 2200);
   const ruta = await seleccionarModo(nuevo, { forzar: true, soloEstado: true, silent: true });
   // Si no hay geometría peatonal, seleccionarModo conserva el bus y avisa en
@@ -3904,6 +4046,9 @@ function cambiarPerfil(perfil) {
   $("perfil-rapida").classList.toggle("activo", perfil === "rapida");
   $("perfil-segura").classList.toggle("activo", perfil === "segura");
   $("perfil-segura").classList.toggle("peligroso", false);
+  // El perfil "Más segura" es el único que necesita ver las zonas de riesgo.
+  estado.zonasVisibles = perfil === "segura";
+  aplicarVisibilidadZonas();
   if (estado.origen && estado.destino) calcularRuta();
 }
 
@@ -4668,9 +4813,8 @@ async function enviarChat(texto) {
 }
 
 // --------------------------------------------------------- mi ubicación
-// Radios que se prueban en orden si no hay paradas cerca del usuario. Antes
-// la app se rendía a 1,2 km y parecía que "la ubicación no funcionaba".
-const RADIOS_BUSQUEDA_PARADAS = [RADIO_PARADAS_CERCANAS, 5000, 20000];
+// La búsqueda de paradas usa RADIO_PARADAS_CERCANAS y se filtra además por
+// LIMITE_CAMINATA_PARADA: nunca ampliamos a 5/20 km para proponer caminatas.
 
 function logAccion(accion, datos, nivel) {
   if (typeof window.trazographLog === "function") {
@@ -4779,13 +4923,18 @@ function mensajeErrorUbicacion(error) {
 }
 
 async function buscarParadasCerca(lat, lon, limite = 12) {
-  for (const radio of RADIOS_BUSQUEDA_PARADAS) {
-    const nodos = await pedirJson(
-      `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${radio}&limite=${limite}`
+  const radio = RADIO_PARADAS_CERCANAS;
+  const nodos = await pedirJson(
+    `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${radio}&limite=${limite}`
+  );
+  // El radio de la API es solo un filtro inicial: la distancia que manda es
+  // la recalculada aquí y jamás puede superar el umbral de caminata.
+  const caminables = (Array.isArray(nodos) ? nodos : [])
+    .filter((n) => esRutable(n) && distanciaMetros(lat, lon, n.lat, n.lon) <= LIMITE_CAMINATA_PARADA)
+    .sort((a, b) =>
+      distanciaMetros(lat, lon, a.lat, a.lon) - distanciaMetros(lat, lon, b.lat, b.lon)
     );
-    if (Array.isArray(nodos) && nodos.length) return { nodos, radio };
-  }
-  return { nodos: [], radio: RADIOS_BUSQUEDA_PARADAS[RADIOS_BUSQUEDA_PARADAS.length - 1] };
+  return { nodos: caminables, radio };
 }
 
 async function solicitarUbicacionParaAsistente(pregunta) {
@@ -4888,20 +5037,17 @@ async function activarMiUbicacion() {
 
     if (!estado.cercanos.length) {
       toast(
-        "No hay paradas utilizables en 20 km a la redonda. Toca el mapa o escribe el nombre de una parada.",
+        `No hay paradas a ${formatearDistancia(LIMITE_CAMINATA_PARADA)} de tu ubicación. ` +
+        "Toca el mapa o escribe el nombre de una parada.",
         8000,
         "error"
       );
     } else {
       const principal = estado.cercanos[0];
       const distancia = distanciaMetros(lat, lon, principal.lat, principal.lon);
-      const avisoRadio =
-        radio > RADIO_PARADAS_CERCANAS
-          ? ` (no había paradas a ${formatearDistancia(RADIO_PARADAS_CERCANAS)}; amplié la búsqueda)`
-          : "";
       toast(
-        `Parada más cercana: ${nombreBase(principal)}, a ${formatearDistancia(distancia)}.` +
-          `${avisoRadio} Toca “Estoy en esta parada” para usarla.`,
+        `Parada más cercana: ${nombreBase(principal)}, a ${formatearDistancia(distancia)}. ` +
+        "Toca “Estoy en esta parada” para usarla.",
         7000,
         "exito"
       );
@@ -4997,6 +5143,13 @@ $("btn-usar-centro").addEventListener("click", () => {
 $("btn-refrescar-feed").addEventListener("click", cargarFeed);
 const btnCalor = $("btn-calor");
 if (btnCalor) btnCalor.addEventListener("click", () => toggleCalor());
+const chkZonas = $("chk-zonas");
+if (chkZonas) {
+  chkZonas.addEventListener("change", () => {
+    estado.zonasVisibles = chkZonas.checked;
+    aplicarVisibilidadZonas();
+  });
+}
 $("btn-reportar").addEventListener("click", () => { cerrarMenu(); abrirModalReporte(); });
 $("btn-add-waypoint").addEventListener("click", activarModoWaypoint);
 $("btn-asistente").addEventListener("click", () => { cerrarMenu(); alternarChat(true); });
@@ -5107,6 +5260,8 @@ function resetResultadoRuta() {
   ocultarTarjetaRuta();
   document.querySelectorAll(".modo-opcion").forEach((boton) => {
     boton.classList.toggle("activo", boton.dataset.modo === "bus");
+    boton.disabled = false;
+    boton.removeAttribute("title");
   });
   actualizarFocoRuta();
   pintarPOIs();

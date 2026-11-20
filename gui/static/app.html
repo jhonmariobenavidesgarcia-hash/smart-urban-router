@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261119v3" />
+  <link rel="stylesheet" href="style.css?v=20261119v4" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -56,6 +56,7 @@
 
     <!-- ========================= Chips de estado ======================== -->
     <div id="chips" class="chips">
+      <span id="chip-demo" class="chip chip-demo" title="TrazoGraph es una simulación universitaria: grafo, tarifas y tiempos son datos demo de Maracaibo.">🧪 Modo demo · datos simulados</span>
       <span id="chip-nodos" class="chip">…</span>
       <span id="chip-ubicacion" class="chip oculto">📍 Ubicación lista</span>
       <span id="chip-pico" class="chip oculto">🔥 Hora pico</span>
@@ -252,6 +253,11 @@
           <button id="btn-solicitar-parada" class="btn secundario" type="button">📝 Solicitar parada</button>
         </div>
         <h3 class="subtitulo">Zonas de precaución</h3>
+        <label class="opcion-check">
+          <input type="checkbox" id="chk-zonas" />
+          Mostrar zonas en el mapa
+        </label>
+        <p id="zonas-aviso" class="pista">Ocultas por defecto: se activan con el perfil “Más segura” o con este interruptor.</p>
         <div id="zonas-lista" class="feed"></div>
         <h3 class="subtitulo">Mapa de calor ciudadano</h3>
         <div class="calor-controles">
@@ -366,8 +372,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <script src="config.js?v=20261102"></script>
+  <script src="config.js?v=20261120"></script>
   <script src="logger.js?v=20261108"></script>
-  <script src="app.js?v=20261119v3"></script>
+  <script src="app.js?v=20261119v4"></script>
 </body>
 </html>

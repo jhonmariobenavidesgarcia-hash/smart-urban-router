@@ -25,17 +25,27 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from api.routers import asistente, catastro, ia, nodos, rutas, social, trafico
 from api.state import graph_cache
 from config.settings import get_settings
-from database.connection import cargar_grafo_desde_bd, cerrar_conexiones
+from database.connection import (
+    AsyncSessionLocal,
+    cargar_grafo_desde_bd,
+    cerrar_conexiones,
+)
 
 logger = logging.getLogger("trazograph.api")
+
+# Solo se comprueba la BD en /health cuando el lifespan terminó de arrancar.
+# ASGITransport (tests) no ejecuta el lifespan; ahí se conserva el contrato
+# histórico {"status": "ok"} sin tocar PostgreSQL.
+_startup_ok = False
 
 
 def _configurar_logging(nivel: str) -> None:
@@ -64,10 +74,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Startup: carga el grafo completo (tabla `tramos`) a RAM una sola vez.
     Shutdown: cierra limpiamente el pool de conexiones a PostgreSQL.
     """
+    global _startup_ok
+    _startup_ok = False
     inicio = time.perf_counter()
     try:
         grafo_inicial = await cargar_grafo_desde_bd()
         await graph_cache.set(grafo_inicial)
+        _startup_ok = True
         logger.info(
             "startup grafo_cargado nodos=%d aristas=%d duracion_ms=%.1f",
             len(grafo_inicial),
@@ -80,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     yield
 
+    _startup_ok = False
     logger.info("shutdown cerrando_pool_bd")
     await cerrar_conexiones()
 
@@ -183,9 +197,27 @@ async def error_no_controlado(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def verificar_base_de_datos() -> bool:
+    """Comprobación real de PostgreSQL. Aislada para poder mockearla en tests."""
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("SELECT 1"))
+    return True
+
+
 @app.get("/health", tags=["health"])
-async def health_check() -> dict[str, str]:
-    """Endpoint de verificación de vida del servicio (para monitoreo/uptime)."""
+async def health_check(response: Response) -> dict[str, str]:
+    """Verificación de vida: el proceso responde **y** la BD sigue accesible.
+
+    En producción (lifespan ejecutado) un fallo de PostgreSQL devuelve 503 en
+    vez del engañoso `{"status":"ok"}`. La respuesta de éxito no cambia.
+    """
+    if _startup_ok:
+        try:
+            await verificar_base_de_datos()
+        except Exception:
+            logger.exception("health base_de_datos_no_disponible")
+            response.status_code = 503
+            return {"status": "error", "detail": "Base de datos no disponible"}
     return {"status": "ok"}
 
 

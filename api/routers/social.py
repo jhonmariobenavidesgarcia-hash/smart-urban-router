@@ -55,6 +55,7 @@ from database.social_repository import (
     obtener_o_crear_usuario,
     perfil_usuario,
     procesar_nacimientos,
+    revertir_pesos_expirados,
 )
 
 router = APIRouter(tags=["social"])
@@ -109,6 +110,10 @@ async def reportar_evento(
             detail=f"tipo_alerta inválido. Use uno de: {', '.join(TIPOS_ALERTA)}",
         )
 
+    # Los reportes viejos ya no deben seguir penalizando la red: se revierten
+    # antes de aplicar el nuevo evento (sin job ni migraciones).
+    revertidos = await revertir_pesos_expirados(session)
+
     usuario = await obtener_o_crear_usuario(
         session, payload.usuario_id, payload.alias
     )
@@ -130,7 +135,7 @@ async def reportar_evento(
         )
     await session.commit()
 
-    if tramos_afectados > 0:
+    if tramos_afectados > 0 or revertidos > 0:
         grafo = await cargar_grafo_desde_bd()
         await graph_cache.set(grafo)
         grafo_recargado = True
@@ -149,7 +154,16 @@ async def feed(
     radio_km: float = 3.0,
     session: AsyncSession = Depends(get_db),
 ) -> list[ReporteFeedOut]:
-    """Feed geolocalizado: '¿qué pasa cerca de mí?' (alertas vigentes)."""
+    """Feed geolocalizado: '¿qué pasa cerca de mí?' (alertas vigentes).
+
+    La GUI lo consulta con frecuencia, así que también sirve como mantenimiento
+    perezoso: revierte pesos de reportes caducados para que un evento pasado
+    no siga desviando rutas eternamente.
+    """
+    revertidos = await revertir_pesos_expirados(session)
+    if revertidos:
+        grafo = await cargar_grafo_desde_bd()
+        await graph_cache.set(grafo)
     filas = await feed_cerca(session, lat=lat, lon=lon, radio_km=radio_km)
     return [ReporteFeedOut(**fila) for fila in filas]
 
@@ -162,7 +176,8 @@ async def validar_reporte(
     """Confirma o desmiente una alerta (sistema anti-falso-tráfico)."""
     try:
         resultado = await confirmar_reporte(
-            session, payload.reporte_id, payload.es_valido
+            session, payload.reporte_id, payload.es_valido,
+            votante_id=payload.usuario_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -226,14 +241,20 @@ async def ver_solicitudes_parada(
 @router.post("/solicitud-parada/{solicitud_id}/apoyar", response_model=ApoyoSolicitudResponse)
 async def apoyar_parada(
     solicitud_id: int,
+    usuario_id: int | None = None,
     session: AsyncSession = Depends(get_db),
 ) -> ApoyoSolicitudResponse:
-    """Suma un apoyo a una solicitud (mide demanda real de la comunidad)."""
+    """Suma un apoyo a una solicitud (mide demanda real de la comunidad).
+
+    `usuario_id` es opcional y solo sirve para evitar apoyos duplicados en la
+    demo (sin autenticación real).
+    """
     resultado = await apoyar_solicitud(
         session,
         solicitud_id,
         apoyos_objetivo=_settings.solicitud_apoyos_para_nacer,
         dias_objetivo=_settings.solicitud_dias_para_nacer,
+        votante_id=usuario_id,
     )
     if resultado is None:
         raise HTTPException(status_code=404, detail="La solicitud no existe.")
