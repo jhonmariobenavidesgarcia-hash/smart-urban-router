@@ -4,8 +4,12 @@ Documento de referencia rápida para retomar el proyecto sin releer todo el
 código. Complementa (no reemplaza) al `README.md`.
 
 Última revisión: arquitectura de 4 fases + asistente web + despliegue +
-iteración móvil "parada cercana + brújula";
-**108 tests automatizados pasando** (`pytest tests/ -q`).
+navegación sobre el mapa con GPS en vivo + POIs de OSM para el buscador +
+origen fijable en el mapa;
+**150 tests automatizados pasando** (`pytest tests/ -q`).
+
+> Nota histórica: la sección 5.3 describe la antigua iteración de la brújula,
+> ya retirada. La guía actual se hace sobre el mapa (sección 5.4).
 
 ---
 
@@ -177,11 +181,140 @@ Objetivo: que desde Sabaneta (o cualquier punto) el primer pantallazo diga
   variante de altura corta para que la brújula y las acciones quepan sin
   scroll.
 
+### 5.4 Navegación sobre mapa y cartografía actualizada (2026-11)
+
+- **La guía ocurre sobre el mapa**: ruta resaltada al 100 %, tramo actual,
+  cursor 🟢 con GPS en vivo (`watchPosition`), proyección al tramo, detección
+  de desvío, pausa, cambio de modo y foco visual. Se retiraron el modal de
+  brújula, los puntos N/S/E/O y el botón “Guíame”.
+- **Mapa limpio**: al calcular o navegar, `#hoja` se oculta en escritorio y el
+  grafo general baja a `opacity: 0.1`; solo la ruta elegida y el cursor quedan
+  al 100 % (`body.ruta-activa` / `body.nav-activa`).
+- **Cartografía**: tiles de OpenStreetMap estándar, sin API key, con fallback
+  automático a HOT y openstreetmap.de ante `tileerror` o 8 s sin respuesta.
+  CARTO Positron se retiró porque empezó a devolver “API KEY REQUIRED”. El
+  borde oscuro de las líneas y la sombra de los pines mantienen el contraste.
+  Catálogo curado ampliado con Sabaneta, Av. Sabaneta, Calle 100a, Villa Metro,
+  El Guayabal, Av. 19B/20.
+- **POIs recientes de OSM**: `GET /pois-osm` consulta Overpass con fallback a
+  Nominatim (caché 6 h, filtro estricto por `class`/`type` y nombre propio).
+  Solo alimentan el buscador (`soloBusqueda`), no se pintan en el mapa.
+- **Origen exacto**: arrastrar el pin 🟢 o “📌 Fijar origen en el mapa” guarda
+  `estado.origenPunto` y recalcula subida, caminata inicial por calles reales
+  (`rutaPeatonal()`) y ruta. En PC se muestra el `accuracy` y se avisa si la
+  ubicación es aproximada (≥ 150 m).
+- **Sin líneas falsas**: ningún tramo a pie de 2 puntos; si falla el
+  enrutamiento se muestra un aviso en vez de una recta.
+
+### 5.5 Verificación del backend y arreglos de visualización (2026-11)
+
+- **Backend real verificado**: `GET /health` → 200 `{"status":"ok"}`,
+  `/docs` → 200, `/lugares-catalogo` → 200, `/pois-osm` → 200. `/red` y
+  `/estado` no están definidos (404 esperado). CORS configurado en `api/main.py`;
+  la URL base sale de `config.js` (mismo origen en local/LAN, túnel en Netlify).
+- **`POST /calcular-ruta` 27 → 53** (La Limpia, esq. 2 → LUZ): 200 con
+  `nodos_ruta=[27,25,41,49,53]`, modos `PIE, AUTOBUS, AUTOBUS, AUTOBUS`,
+  4 tramos con **2 vértices cada uno** (rectas esquemáticas del solver), 36,2 min,
+  1,85 Bs, `advertencias=[]`. El backend **no envía `pasos`**: los 5 pasos se
+  construyen en el frontend (`construirPasos()`). La geometría calle por calle
+  se añade en el cliente con el grafo OSM propio, no viene en la respuesta.
+- **Logs y avisos**: `logger.js` ya registra method/URL/HTTP/duración e
+  `X-Request-ID`; `app.js` añade `backend.ruta_recibida` (nodos, tramos,
+  tiempos, fuente `backend-rest`) y `ruta.geometria` (vértices y fuente por
+  tramo). Si falla la API se registra `backend.desconectado` / `backend.ruta_error`,
+  aparece el chip **🔌 Backend sin conexión** y un aviso en el panel; nunca se
+  usan datos mock ni se dibuja una ruta incompleta.
+- **Lazo azul eliminado**: la caminata usa Dijkstra con estado de rumbo
+  (8 sectores) y las conexiones sintéticas entre calles cuestan `factor: 3`
+  en el perfil peatonal. En el caso 27→25 pasó de 656 m con giro de 114° y
+  retroceso de 12 m a **729 m sin retrocesos ni giros > 100°**, sobre Calles
+  100a / Av. Don Manuel Belloso / Av. 45. El servicio OSRM peatonal sigue
+  descartado porque mete el Distribuidor Sabaneta (1,5 km).
+- **Trazo de bus anclado**: `pintarMarcadoresDeParadas()` coloca 🚏 subida,
+  🔄 transbordos y ⬇️ bajada exactamente en los extremos de las polilíneas
+  dibujadas (25 → 41 → 49 → 53), antes de LUZ. Los extremos de los 4 tramos
+  coinciden con los nodos del backend, sin cortes.
+- **Tarjeta clicable**: `#btn-ver-detalle` abre el panel de rutas centrado en
+  `#paso-actual` y deja visible **Iniciar navegación**; `#detalle-pasos` queda
+  plegado. El botón ✕ sigue ocultando la tarjeta sin abrir nada.
+
+### 5.6 Flujo de navegación y mensajes (2026-11)
+
+- **Sin toast rojo peatonal**: `prepararRutaPie()` ya no provoca *“No se pudo
+  calcular la ruta a pie”*. `caminoPeatonalRed()` reintenta el `snap` con radios
+  130/220/340/500 m sobre la red OSM; si sigue sin geometría, `rutaPeatonal()`
+  usa como respaldo la geometría calle por calle ya verificada de la ruta de bus
+  (`recortarGeometria()`). Solo en el caso extremo de no existir ninguna
+  geometría real se muestra un aviso inline ámbar (`#aviso-pie`) y se reintenta
+  automáticamente a los 2,5 s (`reintentarRutaPie()`), conservando la ruta en
+  bus. Nunca se dibuja una recta de 2 puntos.
+- **Nombres de vía limpios**: `nombreViaLegible()` descarta la etiqueta
+  sintética `conexión peatonal` de las aristas del grafo; el primer tramo
+  muestra la calle real (p. ej. **Calle 100a**).
+- **Paso actual protagonista**: `construirPasos()` marca el primer tramo PIE con
+  `esCaminataInicial`, `paradaNombre` y `lineaNombre`. Al arrancar, el banner
+  dice **“Estoy caminando hacia la parada La Limpia (Ruta LA LIMPIA)”**, la
+  segunda línea indica *“Por Calle 100a · 729 m restantes”* y el contador
+  grande muestra la distancia viva del paso. La lista completa de pasos sigue
+  en `<details>` cerrado, tanto en el panel como en la barra inferior.
+- **ETA sin botón**: eliminados `#btn-estimar` y `estimarEta()`. El resumen
+  muestra `Tiempo total · Llegas a las HH:MM` calculado con la misma fuente de
+  verdad que la barra de navegación.
+- **QA real (navegador, 27 → 53)**: banner `Estoy caminando hacia la parada La
+  Limpia (Ruta LA LIMPIA)` / `Por Calle 100a · 729 m restantes` / `729 m`;
+  `detalle-pasos.open = false`, `nav-pasos.open = false`, sin `#btn-estimar`,
+  resumen con llegada estimada, y modo **A pie** calculado sin toast de error.
+  `node --check` OK y `pytest tests/ -q` → 150 passed.
+
+### 5.7 Orientación del usuario y cartografía limpia (2026-11)
+
+- **Cono de dirección en el punto azul**: `iconoYo(grados)` pinta un triángulo
+  semitransparente girado sobre el punto azul (`#1A73E8`), estilo Google Maps.
+  `rumboUsuarioActual()` decide el ángulo por prioridad: brújula del dispositivo
+  (`deviceorientationabsolute` / `webkitCompassHeading`; se ignora el `alpha`
+  relativo), `heading` del GPS, rumbo deducido del desplazamiento entre lecturas
+  (> 2 m), rumbo de la proyección sobre la polilínea y, por último, rumbo al
+  siguiente vértice del paso. `instalarOrientacion()` se registra una sola vez al
+  arrancar, sin pedir permisos de forma agresiva; el cono orienta también antes
+  de iniciar la navegación.
+- **Un solo marcador**: `pintarMiUbicacion()` reutiliza el marker y actualiza el
+  círculo de precisión en vez de `clearLayers()` en cada lectura GPS. Se eliminó
+  la flecha `➤` independiente (`cursor-nav`), que se superponía y parpadeaba.
+- **Sin ramales azules**: `caminoMinimoEnGrafo()` conecta el punto snappeado con
+  cada extremo de la vía usando la fracción real de la arista (`t` y `1 - t`)
+  en vez de la recta al vértice; además solo dibuja el empalme desde la
+  coordenada exacta cuando mide ≤ 30 m (con `snap` de 340/500 m esa diagonal era
+  la cola visible). `limpiarPolilinea()` quita vértices repetidos y segmentos
+  casi nulos en tramos, geometrías de respaldo y trazos de navegación.
+  `recortarGeometria()` recorre al revés el trozo cuando el respaldo viene en
+  sentido inverso (antes intercambiaba índices y dibujaba un lazo).
+  `dibujarRuta()` no superpone el acceso inicial/final cuando el tramo PIE ya
+  cubre esa caminata (modo “solo a pie”).
+- **Cartografía de Maracaibo**: `lugaresDelSelector()` pone primero el
+  diccionario local curado (Sabaneta, Av. Sabaneta, Calle 100a, El Guayabal…)
+  y luego deduplica los resultados del backend. Las avenidas, sectores y zonas
+  ya no se pintan como íconos: siguen en el buscador y en las etiquetas de ruta.
+  `pintarPOIs()` solo muestra referentes de universidades, salud, terminales y
+  compras: 18 cerca del centro sin ruta y 8 cerca del destino con ruta (antes
+  había 61 marker compitiendo con el trazo). Se filtran además cualquier POI de
+  estacionamiento propio.
+- **Iconos “P” del raster**: provienen de los tiles de OSM, no de la capa de
+  POIs de la app; no se pueden ocultar por elemento sin un estilo vectorial con
+  clave. Con ruta calculada o navegación activa se baja el peso del tile pane
+  (`opacity: .88; saturate(.82)`) para que esos iconos no compitan con el trazo,
+  manteniendo los tres proveedores sin API key y su fallback automático.
+- **QA (navegador, 27 → 53)**: cono `rotate(90deg)` al fijar rumbo, `rotate(135deg)`
+  con `webkitCompassHeading`, `rotate(42deg)` con GPS `heading` y `rotate(71.9deg)`
+  por proyección al navegar; un solo `.punto-yo` y un solo `.cono-yo`, cero
+  `.cursor-nav`. Tramo PIE de 21 vértices, 726 m, 0 duplicados, 0 retrocesos,
+  giro máximo 94°. POIs 18 → 8 al calcular ruta; “Limpiar” deja 0 líneas de ruta
+  y 18 POIs. `node --check` OK y `pytest tests/ -q` → 150 passed.
+
 ## 6. Cómo abrir / verificar
 
 - **Local**: doble clic en `abrir_trazograph.bat` → `http://127.0.0.1:8000/gui/`.
 - **Red local (móvil)**: `abrir_trazograph_red.bat` → `http://TU-IP:8000/gui/`.
-- **Tests**: `.\.venv\Scripts\python.exe -m pytest tests/ -q` (108 pasan sin BD).
+- **Tests**: `.\.venv\Scripts\python.exe -m pytest tests/ -q` (150 pasan sin BD).
 - **Migraciones**: `python scripts/aplicar_migraciones.py` (opciones `--listar`,
   `--forzar`, `--reiniciar --si`, `--url`).
 - **Seguridad**: revisar `INFORME_SEGURIDAD.md` (hallazgos, evidencia y plan de

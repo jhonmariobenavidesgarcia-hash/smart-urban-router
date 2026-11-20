@@ -20,7 +20,7 @@ from httpx import ASGITransport, AsyncClient
 import api.routers.nodos as nodos_router
 from api.main import app
 from database.connection import get_db
-from database.lugares_catalogo import buscar_lugares, normalizar
+from database.lugares_catalogo import buscar_lugares, normalizar, obtener_lugar
 
 
 class _SesionFalsa:
@@ -59,12 +59,49 @@ def test_normalizar_ignora_tildes_y_mayusculas() -> None:
         ("padilla", "padilla"),
         ("paseo ciencias", "paseo-ciencias"),
         ("la cañada", "la-canada"),
+        ("sahum", "hospital-universitario"),
+        ("hospital universitario de maracaibo", "hospital-universitario"),
+        ("nucleo humanistico", "luz-nucleo-humanistico"),
+        ("libertador", "centro"),
+        ("avenida sabaneta", "av-sabaneta"),
+        # Zona focal verificada en OSM (Sabaneta / El Guayabal / Villa Metro).
+        ("calle 100", "calle-100a-villa-metro"),
+        ("calle 100a", "calle-100a-villa-metro"),
+        ("villa metro", "villa-metro"),
+        ("conjunto residencial villa metro", "villa-metro"),
+        ("guayabal", "el-guayabal"),
+        ("estacion el guayabal", "el-guayabal"),
+        ("avenida 19b", "av-19b"),
+        ("av 20", "av-20"),
     ],
 )
 def test_buscar_lugares_encuentra_alias(texto: str, id_esperado: str) -> None:
     resultados = buscar_lugares(texto, limite=5)
     assert resultados, f"no se encontró nada para {texto!r}"
     assert resultados[0]["id"] == id_esperado
+
+
+@pytest.mark.parametrize(
+    ("id_lugar", "lat", "lon"),
+    [
+        ("sabaneta", 10.6300279, -71.6398429),
+        ("av-sabaneta", 10.6389278, -71.6230300),
+        ("calle-100a-villa-metro", 10.6265984, -71.6446277),
+        ("villa-metro", 10.6256704, -71.6461609),
+        ("el-guayabal", 10.6263990, -71.6493196),
+        ("av-19b", 10.6344501, -71.6275825),
+        ("av-20", 10.6156537, -71.6395737),
+    ],
+)
+def test_coordenadas_focales_coinciden_con_osm(
+    id_lugar: str, lat: float, lon: float
+) -> None:
+    """Evita que una etiqueta vuelva a apuntar a otra zona de Maracaibo."""
+    lugar = obtener_lugar(id_lugar)
+    assert lugar is not None
+    assert lugar["lat"] == pytest.approx(lat)
+    assert lugar["lon"] == pytest.approx(lon)
+    assert "OSM" in lugar["referencia"]
 
 
 def test_buscar_lugares_sin_texto_devuelve_destacados() -> None:
@@ -76,6 +113,34 @@ def test_buscar_lugares_sin_texto_devuelve_destacados() -> None:
 
 def test_buscar_lugares_desconocido_devuelve_lista_vacia() -> None:
     assert buscar_lugares("castillo de fuego inexistente") == []
+
+
+@pytest.mark.asyncio
+async def test_lugares_catalogo_filtra_por_categoria_y_alias() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        salud = await client.get("/lugares-catalogo", params={"categoria": "SALUD"})
+        sahum = await client.get(
+            "/lugares-catalogo", params={"categoria": "SALUD", "texto": "sahum"}
+        )
+        universidades = await client.get(
+            "/lugares-catalogo", params={"categoria": "UNIVERSIDADES"}
+        )
+
+    assert salud.status_code == 200
+    ids_salud = {item["id"] for item in salud.json()}
+    assert {"hospital-universitario", "clinica-santa-maria", "clinica-la-fe"} <= ids_salud
+    assert all(item["categoria"] == "SALUD" for item in salud.json())
+
+    assert sahum.status_code == 200
+    assert [item["id"] for item in sahum.json()] == ["hospital-universitario"]
+
+    assert universidades.status_code == 200
+    ids_uni = {item["id"] for item in universidades.json()}
+    assert {
+        "luz", "luz-nucleo-tecnico", "luz-nucleo-humanistico",
+        "luz-nucleo-medicina", "ujgh", "urbe", "uru", "unica", "iutm",
+    } <= ids_uni
 
 
 # ---------------------------------------------------------------------------

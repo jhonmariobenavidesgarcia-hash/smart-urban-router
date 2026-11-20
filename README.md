@@ -119,14 +119,36 @@ cd infra; docker compose up -d; cd ..
 - **Buscador de lugares y paradas**: entiende nombres sin acentos y alias
   (`uru`, `paseo ciencias`, `padilla`), y responde con la parada real más
   cercana al lugar, sin inventar coordenadas.
-- **Guía de viaje a pantalla completa**: pasos agrupados por línea (“Toma la
-  línea X”), aviso grande **“Bájate en esta parada”** y caminata final
-  **“Camina X m hacia Y”**. Los avisos de seguridad y la lista completa de
-  pasos quedan plegados para no saturar la pantalla.
-- **Modo caminata con brújula**: flecha que apunta al destino, distancia
-  restante, instrucción de giro (“izquierda/derecha”) y minutos a pie. Usa
-  `DeviceOrientationEvent` (en iOS se pide permiso con un toque) y, si no hay
-  sensor, cae a la dirección cardinal y al mapa. Requiere HTTPS o `localhost`.
+- **Navegación sobre el mapa**: al iniciar el viaje, el mapa se convierte en la
+  guía: ruta resaltada al 100 %, tramo actual en azul, cursor 🟢 con la
+  posición GPS en vivo, aviso de **“Bájate en esta parada”**, desvío detectado,
+  pausa y cambio de modo. El banner arranca directamente en la acción real —**“Estoy
+  caminando hacia la parada La Limpia (Ruta LA LIMPIA)”**— con la calle y los
+  metros restantes actualizándose en vivo. El panel se oculta para no tapar el
+  mapa y el grafo general baja al 10 % de opacidad. Ya no hay modal de brújula.
+- **Orientación visual al caminar**: el punto azul lleva un cono estilo Google
+   Maps que gira con la brújula del dispositivo, el `heading` del GPS, el
+   desplazamiento entre lecturas o el rumbo hacia el siguiente punto de la
+   polilínea peatonal. No hay una flecha secundaria que parpadee sobre el pin.
+- **Trazado y cartografía limpia de Maracaibo**: las rutas se recortan a las
+   calles reales sin colas ni ramales (vértices duplicados, empalmes largos y
+   respaldos en sentido inverso se corrigen antes de dibujar). El buscador prioriza
+   el diccionario local —Sabaneta, La Limpia, El Guayabal, Calle 100a,
+   Av. Sabaneta— y esas vías/zonas no saturan el mapa con íconos: solo se pintan
+   referentes de universidades, salud, terminales y compras. Los "P" de
+   estacionamiento del raster de OSM se atenúan al calcular o navegar.
+- **Origen exacto sin depender del GPS**: arrastra el pin 🟢 o toca
+  **“📌 Fijar origen en el mapa”** para colocarlo en Villa Metro, Calle 100a,
+  Av. 19B/20 o cualquier punto. La subida y la caminata inicial se recalculan
+  por calles reales de inmediato. En PC se muestra el `accuracy` del GPS y un
+  aviso cuando la ubicación es aproximada (±150 m o más).
+- **Pasos accesibles y estado del backend**: la tarjeta inferior es clicable y
+  abre el panel en el **paso actual** (caminar a la parada → ir en bus →
+  bajarse); la lista completa queda plegada en *Ver los N pasos del viaje*.
+  La hora de llegada va integrada en el resumen, sin botones de ETA. Cada
+  llamada a la API queda registrada (URL, HTTP, duración e `X-Request-ID`) y un
+  chip avisa si el backend no responde; en ese caso **no se dibujan rutas de
+  respaldo**.
 - **Perfiles de ruta**: ⚡ Más Rápida y 🛡️ Más Segura, con advertencias.
 - **Asistente 💬**: chat que responde preguntas frecuentes (tarifas, seguridad,
   tráfico, reportes, paradas) y calcula la ruta actual del mapa.
@@ -138,7 +160,7 @@ cd infra; docker compose up -d; cd ..
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-108 tests corren **sin Postgres real**: se inyecta un grafo en
+150 tests corren **sin Postgres real**: se inyecta un grafo en
 `api.state.graph_cache` y se mockean las capas `database` cuando hace falta.
 
 ## Seguridad

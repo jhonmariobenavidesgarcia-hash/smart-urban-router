@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261119a" />
+  <link rel="stylesheet" href="style.css?v=20261119v3" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -60,6 +60,7 @@
       <span id="chip-ubicacion" class="chip oculto">📍 Ubicación lista</span>
       <span id="chip-pico" class="chip oculto">🔥 Hora pico</span>
       <span id="chip-reportes" class="chip oculto">📣 0 reportes</span>
+      <span id="chip-backend" class="chip chip-desconectado oculto" title="Estado de la conexión con la API">🔌 Backend sin conexión</span>
     </div>
 
     <!-- ================== Selector de parada (buscador) ================= -->
@@ -105,6 +106,7 @@
       <button id="btn-ver-detalle" class="tr-cuerpo" type="button">
         <span class="tr-titulo" id="tr-titulo">Ruta lista</span>
         <span class="tr-detalle" id="tr-detalle"></span>
+        <span class="tr-cta">Toca para ver el paso actual y navegar →</span>
       </button>
       <button id="btn-cerrar-tarjeta" class="tr-cerrar" type="button" aria-label="Ocultar tarjeta">✕</button>
     </div>
@@ -139,16 +141,20 @@
         </ol>
 
         <div class="bloque-punto">
-          <button id="btn-origen" class="campo-punto" type="button" aria-haspopup="dialog">
-            <span class="punto origen" aria-hidden="true"></span>
-            <span class="campo-info">
-              <span class="campo-etiqueta">Estoy en</span>
-              <span id="sel-origen" class="campo-texto">Elige tu parada de salida</span>
-            </span>
-            <span class="campo-chevron" aria-hidden="true">›</span>
-          </button>
+          <div class="campo-fila">
+            <button id="btn-origen" class="campo-punto campo-flex" type="button" aria-haspopup="dialog">
+              <span class="punto origen" aria-hidden="true"></span>
+              <span class="campo-info">
+                <span class="campo-etiqueta">Estoy en</span>
+                <span id="sel-origen" class="campo-texto">Elige tu parada de salida</span>
+              </span>
+              <span class="campo-chevron" aria-hidden="true">›</span>
+            </button>
+            <button id="btn-limpiar-origen" class="btn-icono btn-limpiar-campo" type="button" title="Quitar origen" aria-label="Quitar origen">✕</button>
+          </div>
           <div class="campo-acciones">
             <button id="btn-mi-ubicacion" class="btn-mini" type="button">🎯 Usar mi ubicación</button>
+            <button id="btn-colocar-origen" class="btn-mini" type="button" title="Toca el mapa para fijar tu punto exacto de partida">📌 Fijar origen en el mapa</button>
             <button id="btn-intercambiar" class="btn-mini" type="button" title="Intercambiar origen y destino" aria-label="Intercambiar origen y destino">⇅</button>
           </div>
         </div>
@@ -203,14 +209,27 @@
         <div id="ruta-vacio" class="vacio">Elige origen y destino para ver tu ruta.</div>
         <div id="ruta-contenido" class="oculto">
           <div id="ruta-resumen" class="tarjeta-resumen"></div>
+          <!-- Estimación rápida: elige modo antes de arrancar. -->
+          <div id="selector-modos" class="selector-modos" role="group" aria-label="Elige cómo viajar">
+            <button id="modo-bus" class="modo-opcion activo" data-modo="bus" type="button">
+              <span class="mo-ico" aria-hidden="true">🚌</span>
+              <span class="mo-cuerpo"><b>Bus / Ruta</b><small id="modo-bus-detalle">Calculando…</small></span>
+              <span class="mo-tiempo" id="modo-bus-tiempo">—</span>
+            </button>
+            <button id="modo-pie" class="modo-opcion" data-modo="pie" type="button">
+              <span class="mo-ico" aria-hidden="true">🚶</span>
+              <span class="mo-cuerpo"><b>A pie</b><small id="modo-pie-detalle">Ruta directa por calles</small></span>
+              <span class="mo-tiempo" id="modo-pie-tiempo">—</span>
+            </button>
+          </div>
+          <button id="btn-iniciar-guia" class="btn primario ancho" type="button">▶️ Iniciar navegación</button>
           <div id="ruta-bajada" class="ruta-bajada oculto"></div>
-          <button id="btn-iniciar-guia" class="btn primario ancho" type="button">▶️ Iniciar recorrido</button>
           <div id="advertencias"></div>
+          <div id="paso-actual" class="paso-activo" aria-live="polite"></div>
           <details id="detalle-pasos" class="detalle-pasos">
             <summary>Ver los pasos del viaje</summary>
             <ol id="ruta-pasos" class="lista-pasos"></ol>
           </details>
-          <button id="btn-estimar" class="btn secundario ancho" type="button">🤖 Estimar ETA (IA local)</button>
         </div>
       </div>
 
@@ -262,16 +281,29 @@
     </section>
 
     <section id="nav-bar" class="nav-bar oculto" aria-label="Resumen del viaje">
-      <div class="nav-eta">
-        <span class="nav-eta-label">Llegas a</span>
-        <b id="nav-eta">—</b>
+      <div class="nav-bar-fila">
+        <div class="nav-eta">
+          <span class="nav-eta-label">Llegas a</span>
+          <b id="nav-eta">—</b>
+        </div>
+        <div class="nav-metricas">
+          <b id="nav-duracion">— min</b>
+          <span id="nav-distancia-total">— km</span>
+        </div>
+        <span id="nav-via-pill" class="nav-via-pill">Ruta activa</span>
+        <span id="nav-gps" class="nav-gps">📍 GPS</span>
+        <span id="nav-velocidad" class="nav-velocidad">— km/h</span>
+        <button id="btn-nav-recentrar" class="btn-nav-ico" type="button" title="Recentrar el mapa en mi ubicación" aria-label="Recentrar mapa">🎯</button>
+        <button id="btn-nav-cambiar-modo" class="btn-nav-ico" type="button" title="Cambiar entre bus y a pie" aria-label="Cambiar modo de viaje">🔄</button>
+        <button id="btn-nav-pausar" class="btn-nav-ico" type="button" title="Pausar o reanudar" aria-label="Pausar navegación">⏸</button>
+        <button id="btn-nav-recalcular" class="btn-nav-ico oculto" type="button" title="Recalcular desde mi ubicación" aria-label="Recalcular ruta">↻</button>
+        <button id="btn-nav-finalizar" class="btn-nav-fin" type="button">Finalizar</button>
       </div>
-      <div class="nav-metricas">
-        <b id="nav-duracion">— min</b>
-        <span id="nav-distancia-total">— km</span>
-      </div>
-      <span id="nav-via-pill" class="nav-via-pill">Ruta activa</span>
-      <button id="btn-nav-finalizar" class="btn-nav-fin" type="button">Finalizar</button>
+      <div id="nav-paso-actual" class="nav-paso-actual" aria-live="polite"></div>
+      <details id="nav-pasos" class="nav-pasos">
+        <summary>Pasos del viaje</summary>
+        <ol id="nav-lista-pasos"></ol>
+      </details>
     </section>
 
     <!-- ============ Modal de reporte rápido (FAB) =============== -->
@@ -336,6 +368,6 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="config.js?v=20261102"></script>
   <script src="logger.js?v=20261108"></script>
-  <script src="app.js?v=20261119a"></script>
+  <script src="app.js?v=20261119v3"></script>
 </body>
 </html>

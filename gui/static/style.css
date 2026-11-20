@@ -129,6 +129,11 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 }
 .chip.pico { background: var(--ambar); border-color: var(--ambar); color: #241a00; font-weight: 700; }
 .chip.reportes { background: var(--peligro); border-color: var(--peligro); color: #fff; font-weight: 700; }
+/* GPS de escritorio / red: deja claro que el punto es estimado. */
+.chip.chip-aproximado {
+  background: color-mix(in srgb, var(--ambar) 22%, var(--glass));
+  border-color: var(--ambar); color: var(--ambar); font-weight: 700;
+}
 
 /* ========================== Buscador de paradas ======================== */
 .lista-busqueda {
@@ -193,6 +198,8 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 }
 .tr-titulo { font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-detalle { font-size: .82rem; color: var(--texto-suave); }
+.tr-cta { font-size: .72rem; font-weight: 700; color: var(--primario); margin-top: 2px; }
+.chip-desconectado { border-color: var(--peligro); color: var(--peligro); }
 .tr-cerrar { border: none; background: transparent; color: var(--texto-suave); font-size: 1rem; cursor: pointer; padding: 4px 6px; }
 
 /* ================= Panel inferior (móvil) / lateral (escritorio) ======= */
@@ -256,6 +263,10 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   border: 1px solid var(--glass-borde); background: transparent; color: var(--texto-suave);
   border-radius: 999px; padding: 5px 12px; font-size: .75rem; cursor: pointer;
 }
+.btn-mini.activo {
+  border-color: var(--primario); color: var(--primario); font-weight: 700;
+  background: color-mix(in srgb, var(--primario) 14%, transparent);
+}
 .pista { font-size: .74rem; color: var(--texto-suave); margin: 8px 0 0; }
 
 /* Toggle de perfil */
@@ -286,6 +297,11 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   background: color-mix(in srgb, var(--peligro) 18%, var(--tarjeta));
   border: 1px solid var(--peligro); color: var(--texto);
   border-radius: var(--radio-sm); padding: 10px 12px; font-size: .82rem; line-height: 1.45;
+}
+.aviso-suave { border-color: var(--ambar); color: var(--texto); }
+.aviso-enrutamiento {
+  border-color: var(--ambar);
+  background: color-mix(in srgb, var(--ambar) 14%, var(--tarjeta));
 }
 .nota-segura {
   background: color-mix(in srgb, var(--primario) 16%, var(--tarjeta));
@@ -483,7 +499,13 @@ textarea.entrada { resize: vertical; font-family: inherit; }
   margin-top: 6px; border: 1px solid var(--borde); background: var(--tarjeta-2);
   color: var(--texto); border-radius: 8px; padding: 5px 10px; cursor: pointer;
 }
-.pin { display: grid; place-items: center; font-size: 18px; }
+/* Sombra suave para que los emoji 🟢/🔴 se lean sobre el raster claro de OSM
+   (sin el filtro Positron de CARTO, que ya no se usa). */
+.pin { display: grid; place-items: center; font-size: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+.pin-origen-exacto { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .45)); }
+/* Al fijar el origen a mano, el cursor del mapa invita a tocar un punto. */
+#mapa.modo-colocar-origen,
+#mapa.modo-colocar-origen .leaflet-grab { cursor: crosshair !important; }
 
 /* Zoom bajo el header flotante */
 .leaflet-top.leaflet-right { top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px); }
@@ -597,7 +619,7 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
 }
 .campo-texto { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .campo-chevron { color: var(--texto-suave); font-size: 1.35rem; line-height: 1; flex: 0 0 auto; }
-.campo-acciones { display: flex; gap: 6px; margin: 6px 0 10px; padding-left: 0; }
+.campo-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; padding-left: 0; }
 .campo-acciones .btn-mini { padding: 5px 10px; }
 .campo-fila { display: flex; align-items: center; gap: 8px; }
 .campo-flex { flex: 1; min-width: 0; }
@@ -625,6 +647,28 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
 .paso-ruta-texto span { font-size: .8rem; color: var(--texto-suave); line-height: 1.4; }
 .paso-ruta-texto small { font-size: .72rem; color: var(--texto-suave); }
 
+/* ================= Selector de modo y estimación rápida ================= */
+.selector-modos { display: grid; gap: 8px; margin: 12px 0 10px; }
+.modo-opcion {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 11px 12px; border: 1px solid var(--borde); border-radius: 14px;
+  background: color-mix(in srgb, var(--tarjeta-2) 62%, transparent);
+  color: var(--texto); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.modo-opcion:hover { transform: translateY(-1px); border-color: var(--primario); }
+.modo-opcion.activo {
+  border-color: var(--primario);
+  background: color-mix(in srgb, var(--primario) 15%, var(--tarjeta-2));
+  box-shadow: inset 3px 0 0 var(--primario);
+}
+.mo-ico { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 1.15rem; background: color-mix(in srgb, var(--azul) 18%, transparent); }
+.modo-opcion[data-modo="pie"] .mo-ico { background: color-mix(in srgb, #1A73E8 22%, transparent); }
+.mo-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mo-cuerpo b { font-size: .9rem; }
+.mo-cuerpo small { font-size: .74rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-tiempo { flex: 0 0 auto; font-size: 1rem; font-weight: 800; color: var(--primario); }
+
 /* ================= Navegación sobre el mapa (estilo Waze) ================
    El mapa SIEMPRE queda visible: solo se superponen una maniobra arriba y un
    resumen compacto abajo. No hay pantalla modal ni brújula. */
@@ -648,8 +692,9 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
 }
 .nav-banner-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-instruccion {
-  font-size: 1.02rem; font-weight: 800; line-height: 1.2;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .99rem; font-weight: 800; line-height: 1.2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .nav-via { font-size: .8rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-distancia { flex: 0 0 auto; font-size: 1.25rem; font-weight: 800; color: var(--primario); }
@@ -658,27 +703,42 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   position: absolute; z-index: 870;
   left: 50%; transform: translateX(-50%);
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  width: min(720px, calc(100vw - 24px));
-  display: flex; align-items: center; gap: 14px;
-  padding: 12px 14px; border-radius: 18px;
+  width: min(760px, calc(100vw - 24px));
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  padding: 10px 14px; border-radius: 18px;
   background: color-mix(in srgb, var(--tarjeta) 94%, transparent);
   border: 1px solid var(--glass-borde);
   box-shadow: 0 14px 38px -12px rgba(0,0,0,.75);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
-.nav-eta, .nav-metricas { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nav-bar-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nav-eta, .nav-metricas { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 0 0 auto; }
 .nav-eta-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; color: var(--texto-suave); }
 .nav-eta b { font-size: 1.02rem; }
 .nav-metricas b { font-size: 1.02rem; color: var(--primario); }
 .nav-metricas span { font-size: .76rem; color: var(--texto-suave); }
 .nav-via-pill {
-  flex: 1; min-width: 0; text-align: center;
+  flex: 1 1 130px; min-width: 0; text-align: center;
   padding: 8px 12px; border-radius: 999px;
   background: color-mix(in srgb, var(--azul) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--azul) 45%, transparent);
   color: var(--texto); font-size: .8rem; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.nav-gps, .nav-velocidad {
+  flex: 0 0 auto; font-size: .72rem; font-weight: 700; color: var(--texto-suave);
+  padding: 5px 8px; border-radius: 9px;
+  background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
+  white-space: nowrap;
+}
+.nav-gps.sin-senal { color: var(--ambar); }
+.btn-nav-ico {
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px;
+  border: 1px solid var(--borde); background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
+  color: var(--texto); font-size: .95rem; line-height: 1; cursor: pointer;
+}
+.btn-nav-ico:hover { border-color: var(--primario); color: var(--primario); }
+.btn-nav-ico.activo { border-color: var(--primario); background: color-mix(in srgb, var(--primario) 20%, transparent); }
 .btn-nav-fin {
   flex: 0 0 auto; border: 1px solid var(--peligro); border-radius: 12px;
   background: color-mix(in srgb, var(--peligro) 18%, transparent);
@@ -686,13 +746,64 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   padding: 10px 14px; cursor: pointer;
 }
 .btn-nav-fin:hover { background: var(--peligro); color: #fff; }
+.nav-pasos {
+  border-top: 1px solid var(--glass-borde);
+  padding-top: 5px; font-size: .76rem;
+}
+.nav-pasos summary { cursor: pointer; color: var(--texto-suave); font-weight: 700; list-style: none; }
+.nav-pasos summary::-webkit-details-marker { display: none; }
+.nav-pasos summary::before { content: "▸ "; }
+.nav-pasos[open] summary::before { content: "▾ "; }
+.nav-pasos ol {
+  margin: 6px 0 0; padding: 0 0 0 20px;
+  max-height: 108px; overflow-y: auto; display: grid; gap: 3px;
+}
+.nav-pasos li { color: var(--texto-suave); line-height: 1.3; }
+.nav-pasos li.paso-actual { color: var(--primario); font-weight: 800; }
+.nav-pasos li.paso-hecho { opacity: .5; }
+/* El paso actual va arriba, separado de la lista plegada: es lo único que el
+   usuario necesita leer mientras camina o va en el bus. */
+.nav-paso-actual {
+  padding: 5px 9px; border-radius: 10px;
+  background: color-mix(in srgb, var(--primario) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primario) 35%, transparent);
+  font-size: .78rem; line-height: 1.25; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-paso-actual:empty { display: none; }
+.nav-banner.pausada { border-color: var(--ambar); }
+.nav-banner.pausada .nav-icono { background: var(--ambar); color: #2b1d00; }
+.nav-banner.desvio { border-color: var(--peligro); }
 
 /* Trazo de ruta de alto contraste, flechas de sentido y puntero direccional.
    El grosor y el color se aplican como opciones de Leaflet en app.js; estas
    clases solo garantizan el aspecto del SVG si Leaflet las respeta. */
-.ruta-base { stroke: #10184a; stroke-width: 11; stroke-opacity: .95; }
-.ruta-nucleo { stroke: #6D5CFF; stroke-width: 7; stroke-opacity: 1; }
-.ruta-brillo { stroke: #B9AEFF; stroke-width: 2; stroke-opacity: .9; }
+/* El color, grosor y opacidad los decide JS por modo (bus = color de línea,
+   pie = azul #1A73E8). Estas clases solo agrupan estilos no conflictinges:
+   antes fijaban un púrpura único que sobrescribía el color de cada ruta. */
+.ruta-base, .ruta-nucleo, .ruta-brillo { stroke-linecap: round; stroke-linejoin: round; }
+/* Caminata real sobre calles: azul punteado, muy distinto del bus sólido. */
+.ruta-pie { stroke: #1A73E8; stroke-dasharray: 2 9; stroke-linecap: round; }
+.ruta-bus { stroke-linecap: round; stroke-linejoin: round; }
+/* Foco visual: con ruta calculada o navegación activa el grafo general baja al
+   10% y solo los panes `rutaActiva`/`navCursor` conservan opacidad completa.
+   Los panes propios son hermanos de overlayPane, no hijos, por lo que no se
+   atenúan junto al fondo. */
+.leaflet-rutaActiva-pane, .leaflet-navCursor-pane { opacity: 1; }
+body.nav-activa .leaflet-overlay-pane,
+body.nav-activa .leaflet-marker-pane,
+body.nav-activa .leaflet-shadow-pane,
+body.nav-activa .leaflet-calor-pane,
+body.nav-activa .leaflet-zonas-pane,
+body.ruta-activa .leaflet-overlay-pane,
+body.ruta-activa .leaflet-marker-pane,
+body.ruta-activa .leaflet-shadow-pane,
+body.ruta-activa .leaflet-calor-pane,
+body.ruta-activa .leaflet-zonas-pane { opacity: .1; transition: opacity .25s ease; }
+/* La red general, zonas de riesgo y marcadores de parada llevan esta clase;
+   la ruta elegida usa `ruta-bus`/`ruta-pie` y permanece al 100%. */
+body.ruta-activa .geo-fondo { opacity: .1 !important; transition: opacity .25s ease; }
+body.ruta-activa .leaflet-interactive.geo-fondo { pointer-events: none; }
 .flecha-ruta {
   display: grid; place-items: center; width: 18px; height: 18px;
   color: #fff; font-size: 13px; line-height: 1;
@@ -706,6 +817,30 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--azul) 18%, transparent), 0 4px 12px rgba(0,0,0,.6);
 }
 .cursor-nav span { font-size: 20px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+
+/* Marcador del usuario estilo Google Maps: punto azul + cono de mirada.
+   El triángulo apunta al norte en 0°; app.js gira solo el cono con el rumbo. */
+.marcador-yo { position: relative; width: 44px; height: 44px; }
+.marcador-yo .cono-yo {
+  position: absolute; left: 50%; top: 50%;
+  width: 42px; height: 42px; margin: -21px 0 0 -21px;
+  background: linear-gradient(to top, rgba(26,115,232,.55), rgba(26,115,232,.08));
+  clip-path: polygon(50% 0%, 82% 100%, 18% 100%);
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));
+}
+.marcador-yo .punto-yo {
+  position: absolute; left: 50%; top: 50%;
+  width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 50%; background: #1A73E8; border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(26,115,232,.35), 0 2px 6px rgba(0,0,0,.55);
+}
+/* Los tickets raster de OSM dibujan sus propios iconos "P" de estacionamiento
+   y no permiten ocultarlos por elemento sin un estilo vectorial con clave.
+   Al calcular o navegar bajamos un poco el peso del raster: el trazo y los POIs
+   propios quedan nítidos y esos iconos dejan de competir con la ruta. */
+body.ruta-activa .leaflet-tile-pane,
+body.nav-activa .leaflet-tile-pane { opacity: .88; filter: saturate(.82); }
 
 /* Puntos de interés categorizados sobre el mapa. */
 .poi-pin {
@@ -761,20 +896,22 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   }
   .chat { left: auto; right: 18px; bottom: 18px; width: 380px; max-height: min(72vh, 640px); }
 
-  /* El selector vive en la misma columna del sidebar: nunca sobre el mapa. */
+  /* El selector vive en la misma columna del sidebar: nunca sobre el mapa.
+     Mientras está abierto debe quedar POR ENCIMA del panel de planificación
+     (#hoja, z-index 600): los dos comparten columna y, si no, el "Estoy en"
+     del panel tapaba los botones del buscador en escritorio. Se mantiene
+     debajo de modales (870+) y toasts (1100). */
   .lista-busqueda {
     left: 18px; right: auto; width: 380px;
     top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px);
     max-height: calc(100dvh - var(--top) - 44px);
+    z-index: 610;
   }
   .lb-resultados { max-height: none; flex: 1; }
 
   /* Navegación sobre el mapa, desplazada a la zona libre a la derecha. */
-  .nav-banner, .nav-bar {
-    left: calc(50% + 199px);
-    width: min(680px, calc(100vw - 460px));
-    transform: translateX(-50%);
-  }
+  .nav-banner { left: calc(50% + 199px); width: min(680px, calc(100vw - 460px)); transform: translateX(-50%); }
+  .nav-bar { left: calc(50% + 199px); width: min(760px, calc(100vw - 460px)); transform: translateX(-50%); }
   .toast { bottom: 22px; }
 }
 
@@ -921,29 +1058,45 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
 .rb-caminata { font-size: .82rem; line-height: 1.45; }
 .ruta-bajada .btn { margin-top: 4px; padding: 11px; }
 
+/* ---- Paso actual (protagonista) y lista completa plegada ---- */
+.paso-activo {
+  margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  display: flex; align-items: flex-start; gap: 9px;
+  border: 1px solid color-mix(in srgb, var(--primario) 55%, var(--borde));
+  background: color-mix(in srgb, var(--primario) 10%, var(--tarjeta-2));
+  font-size: .86rem; line-height: 1.35;
+}
+.paso-activo:empty { display: none; }
+.pa-icono { flex: 0 0 auto; font-size: 1.15rem; line-height: 1; }
+.pa-cuerpo { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pa-eyebrow {
+  font-size: .66rem; text-transform: uppercase; letter-spacing: .6px;
+  font-weight: 800; color: var(--primario);
+}
+.pa-titulo { font-weight: 800; }
+.pa-detalle { font-size: .78rem; color: var(--texto-suave); }
+
 /* ---- Detalles plegables (pasos) ---- */
-.detalle-pasos, .guia-detalle-pasos, .plan-avanzado {
+.detalle-pasos, .plan-avanzado {
   margin-top: 10px; border: 1px solid var(--glass-borde); border-radius: 12px;
   background: color-mix(in srgb, var(--tarjeta-2) 62%, transparent);
 }
-.detalle-pasos > summary, .guia-detalle-pasos > summary, .plan-avanzado > summary {
+.detalle-pasos > summary, .plan-avanzado > summary {
   display: flex; align-items: center; gap: 8px; padding: 10px 12px;
   font-size: .8rem; font-weight: 700; color: var(--texto-suave); cursor: pointer;
   list-style: none;
 }
 .detalle-pasos > summary::-webkit-details-marker,
-.guia-detalle-pasos > summary::-webkit-details-marker,
 .plan-avanzado > summary::-webkit-details-marker { display: none; }
-.detalle-pasos > summary::before, .guia-detalle-pasos > summary::before, .plan-avanzado > summary::before {
+.detalle-pasos > summary::before, .plan-avanzado > summary::before {
   content: "▸"; font-size: .9rem; line-height: 1;
 }
 .detalle-pasos[open] > summary::before,
-.guia-detalle-pasos[open] > summary::before,
 .plan-avanzado[open] > summary::before { content: "▾"; }
 .plan-avanzado { padding-bottom: 4px; }
 .plan-avanzado > summary { padding-bottom: 6px; }
 .plan-avanzado > .waypoints-lista, .plan-avanzado > #btn-add-waypoint { margin-left: 12px; margin-right: 12px; }
-.detalle-pasos[open] > .lista-pasos, .guia-detalle-pasos[open] > .guia-lista { padding: 0 10px 10px; margin-top: 0; }
+.detalle-pasos[open] > .lista-pasos { padding: 0 10px 10px; margin-top: 0; }
 
 .paso-accion {
   align-self: flex-start; margin-top: 6px; padding: 5px 10px;
@@ -977,8 +1130,12 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   .nav-icono { width: 38px; height: 38px; font-size: 1.25rem; }
   .nav-instruccion { font-size: .92rem; }
   .nav-distancia { font-size: 1.05rem; }
-  .nav-bar { width: calc(100vw - 20px); gap: 9px; padding: 10px 11px; }
-  .nav-via-pill { display: none; }
+  .nav-bar { width: calc(100vw - 20px); padding: 9px 11px; }
+  .nav-bar-fila { gap: 6px; }
+  .nav-via-pill, .nav-gps { display: none; }
+  .nav-velocidad { font-size: .66rem; padding: 4px 6px; }
+  .btn-nav-ico { width: 31px; height: 31px; }
+  .nav-pasos ol { max-height: 82px; }
   .toast { z-index: 1100; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -1002,14 +1159,8 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   .marca-logo { width: 28px; height: 28px; }
   .logo-texto { font-size: clamp(1rem, 1vw, 1.08rem); }
   .hoja { border-radius: calc(var(--radio) + 4px); }
-  .panel-contenido { padding: clamp(14px, 2vw, 18px); gap: clamp(12px, 1.6vw, 16px); }
-  .selector-grid { grid-template-columns: 1fr 1fr; gap: clamp(10px, 1.4vw, 14px); }
-  .tarjeta { padding: clamp(12px, 1.6vw, 16px); }
-  .cc-titulo, .ld-titulo { font-size: clamp(1rem, 1.6vw, 1.18rem); }
-  .cc-sub, .ld-sub { font-size: clamp(.9rem, 1vw, .98rem); }
-  .bot-msg, .user-msg { max-width: min(720px, 86%); font-size: clamp(.98rem, 1vw, 1.02rem); line-height: 1.6; }
   .chat-form { padding: clamp(10px, 1.4vw, 14px); }
-  .chat-input { font-size: clamp(.98rem, 1vw, 1.02rem); }
+  .chat-form .entrada { font-size: clamp(.98rem, 1vw, 1.02rem); }
 }
 
 @media (min-width: 1024px) {
@@ -1021,10 +1172,7 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
      seguía a la izquierda: ese era el solapamiento en PC. Ahora cada vista
      secundaria se integra dentro del mismo contenedor con un solo scroll. */
   #hoja { height: auto; max-height: none; border-radius: calc(var(--radio) + 6px); }
-  .hoja-cab { display: none; }
-  .panel-contenido { padding: clamp(16px, 2vw, 20px); }
   .chat-mensajes { padding: clamp(14px, 2vw, 18px); }
-  .bot-msg, .user-msg { max-width: 78%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -18,6 +18,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.osm_pois import cargar_pois
 from api.schemas import LugarBasicoOut, LugarOut, NodoCercanoResponse
 from database.connection import get_db
 from database.geo_queries import distancia_metros, nodo_mas_cercano, nodos_cercanos
@@ -122,6 +123,17 @@ async def catalogo_lugares(
         )
         for l in encontrados
     ]
+
+
+@router.get("/pois-osm", response_model=list[LugarBasicoOut])
+async def pois_osm_recientes() -> list[LugarBasicoOut]:
+    """POIs actualizados de OSM para la zona focal de Maracaibo.
+
+    Se usan en el BUSCADOR (nunca se pintan todos en el mapa) y se combinan
+    con el catálogo curado. Si Overpass/Nominatim fallan, devuelve [] y la
+    GUI sigue funcionando con el catálogo verificado.
+    """
+    return [LugarBasicoOut(**poi) for poi in await cargar_pois()]
 
 
 @router.get("/lugares", response_model=list[LugarOut])
