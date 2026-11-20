@@ -25,5 +25,5 @@
 
   window.TRAZAGRAPH_API_BASE = esLocal
     ? ""
-    : "https://sri-volt-interpretation-referral.trycloudflare.com";
+    : "https://organ-definitions-alcohol-societies.trycloudflare.com";
 })();
