@@ -45,6 +45,11 @@ def test_cuenta_valida_palabra_y_guarda_datos_personales() -> None:
     for campo in ("nombres", "apellidos", "cedula", "telefono", "correo"):
         assert "cuenta-" + campo in js
     assert "validarPalabra" in js
+    assert "validarCedula" in js
+    assert "validarTelefono" in js
+    assert "validarNombrePersona" in js
+    assert "RE_CEDULA_VE" in js
+    assert "RE_TELEFONO_VE" in js
     assert "trazograph_pase" in js  # comparte el boleto con la landing
     assert "boletoDesbloqueado" in js
     # Se eliminó el autocompletado; ahora la persona escribe sus datos reales.
@@ -87,6 +92,13 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'id="login-usuario"' not in html
     assert 'id="registro-ejemplo"' not in html
     assert 'id="login-rellenar-demo"' not in html
+    assert 'id="registro-nombres"' in html
+    assert 'id="registro-apellidos"' in html
+    assert 'title="Solo letras, espacios, apóstrofes o guiones."' in html
+    assert 'id="registro-cedula"' in html
+    assert 'title="Cédula VE: V/E opcional y 6 a 8 dígitos."' in html
+    assert 'id="registro-telefono"' in html
+    assert 'title="Teléfono VE: 0412/0414/0424/0416/0422, 10 a 11 dígitos."' in html
     login = (ESTATICO / "login.js").read_text(encoding="utf-8")
     assert "trazographUsuario" in login
     assert "iniciarInvitado" in login
@@ -96,6 +108,10 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert "identificador" in usuario_js       # derivado de nombre + apellido
     assert "nombreVisible" in usuario_js
     assert "datosEjemplo" not in usuario_js
+    assert "validarCedula" in usuario_js
+    assert "validarTelefono" in usuario_js
+    assert "normalizarCedula" in usuario_js
+    assert "normalizarTelefono" in usuario_js
 
 
 def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:
@@ -154,7 +170,12 @@ def test_contraste_final_y_orden_visual_con_menu() -> None:
     for selector in (".toast", ".mira-panel", ".chip {", ".menu {"):
         bloque = css.split(selector, 1)[1].split("}", 1)[0]
         assert "var(--solido)" in bloque
-    assert "font-weight: 700" in css.split(".toast", 1)[1].split("}", 1)[0]
+    toast_css = css.split(".toast {", 1)[1].split("}", 1)[0]
+    assert "font-weight: 700" in toast_css
+    assert "top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 10px)" in toast_css
+    assert "z-index: 1100" in toast_css
+    assert "bottom: auto" in toast_css
+    assert "resumirToast" in js
     assert "color: var(--texto)" in cuenta_css.split(
         ".menu-identidad-datos small", 1)[1].split("}", 1)[0]
 

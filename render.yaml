@@ -25,6 +25,8 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
-        value: https://trazograph.netlify.app
+        # Durante la transición Netlify -> Vercel, permite ambos orígenes.
+        # Actualiza el segundo dominio al valor real de Vercel en Render.
+        value: https://trazograph.netlify.app,https://trazograph.vercel.app
       - key: LOG_LEVEL
         value: INFO

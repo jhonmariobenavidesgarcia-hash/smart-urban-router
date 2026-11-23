@@ -572,10 +572,37 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 <script src="usuario.js?v=20261122d"></script>
 <script src="landing.js?v=20261122e"></script>
 <script>
-/* Estado del servicio (falla en silencio). */
-(function(){var API="https://api-production-76c59.up.railway.app",el=document.getElementById("estado");
- if(!el||!window.fetch)return;var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
- fetch(API+"/health",{signal:c.signal}).then(function(r){el.textContent=r.ok?"Servicio: en línea":"Servicio: no disponible"}).catch(function(){el.textContent="Servicio: no disponible ahora"}).finally(function(){clearTimeout(t)});})();
+/* Estado del servicio + keep-alive suave (falla en silencio). */
+(function(){
+  var API = (window.TRAZAGRAPH_API_BASE || "https://trazograph-api.onrender.com").replace(/\/+$/, "");
+  var el = document.getElementById("estado");
+  var cadaMs = 10 * 60 * 1000;
+  var timer = null;
+
+  function ping(){
+    if(!window.fetch) return;
+    var c = new AbortController();
+    var t = setTimeout(function(){ c.abort(); }, 12000);
+    fetch(API + "/health", { signal: c.signal, cache: "no-store" })
+      .then(function(r){
+        if (el) el.textContent = r.ok ? "Servicio: en línea" : "Servicio: despertando";
+      })
+      .catch(function(){
+        if (el) el.textContent = "Servicio: no disponible ahora";
+      })
+      .finally(function(){ clearTimeout(t); });
+  }
+
+  ping();
+  timer = setInterval(function(){
+    if (document.visibilityState === "hidden") return;
+    ping();
+  }, cadaMs);
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") ping();
+  });
+  window.addEventListener("beforeunload", function(){ if (timer) clearInterval(timer); });
+})();
 
 /* ====================== Pase Libre (DEMO, frontend) ====================== */
 (function(){
@@ -761,9 +788,17 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
   if(selPlan) selPlan.addEventListener("change", actualizarPlan);
 
   $("btn-confirmar-pago").addEventListener("click", function(){
-    var ref = $("ref-pago").value.trim();
-    if(ref.length < 4){ $("ref-pago").focus(); $("ref-pago").style.borderColor = "#E53935"; return; }
-    $("ref-pago").style.borderColor = "";
+    var refInput = $("ref-pago");
+    var ref = refInput.value.trim();
+    var refError = $("ref-pago-error");
+    if(!/^\d{4,12}$/.test(ref)){
+      refInput.focus();
+      refInput.style.borderColor = "#E53935";
+      if (refError) { refError.textContent = "Referencia inválida: usa solo 4 a 12 dígitos."; refError.style.color = "#B3261E"; }
+      return;
+    }
+    refInput.style.borderColor = "";
+    if (refError) { refError.textContent = "Referencia registrada (demo)."; refError.style.color = ""; }
     var pase = generarPase(metodoActual());
     mostrarPaso("listo");
     pintarResultado(pase);

@@ -3,25 +3,27 @@
 Guía paso a paso para publicar el sistema completo. Orden recomendado:
 **1) Base de datos → 2) GitHub → 3) Backend (Render) → 4) Frontend (Netlify)**.
 
-> El proyecto ya trae los archivos de despliegue: `netlify.toml`, `render.yaml`,
-> `railway.json`, `Procfile`, `.python-version`. El `.env` **no** se sube (está en
-> `.gitignore`). Railway se descartó: el trial expiró y no permite desplegar.
+> El proyecto ya trae los archivos de despliegue: `netlify.toml`, `vercel.json`,
+> `render.yaml`, `railway.json`, `Procfile`, `.python-version`. El `.env` **no** se sube
+> (está en `.gitignore`). Railway se descartó: el trial expiró y no permite desplegar.
 
 ## Estado actual del despliegue (importante)
 
 - **Frontend:** publicado en Netlify en `https://trazograph.netlify.app/app`
-  (usa `/app`, sin barra final). Es una **demo**: incluye el chip
-  «🧪 Modo demo · datos simulados» y los datos del catastro son de ejemplo.
+  (usa `/app`, sin barra final). La transición a Vercel se mantiene compatible:
+  `vercel.json` publica `gui/static`. Es una **demo** con datos simulados.
 - **Backend:** alojado en **Render** (fuera de la PC del usuario), plan free,
-  servicio `trazograph-api` → `https://trazograph-api.onrender.com`. La GUI de
-  Netlify apunta a esa URL desde `gui/static/config.js`. `DATABASE_URL` está
+  servicio `trazograph-api` → `https://trazograph-api.onrender.com`. La GUI
+  apunta a esa URL desde `gui/static/config.js`. `DATABASE_URL` está
   configurada como **secreto** en Render (nunca se sube al repo) y
-  `CORS_ORIGINS=https://trazograph.netlify.app`. `/health` devuelve
-  `{"status":"ok"}` comprobando la BD con `SELECT 1`.
+  `CORS_ORIGINS` debe incluir los dominios frontend permitidos, por ejemplo
+  `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`. `/health`
+  devuelve `{"status":"ok"}` comprobando la BD con `SELECT 1`.
   - El plan free **duerme** el servicio tras ~15 min sin tráfico: la primera
     petición puede tardar 30-60 s en despertar. No es una caída.
-  - No se usa Cloudflared ni ningún túnel en la PC: nada depende de que la PC
-    esté encendida. El servidor de Render **no gasta tokens de IA**.
+  - Keep-alive A+B: la app hace ping suave a `/health` mientras está abierta y
+    `.github/workflows/keepalive-render.yml` puede hacer ping externo cada 10 min.
+  - No se usa Cloudflared ni ningún túnel en la PC.
 - **Monitorización:** `GET /health` comprueba la BD (`SELECT 1`). Si falla,
   devuelve `503`; antes devolvía `ok` incluso sin base de datos.
 - **Límites de la demo:** login simulado sin RBAC real, sin GTFS real, sin migraciones
@@ -85,7 +87,7 @@ git push -u origin main
    | Variable | Valor |
    |----------|-------|
    | `DATABASE_URL` | cadena de Supabase con `?ssl=require` (**secreto**) |
-   | `CORS_ORIGINS` | `https://trazograph.netlify.app` |
+   | `CORS_ORIGINS` | `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app` |
    | `LOG_LEVEL` | `INFO` |
 4. Render asigna la URL `https://trazograph-api.onrender.com`.
 5. Verifica: `https://trazograph-api.onrender.com/health` → `{"status":"ok"}`.
@@ -96,26 +98,29 @@ git push -u origin main
 
 ---
 
-## 4) Frontend — Netlify
+## 4) Frontend — Netlify o Vercel (transición compatible)
+
+### Opción A: Netlify (actual)
 
 1. **Add new site → Import from GitHub** y elige `smart-urban-router`.
 2. **No toques nada en Build settings**: `netlify.toml` fija `base = "gui"` y
-   `publish = "static"` (→ publica `gui/static`) **sin comando de build**. Como
-   la base es `gui`, Netlify no ve el `requirements.txt` de la raíz y no
-   intenta detectar/instalar Python (`pydantic-core` + Rust) ni nada más.
+   `publish = "static"` (→ publica `gui/static`) **sin comando de build**.
 3. **Deploy**. No hace falta configurar ninguna variable de entorno.
-4. Abre `https://TU-SITIO.netlify.app` → **portada** (`index.html`). El botón
-   *“Probar TrazoGraph”* abre la aplicación (`app.html`, mapa + asistente 💬).
-   Ambos viven en el mismo sitio; la app consulta el backend indicado en
-   `config.js` (Render, `https://trazograph-api.onrender.com`).
+4. Abre `https://TU-SITIO.netlify.app` y luego `/app.html`.
 
-> Si Netlify ya tiene guardado un **Base directory** o **Build command** en la
-> UI, bórralos: los valores previos de la UI pueden chocar con `netlify.toml`.
+### Opción B: Vercel (preparada en repo)
+
+1. **Add New → Project** en Vercel e importa el mismo repo.
+2. Vercel usará `vercel.json`: `outputDirectory = "gui/static"`, sin build.
+3. Si la UI pide valores, deja el build command vacío y no uses variables de entorno.
+4. Despliega y anota la URL real, por ejemplo `https://TU-PROYECTO.vercel.app`.
+5. En Render, actualiza `CORS_ORIGINS` para incluir Netlify y Vercel:
+   `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`.
 
 > La URL del backend se resuelve en **runtime** dentro de
-> `gui/static/config.js`: en hosts locales/LAN usa el mismo origen; en Netlify
-> apunta a `https://trazograph-api.onrender.com`. Para cambiar de backend,
-> edita ese archivo y vuelve a desplegar.
+> `gui/static/config.js`: en hosts locales/LAN usa el mismo origen; en hosts
+> públicos (Netlify o Vercel) apunta a `https://trazograph-api.onrender.com`.
+> Para cambiar de backend, edita ese archivo y vuelve a desplegar.
 
 > **Pase Libre (demo):** el módulo de pases de 30 días vive en la portada
 > (`gui/static/index.html`) y se genera en el navegador (clave + QR guardados
@@ -229,8 +234,8 @@ en `api/enrich.py`.
 | Síntoma | Causa / solución |
 |---------|------------------|
 | Render se reinicia en bucle | `DATABASE_URL` incorrecta o sin migraciones aplicadas |
-| Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio de Netlify (sin `/` final) |
-| La GUI en Netlify apunta a `localhost` | `gui/static/config.js` no resolvió el host; verifica ese archivo (fuera de local/LAN debe apuntar a Render) |
+| Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio frontend activo (Netlify/Vercel), sin `/` final |
+| La GUI en Netlify/Vercel apunta a `localhost` | `gui/static/config.js` no resolvió el host; fuera de local/LAN debe apuntar a Render |
 | `prepared statement` / pooler | Usa puerto 5432 (Session) o 6543 (Transaction); ambos soportados |
 | `CREATE EXTENSION postgis` denegado | Habilítala desde el panel de Supabase (Database → Extensions) |
 | “Usar mi ubicación” no hace nada desde el teléfono | El navegador solo permite GPS en HTTPS o `localhost`. Abre `https://trazograph.netlify.app`, no `http://IP:8000` |

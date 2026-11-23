@@ -22,7 +22,8 @@ htmlcov/
 # --- Despliegue / editor / SO ---------------------------------------------
 .railway/
 .netlify/
+.vercel/
 .vscode/
 .idea/
 .DS_Store
-Thumbs.db
+Thumbs.db

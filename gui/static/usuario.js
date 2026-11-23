@@ -38,6 +38,57 @@
       .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
+  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
+  var RE_CEDULA_VE = /^(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})$/i;
+  var RE_TELEFONO_VE = /^(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}$/;
+
+  function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
+
+  function validarNombrePersona(valor, etiqueta) {
+    var v = String(valor == null ? "" : valor).trim().replace(/\s+/g, " ");
+    if (v.length < 2) return "Escribe " + etiqueta + " (mínimo 2 letras).";
+    if (v.length > 80) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + " es muy largo.";
+    if (!RE_NOMBRE_PERSONA.test(v)) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + ": solo letras, espacios, apóstrofes o guiones.";
+    return null;
+  }
+
+  function normalizarCedula(valor) {
+    var v = String(valor == null ? "" : valor).trim().toUpperCase().replace(/\s+/g, "");
+    var prefijo = /^[VE]/.test(v) ? v.charAt(0) : "V";
+    var d = digitos(v);
+    if (d.length < 6 || d.length > 8) return v;
+    return prefijo + "-" + Number(d).toLocaleString("es-VE");
+  }
+
+  function validarCedula(valor, obligatorio) {
+    var v = String(valor == null ? "" : valor).trim();
+    if (!v) return obligatorio ? "Escribe tu cédula." : null;
+    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V/E y 6 a 8 dígitos.";
+    var d = digitos(v);
+    if (d.length < 6 || d.length > 8) return "La cédula debe tener 6 a 8 dígitos.";
+    return null;
+  }
+
+  function normalizarTelefono(valor) {
+    var d = digitos(valor);
+    if (d.length === 11 && d.charAt(0) === "0") return d.slice(0, 4) + "-" + d.slice(4, 7) + "-" + d.slice(7);
+    if (d.length === 12 && d.slice(0, 2) === "58") {
+      var local = "0" + d.slice(2);
+      return local.slice(0, 4) + "-" + local.slice(4, 7) + "-" + local.slice(7);
+    }
+    return String(valor == null ? "" : valor).trim();
+  }
+
+  function validarTelefono(valor, obligatorio) {
+    var v = String(valor == null ? "" : valor).trim();
+    if (!v) return obligatorio ? "Escribe tu teléfono." : null;
+    if (!RE_TELEFONO_VE.test(v)) return "Teléfono inválido. Usa 0412/0414/0424/0416/0422 (10-11 dígitos).";
+    var d = digitos(v);
+    var efectivo = d.length === 12 && d.slice(0, 2) === "58" ? d.length - 1 : d.length;
+    if (efectivo < 10 || efectivo > 11) return "El teléfono debe tener 10 a 11 dígitos.";
+    return null;
+  }
+
   // Misma huella que cuenta.js: suficiente para la demo, NO criptografía.
   function hash(texto) {
     var s = normalizar(texto);
@@ -199,6 +250,7 @@
   function validarPalabra(palabra, datos) {
     var p = normalizar(palabra);
     if (p.length < 4) return "La palabra de seguridad debe tener al menos 4 caracteres.";
+    if (/^\d+$/.test(p)) return "No uses solo números como palabra de seguridad.";
     if (/(19|20)\d{2}/.test(p)) return "No uses años ni fechas de nacimiento.";
     var prohibidas = [
       datos.nombres, datos.apellidos, datos.cedula,
@@ -225,22 +277,35 @@
   // ---------------------------------------------------------------- acciones
   function crear(datos) {
     datos = datos || {};
-    var nombres = String(datos.nombres || "").trim();
-    var apellidos = String(datos.apellidos || "").trim();
-    if (normalizar(nombres).length < 2) {
-      return { ok: false, error: "Escribe tus nombres (puedes poner uno o dos)." };
+    var nombres = String(datos.nombres || "").trim().replace(/\s+/g, " ");
+    var apellidos = String(datos.apellidos || "").trim().replace(/\s+/g, " ");
+    var cedula = String(datos.cedula || "").trim();
+    var telefono = String(datos.telefono || "").trim();
+    var correo = String(datos.correo || "").trim();
+    var contrasena = String(datos.contrasena || "");
+
+    var error = validarNombrePersona(nombres, "nombres");
+    if (error) return { ok: false, error: error };
+    error = validarNombrePersona(apellidos, "apellidos");
+    if (error) return { ok: false, error: error };
+    if (contrasena.length < 4 || contrasena.length > 60) {
+      return { ok: false, error: "La contraseña debe tener entre 4 y 60 caracteres." };
     }
-    if (normalizar(apellidos).length < 2) {
-      return { ok: false, error: "Escribe tus apellidos (puedes poner uno o dos)." };
+    error = validarCedula(cedula, true);
+    if (error) return { ok: false, error: error };
+    error = validarTelefono(telefono, false);
+    if (error) return { ok: false, error: error };
+    if (!correo) return { ok: false, error: "Escribe tu correo de verificación." };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      return { ok: false, error: "Correo inválido." };
     }
-    if (String(datos.contrasena || "").length < 4) {
-      return { ok: false, error: "La contraseña debe tener al menos 4 caracteres." };
-    }
-    if (!datos.cedula || !datos.correo) {
-      return { ok: false, error: "Completa cédula y correo de verificación." };
-    }
-    var errorPalabra = validarPalabra(datos.palabra, datos);
+    var errorPalabra = validarPalabra(datos.palabra, {
+      nombres: nombres, apellidos: apellidos, cedula: cedula, telefono: telefono, correo: correo,
+    });
     if (errorPalabra) return { ok: false, error: errorPalabra };
+
+    cedula = normalizarCedula(cedula);
+    telefono = telefono ? normalizarTelefono(telefono) : "";
 
     var base = identificador(nombres, apellidos);
     var usuario = base;
@@ -251,12 +316,12 @@
     var u = {
       id: nuevoId(),
       usuario: usuario,                               // derivado, no escrito a mano
-      contrasenaHash: hash(datos.contrasena),
+      contrasenaHash: hash(contrasena),
       nombres: nombres,
       apellidos: apellidos,
-      cedula: String(datos.cedula).trim(),
-      telefono: String(datos.telefono || "").trim(),
-      correo: String(datos.correo).trim(),
+      cedula: cedula,
+      telefono: telefono,
+      correo: correo,
       creado: new Date().toISOString(),
     };
     var lista = usuarios();
@@ -422,5 +487,10 @@
     iniciales: iniciales,
     planActivo: planActivo,
     aplicarMenu: aplicarMenu,
+    validarNombrePersona: validarNombrePersona,
+    validarCedula: validarCedula,
+    validarTelefono: validarTelefono,
+    normalizarCedula: normalizarCedula,
+    normalizarTelefono: normalizarTelefono,
   };
 })();

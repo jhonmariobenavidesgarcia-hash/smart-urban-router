@@ -46,6 +46,57 @@
       .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
+  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
+  var RE_CEDULA_VE = /^(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})$/i;
+  var RE_TELEFONO_VE = /^(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}$/;
+
+  function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
+
+  function validarNombrePersona(valor, etiqueta) {
+    var v = String(valor == null ? "" : valor).trim().replace(/\s+/g, " ");
+    if (v.length < 2) return "Escribe " + etiqueta + " (mínimo 2 letras).";
+    if (v.length > 80) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + " es muy largo.";
+    if (!RE_NOMBRE_PERSONA.test(v)) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + ": solo letras, espacios, apóstrofes o guiones.";
+    return null;
+  }
+
+  function normalizarCedula(valor) {
+    var v = String(valor == null ? "" : valor).trim().toUpperCase().replace(/\s+/g, "");
+    var prefijo = /^[VE]/.test(v) ? v.charAt(0) : "V";
+    var d = digitos(v);
+    if (d.length < 6 || d.length > 8) return v;
+    return prefijo + "-" + Number(d).toLocaleString("es-VE");
+  }
+
+  function validarCedula(valor, obligatorio) {
+    var v = String(valor == null ? "" : valor).trim();
+    if (!v) return obligatorio ? "Escribe tu cédula." : null;
+    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V/E y 6 a 8 dígitos.";
+    var d = digitos(v);
+    if (d.length < 6 || d.length > 8) return "La cédula debe tener 6 a 8 dígitos.";
+    return null;
+  }
+
+  function normalizarTelefono(valor) {
+    var d = digitos(valor);
+    if (d.length === 11 && d.charAt(0) === "0") return d.slice(0, 4) + "-" + d.slice(4, 7) + "-" + d.slice(7);
+    if (d.length === 12 && d.slice(0, 2) === "58") {
+      var local = "0" + d.slice(2);
+      return local.slice(0, 4) + "-" + local.slice(4, 7) + "-" + local.slice(7);
+    }
+    return String(valor == null ? "" : valor).trim();
+  }
+
+  function validarTelefono(valor, obligatorio) {
+    var v = String(valor == null ? "" : valor).trim();
+    if (!v) return obligatorio ? "Escribe tu teléfono." : null;
+    if (!RE_TELEFONO_VE.test(v)) return "Teléfono inválido. Usa 0412/0414/0424/0416/0422 (10-11 dígitos).";
+    var d = digitos(v);
+    var efectivo = d.length === 12 && d.slice(0, 2) === "58" ? d.length - 1 : d.length;
+    if (efectivo < 10 || efectivo > 11) return "El teléfono debe tener 10 a 11 dígitos.";
+    return null;
+  }
+
   function formatearBs(valor) {
     return Number(valor || 0).toLocaleString("es-VE", {
       minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -137,7 +188,7 @@
   function validarPalabra(palabra, cuenta) {
     var p = normalizar(palabra);
     if (p.length < 4) return "Usa una palabra de al menos 4 caracteres.";
-    if (/^\d+$/.test(p)) return "No uses solo números: parece una cédula o teléfono.";
+    if (/^\d+$/.test(p)) return "No uses solo números como palabra de seguridad.";
     if (/(19|20)\d{2}/.test(p)) return "No uses años ni fechas de nacimiento.";
     if (/^(demo|trazograph|password|clave|contrasena|contraseña|usuario)$/.test(p)) {
       return "Elige una palabra propia, no una genérica.";
@@ -780,11 +831,22 @@
     if (formDatos) formDatos.addEventListener("submit", function (e) {
       e.preventDefault();
       var c = leerCuenta();
-      c.nombres = $("cuenta-nombres").value.trim();
-      c.apellidos = $("cuenta-apellidos").value.trim();
-      c.cedula = $("cuenta-cedula").value.trim();
-      c.telefono = $("cuenta-telefono").value.trim();
-      c.correo = $("cuenta-correo").value.trim();
+      var nombres = $("cuenta-nombres").value.trim().replace(/\s+/g, " ");
+      var apellidos = $("cuenta-apellidos").value.trim().replace(/\s+/g, " ");
+      var cedula = $("cuenta-cedula").value.trim();
+      var telefono = $("cuenta-telefono").value.trim();
+      var correo = $("cuenta-correo").value.trim();
+      var err = validarNombrePersona(nombres, "nombres") ||
+        validarNombrePersona(apellidos, "apellidos") ||
+        validarCedula(cedula, false) ||
+        validarTelefono(telefono, false);
+      if (err) { decir(err, true); return; }
+      if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { decir("Correo inválido.", true); return; }
+      c.nombres = nombres;
+      c.apellidos = apellidos;
+      c.cedula = cedula ? normalizarCedula(cedula) : "";
+      c.telefono = telefono ? normalizarTelefono(telefono) : "";
+      c.correo = correo;
       guardarCuenta(c);
       // Si cambian los datos personales, la palabra anterior puede dejar de ser válida.
       if (c.claveHash) {
@@ -795,7 +857,7 @@
       } else {
         decir("Datos personales guardados en este navegador.");
       }
-      pintarResumen();
+      pintarDatos();
     });
 
     var formClave = $("form-clave");

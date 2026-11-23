@@ -239,7 +239,7 @@ documenta los hallazgos de la auditoría (escrituras sin autenticación, Pase
 Libre solo en cliente, credenciales, CORS, *rate limiting*, privacidad) y el
 plan de remediación priorizado. El despliegue actual debe tratarse como demo.
 
-## Despliegue en la nube (Supabase + Render + Netlify)
+## Despliegue en la nube (Supabase + Render + Netlify/Vercel)
 
 1. **Base de datos — Supabase (Postgres + PostGIS)**
    - Crea el proyecto y habilita PostGIS: SQL Editor →
@@ -257,14 +257,15 @@ plan de remediación priorizado. El despliegue actual debe tratarse como demo.
      `main`; `render.yaml` fija build, start y health check `/health`.
    - Variables de entorno del servicio:
      - `DATABASE_URL` = la cadena de Supabase (con `?ssl=require`).
-     - `CORS_ORIGINS` = `https://TU-SITIO.netlify.app`
+     - `CORS_ORIGINS` = `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`
      - `LOG_LEVEL` = `INFO`
    - La URL pública es `https://trazograph-api.onrender.com` (plan free: duerme
      tras ~15 min sin tráfico y el primer arranque tarda 30-60 s).
-3. **Frontend — Netlify**
-   - Nuevo sitio → conecta el mismo repo. `netlify.toml` usa `base = "gui"` y
-     `publish = "static"` **sin comando de build** (Netlify no ve el
-     `requirements.txt` de la raíz, así no intenta instalar Python/Rust).
+   - Keep-alive: ping suave desde la app abierta y workflow
+     `.github/workflows/keepalive-render.yml` cada 10 min (opcional, activar en GitHub Actions).
+3. **Frontend — Netlify o Vercel**
+   - **Netlify**: `netlify.toml` usa `base = "gui"` y `publish = "static"` sin build.
+   - **Vercel**: `vercel.json` publica `gui/static` sin build; mantiene compatibilidad durante la transición.
    - **No requiere variables de entorno**: `gui/static/config.js` resuelve el
      backend en runtime (Render cuando no se sirve desde local/LAN). Para
      apuntar a otro backend, edita ese archivo.

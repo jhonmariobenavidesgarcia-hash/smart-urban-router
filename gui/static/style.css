@@ -545,16 +545,17 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 /* ================================ Toast ============================== */
 .toast {
   position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--sheet-peek) + 74px + env(safe-area-inset-bottom, 0px));
-  z-index: 890; max-width: 88%;
-  /* Superficie sólida y texto principal: el aviso se lee sobre cualquier tile. */
-  background: var(--solido); border: 1px solid var(--glass-borde); color: var(--texto);
-  padding: 10px 16px; border-radius: 999px; font-size: .82rem; font-weight: 700;
-  line-height: 1.35; box-shadow: var(--sombra); text-align: center;
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 10px);
+  bottom: auto;
+  z-index: 1100; max-width: min(92vw, 560px);
+  /* Superficie sólida y texto principal: el aviso se lee sobre cualquier capa. */
+  background: var(--solido); border: 1px solid var(--borde); color: var(--texto);
+  padding: 10px 14px; border-radius: 14px; font-size: .8rem; font-weight: 700;
+  line-height: 1.3; box-shadow: var(--sombra); text-align: center;
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
-.toast.exito { border-color: var(--primario); }
-.toast.error { border-color: var(--peligro); }
+.toast.exito { border-color: var(--primario); color: var(--primario-texto, var(--primario)); }
+.toast.error { border-color: var(--peligro); color: var(--peligro-texto, var(--peligro)); }
 
 .oculto { display: none !important; }
 
@@ -1124,7 +1125,7 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   /* Navegación sobre el mapa, desplazada a la zona libre a la derecha. */
   .nav-banner { left: calc(50% + 199px); width: min(680px, calc(100vw - 460px)); transform: translateX(-50%); }
   .nav-bar { left: calc(50% + 199px); width: min(760px, calc(100vw - 460px)); transform: translateX(-50%); }
-  .toast { bottom: 22px; }
+  .toast { top: calc(18px + var(--top) + 10px); bottom: auto; }
 }
 
 /* =========================================================================
@@ -1348,7 +1349,7 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   .nav-velocidad { font-size: .66rem; padding: 4px 6px; }
   .btn-nav-ico { width: 31px; height: 31px; }
   .nav-pasos ol { max-height: 82px; }
-  .toast { z-index: 890; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .toast { top: calc(max(8px, env(safe-area-inset-top)) + var(--top) + 8px); bottom: auto; max-width: calc(100vw - 20px); }
 }
 
 /* Pantallas muy estrechas: dos acciones se apilan sin apretarse. */

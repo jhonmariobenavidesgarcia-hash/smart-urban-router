@@ -167,9 +167,16 @@ function obtenerUsuarioId() {
 }
 
 // ---------------------------------------------------------------- utilidades
-function toast(mensaje, ms = 3200, clase = "") {
+function resumirToast(mensaje, max = 110) {
+  const texto = String(mensaje == null ? "" : mensaje).replace(/\s+/g, " ").trim();
+  if (texto.length <= max) return texto;
+  return texto.slice(0, max - 1).trimEnd() + "…";
+}
+
+function toast(mensaje, ms = 2800, clase = "") {
   const el = $("toast");
-  el.textContent = mensaje;
+  if (!el) return;
+  el.textContent = resumirToast(mensaje);
   el.className = "toast " + clase;
   clearTimeout(el._t);
   el._t = setTimeout(() => (el.className = "toast oculto"), ms);
