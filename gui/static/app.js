@@ -4402,9 +4402,11 @@ function seleccionarPanel(nombre) {
 
 function cambiarTab(nombre) {
   seleccionarPanel(nombre);
-  $("hoja").classList.remove("oculto");
+  const hoja = $("hoja");
+  hoja.classList.remove("oculto");
+  if (hoja.classList.contains("oculta-abajo") && window.__mostrarHoja) window.__mostrarHoja(true);
   restaurarPaso();
-  $("hoja").classList.toggle("compacta", nombre === "mapa");
+  hoja.classList.toggle("compacta", nombre === "mapa");
   if (nombre === "mapa" && estado.ruta) mostrarTarjetaRuta(estado.ruta);
   else if (nombre !== "mapa") ocultarTarjetaRuta();
   if (nombre === "feed") cargarFeed();
@@ -6017,12 +6019,89 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-$("asa-hoja").addEventListener("click", () => {
-  const contraida = $("hoja").classList.toggle("compacta");
-  // Al contraer el panel, dejamos accesible el resumen de la ruta.
-  if (contraida && estado.ruta) mostrarTarjetaRuta(estado.ruta);
-  else ocultarTarjetaRuta();
-});
+function configurarGestoHoja() {
+  const hoja = $("hoja");
+  const asa = $("asa-hoja");
+  if (!hoja || !asa) return;
+  let arrastrando = false;
+  let inicioY = 0;
+  let inicioTranslate = 0;
+  let ultimoY = 0;
+  let ultimoT = 0;
+  let movio = false;
+
+  function ocultaActual() {
+    return hoja.classList.contains("oculta-abajo") ? Math.max(0, hoja.offsetHeight - 34) : 0;
+  }
+  function aplicarTranslate(y, animar) {
+    const maxOculta = Math.max(0, hoja.offsetHeight - 34);
+    const val = Math.min(Math.max(0, y), maxOculta);
+    hoja.style.transition = animar ? "transform .28s cubic-bezier(.22,.61,.36,1)" : "none";
+    hoja.style.transform = "translateY(" + val + "px)";
+    hoja.classList.toggle("oculta-abajo", val >= maxOculta - 2);
+  }
+  function mostrarHoja(animar) { aplicarTranslate(0, animar !== false); }
+  function ocultarHoja(animar) { aplicarTranslate(Math.max(0, hoja.offsetHeight - 34), animar !== false); }
+
+  asa.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 && e.pointerType !== "touch") return;
+    if (hoja.classList.contains("cede-paso")) return;
+    arrastrando = true; movio = false;
+    inicioY = e.clientY; ultimoY = e.clientY; ultimoT = performance.now();
+    inicioTranslate = ocultaActual();
+    hoja.classList.add("arrastrando");
+    hoja.style.transition = "none";
+    try { asa.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+
+  asa.addEventListener("pointermove", (e) => {
+    if (!arrastrando) return;
+    const dy = e.clientY - inicioY;
+    if (Math.abs(dy) > 4) movio = true;
+    ultimoY = e.clientY; ultimoT = performance.now();
+    aplicarTranslate(inicioTranslate + dy, false);
+    e.preventDefault();
+  });
+
+  function finalizar(e) {
+    if (!arrastrando) return;
+    arrastrando = false;
+    hoja.classList.remove("arrastrando");
+    try { asa.releasePointerCapture(e.pointerId); } catch (_) {}
+    const dy = e.clientY - inicioY;
+    const dt = Math.max(1, performance.now() - ultimoT);
+    const vy = (e.clientY - ultimoY) / dt; // px/ms
+    const maxOculta = Math.max(0, hoja.offsetHeight - 34);
+    const actual = Math.min(Math.max(0, inicioTranslate + dy), maxOculta);
+    const umbral = maxOculta * 0.28;
+
+    if (!movio) {
+      // toque rápido: alternar
+      if (hoja.classList.contains("oculta-abajo") || actual > umbral) mostrarHoja(true);
+      else ocultarHoja(true);
+    } else if (vy > 0.45 || actual > umbral) {
+      ocultarHoja(true);
+    } else if (vy < -0.45 || actual <= umbral) {
+      mostrarHoja(true);
+    } else {
+      mostrarHoja(true);
+    }
+
+    if (hoja.classList.contains("oculta-abajo")) {
+      if (estado.ruta) mostrarTarjetaRuta(estado.ruta);
+    } else {
+      ocultarTarjetaRuta();
+    }
+  }
+
+  asa.addEventListener("pointerup", finalizar);
+  asa.addEventListener("pointercancel", (e) => { if (arrastrando) { arrastrando = false; hoja.classList.remove("arrastrando"); mostrarHoja(true); } });
+  asa.addEventListener("click", (e) => { e.preventDefault(); }); // click manejado por pointerup tap
+  window.__mostrarHoja = mostrarHoja;
+  window.__ocultarHoja = ocultarHoja;
+}
+configurarGestoHoja();
 
 // ------------------------------------------------------------- arranque
 document.body.dataset.tema = localStorage.getItem("trazograph_tema") || "oscuro";

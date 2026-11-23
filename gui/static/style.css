@@ -233,7 +233,7 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 /* ======================= Tarjeta compacta de ruta ====================== */
 .tarjeta-ruta {
   position: absolute; z-index: 590; left: 10px; right: 10px;
-  bottom: calc(var(--sheet-peek) + 14px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(48px + env(safe-area-inset-bottom, 0px));
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px; border-left: 4px solid var(--primario);
   background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
@@ -252,18 +252,24 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 
 /* ================= Panel inferior (móvil) / lateral (escritorio) ======= */
 .hoja {
+  --sheet-oculta: calc(100% - 34px - env(safe-area-inset-bottom, 0px));
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 600;
   height: var(--sheet-max); max-height: calc(100dvh - var(--top) - 30px);
   padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px));
   background: var(--tarjeta); border: 1px solid var(--glass-borde); border-bottom: none;
   border-radius: 24px 24px 0 0; box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
   overflow-y: auto; overscroll-behavior: contain;
-  transition: height .3s cubic-bezier(.22, .61, .36, 1);
+  transition: height .3s cubic-bezier(.22, .61, .36, 1), transform .28s cubic-bezier(.22,.61,.36,1);
+  will-change: transform;
 }
 .hoja.compacta { height: var(--sheet-peek); }
+.hoja.arrastrando { transition: none !important; }
+.hoja.oculta-abajo { overflow: visible; }
+.hoja.oculta-abajo .hoja-contenido { visibility: hidden; pointer-events: none; }
+.hoja.oculta-abajo .asa { visibility: visible; }
 /* Cuando se abre un panel superior (menú, buscador, chat, cuenta), la hoja se
    reduce a la barra de pestañas para no competir por el espacio ni el scroll. */
-.hoja.cede-paso { height: auto; max-height: none; overflow: visible; }
+.hoja.cede-paso { height: auto; max-height: none; overflow: visible; transform: translateY(0) !important; }
 .hoja.cede-paso #panel-mapa, .hoja.cede-paso #panel-rutas,
 .hoja.cede-paso #panel-feed, .hoja.cede-paso #panel-alertas { display: none !important; }
 .hoja.cede-paso .asa { display: none; }
@@ -317,11 +323,17 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 .forma-opcion:disabled { opacity: .45; cursor: not-allowed; }
 
 .asa {
-  position: sticky; top: 0; z-index: 3;
-  width: 46px; height: 5px; border-radius: 999px; margin: 8px auto 10px;
-  background: var(--texto-suave); opacity: .55; cursor: grab;
+  position: sticky; top: 0; z-index: 10;
+  width: 100%; height: 28px; margin: 0 0 6px;
+  background: var(--tarjeta); cursor: grab; touch-action: none; user-select: none;
+  display:flex; align-items:center; justify-content:center;
+}
+.asa::before {
+  content: ""; display: block; width: 46px; height: 5px; border-radius: 999px;
+  background: var(--texto-suave); opacity: .55;
 }
 .asa:active { cursor: grabbing; }
+.hoja.oculta-abajo .asa { border-radius: 24px 24px 0 0; margin-bottom: 0; }
 
 /* ================================ Paneles ============================== */
 .panel h2 { font-size: clamp(1rem, 3vw, 1.12rem); margin: 4px 0 10px; }
