@@ -48,7 +48,7 @@
 
   var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
   var RE_CEDULA_VE = /^[VE]-[1-9]\d{6,7}$/;
-  var RE_TELEFONO_VE = /^0(?:412|414|424|416|426|2\d\d)\d{7}$/;
+  var RE_TELEFONO_VE = /^(?:412|414|424|416|426|2\d\d)\d{7}$/;
   var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
   var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)$/i;
 
@@ -94,8 +94,10 @@
       return ext === "+" ? "+" : ext;
     }
     var d = digitos(raw);
-    if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
-    return d.slice(0, 11);
+    if (d.length === 12 && d.slice(0, 2) === "58") d = d.slice(2);
+    if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
+    d = d.slice(0, 10);
+    return d;
   }
 
   function validarTelefono(valor, obligatorio, tipo) {
@@ -107,8 +109,15 @@
       return null;
     }
     var n = normalizarTelefono(v, "ve");
-    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: 11 dígitos exactos (ej. 04121234567).";
+    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: +58 y 10 dígitos (ej. 4121234567).";
     return null;
+  }
+
+  function formatearTelefono(valor, tipo) {
+    if ((tipo || "ve") === "extranjero") return normalizarTelefono(valor, "extranjero");
+    var n = normalizarTelefono(valor, "ve");
+    if (n.length > 3) return n.slice(0, 3) + "-" + n.slice(3);
+    return n;
   }
 
   function normalizarCorreo(valor) {
@@ -257,7 +266,7 @@
         escapar([c.nombres, c.apellidos].filter(Boolean).join(" ")) + "</span>");
     }
     if (c.cedula) partes.push('<span class="cuenta-pill">🪪 ' + escapar(c.cedula) + "</span>");
-    if (c.telefono) partes.push('<span class="cuenta-pill">📞 ' + escapar((c.tipoTelefono === "extranjero" ? "" : "VE ") + c.telefono) + "</span>");
+    if (c.telefono) partes.push('<span class="cuenta-pill">📞 ' + escapar((c.tipoTelefono === "extranjero" ? "" : "+58 ") + formatearTelefono(c.telefono, c.tipoTelefono || "ve")) + "</span>");
     if (c.correo) partes.push('<span class="cuenta-pill">✉️ ' + escapar(c.correo) + "</span>");
     partes.push(pase
       ? '<span class="cuenta-pill activo">🎫 ' + escapar(plan ? plan.nombre : "Pase Libre") + " activo</span>"
@@ -282,7 +291,8 @@
     var tel = $("cuenta-telefono");
     if (tel) {
       var tv = c.tipoTelefono === "extranjero" ? "extranjero" : "ve";
-      tel.value = c.telefono ? normalizarTelefono(c.telefono, tv) : (tv === "extranjero" ? "" : "");
+      tel.value = c.telefono ? formatearTelefono(c.telefono, tv) : "";
+      if (window.__cuentaAplicarTel) window.__cuentaAplicarTel();
     }
     var correo = $("cuenta-correo");
     if (correo) correo.value = normalizarCorreo(c.correo || "");
@@ -841,6 +851,15 @@
 
     var tipoTel = $("cuenta-tipo-telefono");
     var tel = $("cuenta-telefono");
+    function syncTelPrefijoUI(tipo) {
+      var p = tipo === "extranjero" ? "extranjero" : "ve";
+      if (tipoTel) tipoTel.value = p;
+      document.querySelectorAll('.telefono-prefijo-btn[data-target="cuenta-telefono"]').forEach(function (btn) {
+        var activo = btn.getAttribute("data-prefijo") === p;
+        btn.classList.toggle("activo", activo);
+        btn.setAttribute("aria-pressed", activo ? "true" : "false");
+      });
+    }
     function aplicarTel() {
       if (!tel) return;
       var tipo = tipoTel ? tipoTel.value : "ve";
@@ -852,22 +871,36 @@
         tel.pattern = "\\+\\d{8,15}";
         tel.placeholder = "+573001234567";
         tel.title = "Teléfono extranjero: + y 8 a 15 dígitos.";
+        tel.inputMode = "tel";
       } else {
         var d = String(tel.value || "").replace(/\D/g, "");
-        if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
-        tel.value = d.slice(0, 11);
-        tel.maxLength = 11; tel.minLength = 11;
-        tel.pattern = "0(?:412|414|424|416|426|2\\d\\d)\\d{7}";
-        tel.placeholder = "04121234567";
-        tel.title = "Teléfono venezolano: 11 dígitos exactos (ej. 04121234567).";
+        if (d.length === 12 && d.slice(0, 2) === "58") d = d.slice(2);
+        if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
+        d = d.slice(0, 10);
+        tel.value = d.length > 3 ? d.slice(0, 3) + "-" + d.slice(3) : d;
+        tel.maxLength = 11; tel.minLength = 10;
+        tel.pattern = "(?:412|414|424|416|426|2\\d\\d)-?\\d{7}";
+        tel.placeholder = "412-1234567";
+        tel.title = "Teléfono venezolano: +58 y 10 dígitos (ej. 412-1234567).";
+        tel.inputMode = "tel";
       }
     }
-    if (tipoTel) tipoTel.addEventListener("change", function () { if (tel) tel.value = tipoTel.value === "extranjero" ? "+" : ""; aplicarTel(); });
+    window.__cuentaAplicarTel = aplicarTel;
+    document.querySelectorAll('.telefono-prefijo-btn[data-target="cuenta-telefono"]').forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var tipo = btn.getAttribute("data-prefijo") === "extranjero" ? "extranjero" : "ve";
+        syncTelPrefijoUI(tipo);
+        if (tel) tel.value = "";
+        aplicarTel();
+        if (tel) tel.focus();
+      });
+    });
     if (tel) {
       tel.addEventListener("input", aplicarTel);
       tel.addEventListener("focus", function () { if (tipoTel && tipoTel.value === "extranjero" && !tel.value) tel.value = "+"; });
-      aplicarTel();
     }
+    syncTelPrefijoUI(tipoTel ? tipoTel.value : "ve");
+    aplicarTel();
 
     var correo = $("cuenta-correo");
     if (correo) correo.addEventListener("input", function () {

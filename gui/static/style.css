@@ -545,6 +545,12 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 .cedula-prefijo-btn.activo { background: color-mix(in srgb, var(--primario) 22%, var(--tarjeta)); color: var(--primario-texto); }
 .cedula-prefijo-btn:focus-visible { outline:2px solid var(--primario); outline-offset:-2px; z-index:1; }
 .cedula-control .cedula-numero, .cedula-control #registro-cedula { border-radius:0 var(--radio-sm) var(--radio-sm) 0; flex:1; min-width:0; }
+.telefono-control { display:flex; gap:0; align-items:stretch; }
+.telefono-prefijo { display:flex; border:1px solid var(--glass-borde); border-right:0; border-radius:var(--radio-sm) 0 0 var(--radio-sm); overflow:hidden; background: var(--tarjeta); }
+.telefono-prefijo-btn { border:0; background:transparent; color:var(--texto-suave); font:inherit; font-weight:700; padding:0 10px; min-width:48px; cursor:pointer; white-space:nowrap; }
+.telefono-prefijo-btn.activo { background: color-mix(in srgb, var(--primario) 22%, var(--tarjeta)); color: var(--primario-texto); }
+.telefono-prefijo-btn:focus-visible { outline:2px solid var(--primario); outline-offset:-2px; z-index:1; }
+.telefono-control .telefono-numero, .telefono-control #registro-telefono { border-radius:0 var(--radio-sm) var(--radio-sm) 0; flex:1; min-width:0; }
 textarea.entrada { resize: vertical; font-family: inherit; }
 .entrada + .entrada { margin-top: 8px; }
 

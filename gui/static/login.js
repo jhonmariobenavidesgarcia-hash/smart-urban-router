@@ -125,6 +125,14 @@
     var input = document.getElementById(inputId);
     var tipo = document.getElementById(tipoId);
     if (!input || !tipo) return;
+    function syncBotones(p) {
+      tipo.value = p;
+      document.querySelectorAll('.telefono-prefijo-btn[data-target="' + inputId + '"]').forEach(function (btn) {
+        var activo = btn.getAttribute("data-prefijo") === p;
+        btn.classList.toggle("activo", activo);
+        btn.setAttribute("aria-pressed", activo ? "true" : "false");
+      });
+    }
     function aplicar() {
       if (tipo.value === "extranjero") {
         var ext = String(input.value || "").replace(/[^\d+]/g, "");
@@ -137,18 +145,29 @@
         input.title = "Teléfono extranjero: + y 8 a 15 dígitos.";
       } else {
         var d = String(input.value || "").replace(/\D/g, "");
-        if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
-        input.value = d.slice(0, 11);
+        if (d.length === 12 && d.slice(0, 2) === "58") d = d.slice(2);
+        if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
+        d = d.slice(0, 10);
+        input.value = d.length > 3 ? d.slice(0, 3) + "-" + d.slice(3) : d;
         input.maxLength = 11;
-        input.minLength = 11;
-        input.pattern = "0(?:412|414|424|416|426|2\\d\\d)\\d{7}";
-        input.placeholder = "04121234567";
-        input.title = "Teléfono venezolano: 11 dígitos exactos (ej. 04121234567).";
+        input.minLength = 10;
+        input.pattern = "(?:412|414|424|416|426|2\\d\\d)-?\\d{7}";
+        input.placeholder = "412-1234567";
+        input.title = "Teléfono venezolano: +58 y 10 dígitos (ej. 412-1234567).";
       }
     }
-    tipo.addEventListener("change", function () { input.value = tipo.value === "extranjero" ? "+" : ""; aplicar(); });
+    document.querySelectorAll('.telefono-prefijo-btn[data-target="' + inputId + '"]').forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = btn.getAttribute("data-prefijo") === "extranjero" ? "extranjero" : "ve";
+        syncBotones(p);
+        input.value = "";
+        aplicar();
+        input.focus();
+      });
+    });
     input.addEventListener("input", aplicar);
     input.addEventListener("focus", function () { if (tipo.value === "extranjero" && !input.value) input.value = "+"; });
+    syncBotones(tipo.value === "extranjero" ? "extranjero" : "ve");
     aplicar();
   }
   function configurarCamposCuenta() {

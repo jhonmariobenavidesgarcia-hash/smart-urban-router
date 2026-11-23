@@ -40,7 +40,7 @@
 
   var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
   var RE_CEDULA_VE = /^[VE]-[1-9]\d{6,7}$/;
-  var RE_TELEFONO_VE = /^0(?:412|414|424|416|426|2\d\d)\d{7}$/;
+  var RE_TELEFONO_VE = /^(?:412|414|424|416|426|2\d\d)\d{7}$/;
   var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
   var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)$/i;
 
@@ -86,8 +86,10 @@
       return ext === "+" ? "+" : ext;
     }
     var d = digitos(raw);
-    if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
-    return d.slice(0, 11);
+    if (d.length === 12 && d.slice(0, 2) === "58") d = d.slice(2);
+    if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
+    d = d.slice(0, 10);
+    return d;
   }
 
   function validarTelefono(valor, obligatorio, tipo) {
@@ -99,8 +101,15 @@
       return null;
     }
     var n = normalizarTelefono(v, "ve");
-    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: 11 dígitos exactos (ej. 04121234567).";
+    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: +58 y 10 dígitos (ej. 4121234567).";
     return null;
+  }
+
+  function formatearTelefono(valor, tipo) {
+    if ((tipo || "ve") === "extranjero") return normalizarTelefono(valor, "extranjero");
+    var n = normalizarTelefono(valor, "ve");
+    if (n.length > 3) return n.slice(0, 3) + "-" + n.slice(3);
+    return n;
   }
 
   function normalizarCorreo(valor) {
@@ -521,6 +530,7 @@
     validarCorreo: validarCorreo,
     normalizarCedula: normalizarCedula,
     normalizarTelefono: normalizarTelefono,
+    formatearTelefono: formatearTelefono,
     normalizarCorreo: normalizarCorreo,
     limpiarNombre: limpiarNombre,
   };
