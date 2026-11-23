@@ -187,6 +187,26 @@ function toast(mensaje, ms = 2800, clase = "") {
   el._t = setTimeout(() => (el.className = "toast oculto"), ms);
 }
 
+function logAccion(evento, datos = {}, nivel = "info") {
+  try {
+    const entrada = {
+      ts: new Date().toISOString(),
+      evento: String(evento || ""),
+      datos: datos && typeof datos === "object" ? datos : { valor: datos },
+      nivel: String(nivel || "info"),
+    };
+    const cola = (window.__tgLogAccion = Array.isArray(window.__tgLogAccion) ? window.__tgLogAccion : []);
+    cola.push(entrada);
+    if (cola.length > 200) cola.splice(0, cola.length - 200);
+    if (typeof window.trazographLogAccion === "function") window.trazographLogAccion(entrada);
+    if (entrada.nivel === "error" || entrada.nivel === "warn") {
+      console.warn("[TrazoGraph]", entrada.evento, entrada.datos);
+    }
+  } catch (_) {
+    // La telemetría nunca debe romper la carga del mapa ni la UI.
+  }
+}
+
 function avisoSuperior(mensaje, tipo = "info", ms = 3200) {
   const cont = $("avisos-superiores");
   if (!cont) { toast(mensaje, ms, tipo === "error" ? "error" : tipo === "exito" ? "exito" : ""); return; }
