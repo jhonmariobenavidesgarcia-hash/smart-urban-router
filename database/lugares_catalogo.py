@@ -275,12 +275,12 @@ LUGARES: tuple[LugarRow, ...] = (
     },
     {
         "id": "ujgh",
-        "nombre": "UJGH",
+        "nombre": "Universidad Dr. José Gregorio Hernández (UJGH)",
         "tipo": "UNIVERSIDAD",
-        "lat": 10.6700,
-        "lon": -71.6350,
-        "alias": ["ujgh", "universidad ujgh"],
-        "referencia": "Institución universitaria de Maracaibo · referencia aproximada",
+        "lat": 10.6513,
+        "lon": -71.6195,
+        "alias": ["ujgh", "universidad ujgh", "jose gregorio hernandez", "josé gregorio hernández", "universidad dr jose gregorio hernandez"],
+        "referencia": "Av. 15 Delicias con calle 89B, Maracaibo",
         "prioridad": 22,
     },
     {

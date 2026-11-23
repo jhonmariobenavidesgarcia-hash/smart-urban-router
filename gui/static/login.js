@@ -17,11 +17,21 @@
   var C = window.trazographCuenta;
 
   function cargarApp() {
-    if (appCargada) return;
+    if (appCargada || window.__TRAZOGRAPH_APP_CARGADA__) {
+      appCargada = true;
+      if (overlay) overlay.classList.add("oculto");
+      return;
+    }
+    if (document.querySelector('script[data-trazograph-app], script[src*="app.js"]')) {
+      appCargada = true;
+      if (overlay) overlay.classList.add("oculto");
+      return;
+    }
     appCargada = true;
     if (overlay) overlay.classList.add("oculto");
     var script = document.createElement("script");
-    script.src = "app.js?v=20261124g";
+    script.dataset.trazographApp = "1";
+    script.src = "app.js?v=20261124k";
     document.body.appendChild(script);
   }
 

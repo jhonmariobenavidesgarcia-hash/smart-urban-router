@@ -11,6 +11,11 @@
  */
 "use strict";
 
+if (window.__TRAZOGRAPH_APP_CARGADA__) {
+  console.warn("TrazoGraph: app.js ya estaba cargada; se omite segunda ejecución.");
+} else {
+window.__TRAZOGRAPH_APP_CARGADA__ = true;
+
 // Base de la API: mismo origen por defecto; en producción (Netlify) se define
 // window.TRAZAGRAPH_API_BASE desde config.js para apuntar al backend en Railway.
 const API = (window.TRAZAGRAPH_API_BASE || "").replace(/\/+$/, "");
@@ -6029,3 +6034,5 @@ actualizarFormaPago();
 // azul antes de iniciar la navegación (y no pide permisos de forma agresiva).
 instalarOrientacion();
 cargarDatos();
+
+}
