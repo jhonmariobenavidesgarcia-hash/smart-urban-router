@@ -6,7 +6,7 @@ código. Complementa (no reemplaza) al `README.md`.
 Última revisión: arquitectura de 4 fases + asistente web + despliegue +
 navegación sobre el mapa con GPS en vivo + POIs de OSM para el buscador +
 origen fijable en el mapa;
-**176 tests automatizados pasando** (`pytest tests/ -q`).
+**179 tests automatizados pasando** (`pytest tests/ -q`).
 
 > Nota histórica: la sección 5.3 describe la antigua iteración de la brújula,
 > ya retirada. La guía actual se hace sobre el mapa (sección 5.4).
@@ -31,7 +31,7 @@ propio (sin nube).
 | 3 | IA local (pesos dinámicos + ETA) | `ai/` | Funcional (heurística, no ML) |
 | 4 | API REST | `api/` | Completa |
 | 5 | Interfaz web + asistente | `gui/` + `api/routers/asistente.py` | Completa |
-| 6 | Tests | `tests/` | 176 pruebas |
+| 6 | Tests | `tests/` | 179 pruebas |
 
 Regla de oro: `core/` es puro (sin I/O); `api/` orquesta, no implementa el
 algoritmo ni escribe SQL crudo; `gui/` solo consume la API por HTTP.
@@ -152,7 +152,7 @@ Objetivo: que desde Sabaneta (o cualquier punto) el primer pantallazo diga
 - Solo se ofrecen paradas rutables (`PARADA_AUTOBUS`, `ESQUINA`). No se mueven
   coordenadas ni se inventan nodos para “acercar” un lugar.
 - `tests/test_lugares.py`: catálogo, alias, filtrado y contrato del endpoint.
-  Total: **176 tests**.
+  Total: **179 tests**.
 
 **GUI (`gui/static/`):**
 - **Inicio jerárquico**: al usar el GPS se muestra una tarjeta con la parada

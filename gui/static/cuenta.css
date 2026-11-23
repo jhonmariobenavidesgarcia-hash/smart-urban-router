@@ -75,7 +75,7 @@
 }
 .cuenta-mensaje { min-height: 1.2rem; font-size: .84rem; line-height: 1.35; color: var(--texto-suave); }
 .cuenta-mensaje.es-exito { color: var(--primario-texto, var(--primario)); font-weight: 700; }
-.cuenta-mensaje.es-error { color: var(--peligro); font-weight: 700; }
+.cuenta-mensaje.es-error { color: var(--peligro-texto); font-weight: 700; }
 
 .lista-planes { display: grid; gap: .6rem; }
 .plan-opcion {
@@ -115,7 +115,7 @@
 .confirmar-plan p { margin: 0 0 .7rem; font-size: .88rem; line-height: 1.45; }
 .confirmar-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
 .confirmar-acciones .btn { flex: 1 1 180px; width: auto; }
-.btn-peligro { border-color: var(--peligro) !important; color: var(--peligro) !important; }
+.btn-peligro { border-color: var(--peligro) !important; color: var(--peligro-texto) !important; }
 
 .boleto-contenido {
   border: 2px dashed var(--primario);
@@ -230,12 +230,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.menu-identidad-datos small { font-size: .72rem; color: var(--texto-suave); }
+.menu-identidad-datos small {
+  font-size: .74rem; color: var(--texto); font-weight: 600;
+}
 .menu-pista {
   margin: 2px 8px 8px;
   font-size: .76rem;
   line-height: 1.4;
-  color: var(--texto-suave);
+  color: var(--texto);
 }
 
 /* Un solo disparador: el chip sustituye al botón de opciones cuando hay sesión. */

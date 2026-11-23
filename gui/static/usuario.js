@@ -368,7 +368,7 @@
           '<span class="menu-avatar">' + iniciales() + "</span>" +
           "<span class=\"menu-identidad-datos\"><b>" +
           escaparHtml(nombreVisible(activo()) || nombreCorto()) + "</b><small>" +
-          escaparHtml(handle()) + " · " + (planActivo() ? "Pase Libre" : "Sin plan") +
+          (planActivo() ? "Pase Libre" : "Sin plan") +
           "</small></span>";
       }
     }

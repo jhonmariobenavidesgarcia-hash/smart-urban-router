@@ -103,21 +103,81 @@ def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:
     js = (ESTATICO / "app.js").read_text(encoding="utf-8")
     css = (ESTATICO / "style.css").read_text(encoding="utf-8")
     for id_html in (
-        "mira-reticula", "mira-panel", "mira-zona", "mira-coords", "mira-parada",
+        "mira-reticula", "mira-panel", "mira-zona", "mira-direccion", "mira-parada",
         "btn-mira-confirmar", "btn-mira-paradas", "btn-mira-limpiar",
         "btn-mira-top", "btn-mira-centro", "btn-mira-origen", "btn-mira-destino",
     ):
         assert 'id="' + id_html + '"' in html
     for funcion in (
-        "posicionMira", "puntoBajoMira", "zonaBajoMira", "actualizarMira",
-        "activarMira", "confirmarMira", "verParadasMira", "abrirParadasCerca",
+        "posicionMira", "puntoBajoMira", "zonaBajoMira", "textoDireccionMira",
+        "direccionBajoMira", "actualizarMira", "activarMira", "confirmarMira",
+        "verParadasMira", "abrirParadasCerca",
     ):
         assert funcion in js
-    assert 'mapa.on("move"' in js          # zona y coords en tiempo real
+    assert 'mapa.on("move"' in js          # zona y dirección en tiempo real
     assert 'mapa.on("moveend"' in js       # consulta final al soltar
+    assert "m.direccion = direccionBajoMira" in js
+    assert "mira-coords" not in html       # no se muestran coordenadas
+    assert "Coordenadas:" not in html
+    assert "Dirección:" in html
     assert "sin GPS" in html
     assert ".mira-reticula" in css
     assert "pointer-events: none" in css   # la retícula no estorba el arrastre
+
+
+def test_contraste_de_texto_ambos_temas() -> None:
+    css = (ESTATICO / "style.css").read_text(encoding="utf-8")
+    for token in (
+        "--primario-texto", "--azul-texto", "--ambar-texto",
+        "--peligro-texto", "--sobre-peligro",
+    ):
+        assert token in css
+    # Modo claro: gris secundario y acentos más oscuros que en modo oscuro.
+    bloque_claro = css.split('body[data-tema="claro"]', 1)[1].split("}", 1)[0]
+    assert "#526175" in bloque_claro
+    assert "#0069A0" in bloque_claro
+    assert "#8A4B00" in bloque_claro
+    assert "#B3261E" in bloque_claro
+    assert "color: var(--sobre-peligro)" in css  # rojo con texto legible
+
+
+def test_contraste_final_y_orden_visual_con_menu() -> None:
+    css = (ESTATICO / "style.css").read_text(encoding="utf-8")
+    cuenta_css = (ESTATICO / "cuenta.css").read_text(encoding="utf-8")
+    js = (ESTATICO / "app.js").read_text(encoding="utf-8")
+    usuario_js = (ESTATICO / "usuario.js").read_text(encoding="utf-8")
+
+    # Superficies casi opacas: el mapa no tiñe textos, chips, avisos ni mira.
+    assert "--solido" in css
+    bloque_claro = css.split('body[data-tema="claro"]', 1)[1].split("}", 1)[0]
+    assert "--solido" in bloque_claro  # se recalcula con la paleta clara
+    for selector in (".toast", ".mira-panel", ".chip {", ".menu {"):
+        bloque = css.split(selector, 1)[1].split("}", 1)[0]
+        assert "var(--solido)" in bloque
+    assert "font-weight: 700" in css.split(".toast", 1)[1].split("}", 1)[0]
+    assert "color: var(--texto)" in cuenta_css.split(
+        ".menu-identidad-datos small", 1)[1].split("}", 1)[0]
+
+    # El subtítulo de la cuenta ya no muestra el identificador ana.gonzalez.
+    assert 'escaparHtml(handle()) + " · "' not in usuario_js
+    assert 'planActivo() ? "Pase Libre" : "Sin plan"' in usuario_js
+
+    # Con el menú abierto, mira/retícula/chips/zoom ceden el paso.
+    assert "body.menu-abierto .mira-panel" in css
+    assert "body.menu-abierto .leaflet-top.leaflet-right" in css
+    assert "classList.toggle(\"menu-abierto\"" in js
+
+
+def test_logo_tiene_variante_oscura_por_tema() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    css = (ESTATICO / "style.css").read_text(encoding="utf-8")
+
+    assert (ESTATICO / "logo-mark-oscuro.png").is_file()
+    assert (ESTATICO / "logo-trazograph-oscuro.png").is_file()
+    assert "logo-mark-oscuro.png" in html
+    assert "logo-claro" in html and "logo-oscuro" in html
+    assert "body[data-tema=\"claro\"] .logo-claro" in css
+    assert "body[data-tema=\"claro\"] .logo-oscuro" in css
 
 
 def test_asistente_usa_tarifas_de_config_y_avatar_png() -> None:

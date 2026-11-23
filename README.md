@@ -130,7 +130,7 @@ smart-urban-router/
 │   ├── benchmark_solver.py     #   micro-benchmark del solver
 │   └── generar_demo_maracaibo.py
 │
-└── tests/                      # 176 pruebas (unitarias + integración sin BD real)
+└── tests/                      # 179 pruebas (unitarias + integración sin BD real)
 ```
 
 ## Convención de responsabilidades (para que nada se mezcle)

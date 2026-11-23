@@ -9,16 +9,17 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261124e" />
-  <link rel="stylesheet" href="login.css?v=20261124a" />
-  <link rel="stylesheet" href="cuenta.css?v=20261124a" />
+  <link rel="stylesheet" href="style.css?v=20261124i" />
+  <link rel="stylesheet" href="login.css?v=20261124b" />
+  <link rel="stylesheet" href="cuenta.css?v=20261124c" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
     <!-- ===================== Header flotante minimal ===================== -->
     <header id="topbar">
       <a class="marca" href="index.html" title="Volver a la portada de TrazoGraph">
-        <img class="marca-logo" src="logo-mark.png" alt="" width="26" height="26" />
+        <img class="marca-logo logo-claro" src="logo-mark.png?v=20261124a" alt="" width="26" height="26" />
+        <img class="marca-logo logo-oscuro" src="logo-mark-oscuro.png?v=20261124a" alt="" width="26" height="26" />
         <span class="logo-texto"><b>Trazo</b>Graph</span>
       </a>
       <div class="top-acciones">
@@ -81,7 +82,7 @@
       <span class="mira-anillo"></span><span class="mira-punto"></span>
     </div>
 
-    <!-- Resultado en vivo de la mira: zona, coordenadas y parada cercana. -->
+    <!-- Resultado en vivo de la mira: zona, dirección legible y parada cercana. -->
     <div id="mira-panel" class="mira-panel oculto" role="status" aria-live="polite">
       <div class="mira-cab">
         <span class="mira-titulo">⊕ Mira central</span>
@@ -91,7 +92,7 @@
         </div>
       </div>
       <p id="mira-zona" class="mira-zona">Mueve el mapa bajo la mira…</p>
-      <p id="mira-coords" class="mira-coords">Coordenadas: —</p>
+      <p id="mira-direccion" class="mira-direccion">Dirección: —</p>
       <p id="mira-parada" class="mira-parada">Buscando la parada más cercana…</p>
       <div class="mira-acciones">
         <button id="btn-mira-confirmar" class="btn primario" type="button" disabled>✅ Confirmar origen</button>
@@ -513,7 +514,8 @@
   <!-- ===================== Acceso / creación de usuario ================= -->
   <div id="login-overlay" class="login-overlay" role="dialog" aria-modal="true" aria-labelledby="login-titulo">
     <div class="login-tarjeta">
-      <img class="login-logo" src="logo-mark.png" alt="" width="44" height="44" />
+      <img class="login-logo logo-claro" src="logo-mark.png?v=20261124a" alt="" width="44" height="44" />
+      <img class="login-logo logo-oscuro" src="logo-mark-oscuro.png?v=20261124a" alt="" width="44" height="44" />
       <h1 id="login-titulo">Bienvenido a TrazoGraph</h1>
       <div class="login-tabs" role="tablist" aria-label="Formas de acceso">
         <button id="login-tab-ingresar" class="login-tab activo" type="button" role="tab" aria-selected="true" aria-controls="login-form">🔑 Ingresar</button>
@@ -585,8 +587,8 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="config.js?v=20261122e"></script>
-  <script src="usuario.js?v=20261124f"></script>
+  <script src="usuario.js?v=20261124g"></script>
   <script src="cuenta.js?v=20261124e"></script>
-  <script src="login.js?v=20261124a"></script>
+  <script src="login.js?v=20261124c"></script>
 </body>
 </html>

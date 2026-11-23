@@ -84,7 +84,7 @@
   font-size: .84rem;
   line-height: 1.35;
 }
-.login-error { color: var(--peligro, #FF5252); font-weight: 700; }
+.login-error { color: var(--peligro-texto, #FF7676); font-weight: 700; }
 .login-aviso { color: var(--primario-texto, var(--primario, #00E676)); font-weight: 700; }
 
 /* Pestañas de acceso / creación de usuario */

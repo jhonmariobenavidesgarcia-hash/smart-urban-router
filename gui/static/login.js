@@ -21,7 +21,7 @@
     appCargada = true;
     if (overlay) overlay.classList.add("oculto");
     var script = document.createElement("script");
-    script.src = "app.js?v=20261124e";
+    script.src = "app.js?v=20261124g";
     document.body.appendChild(script);
   }
 

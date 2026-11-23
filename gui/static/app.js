@@ -117,7 +117,7 @@ const estado = {
   // Mira central: selección manual sin GPS. El punto se calcula bajo la
   // retícula fija, no donde se tocó la pantalla.
   mira: {
-    activa: false, para: "origen", punto: null, zona: "", parada: null,
+    activa: false, para: "origen", punto: null, zona: "", direccion: "", parada: null,
     metros: null, seq: 0, timer: null,
   },
   perfil: "rapida", ruta: null, modoViaje: "bus", rutaBus: null, rutaPie: null,
@@ -2428,16 +2428,49 @@ function zonaBajoMira(punto) {
   return masCercano(zonas) || masCercano(lugares, 400);
 }
 
+/** Referencia de calle/avenida/sector legible, sin coordenadas ni ruido de OSM. */
+function textoDireccionMira(referencia) {
+  return String(referencia || "")
+    .replace(/\s*·\s*OSM\s+\w+\s+\d+.*$/i, "")
+    .replace(/\s*·\s*datos abiertos OpenStreetMap.*$/i, "")
+    .replace(/\s*·\s*referencia aproximada\s*$/i, "")
+    .trim();
+}
+
+/** Dirección aproximada bajo la mira. Usa el catálogo local (calles, avenidas
+ *  y sectores); si no hay nada cerca, devuelve un texto amigable en vez de
+ *  coordenadas. */
+function direccionBajoMira(punto, zona) {
+  const sinDireccion = /datos abiertos OpenStreetMap|punto de inter[eé]s/i;
+  let mejor = null;
+  for (const lugar of estado.catalogo || []) {
+    if (!lugar || !Number.isFinite(lugar.lat) || !Number.isFinite(lugar.lon)) continue;
+    const referencia = textoDireccionMira(lugar.referencia);
+    if (!referencia || sinDireccion.test(referencia)) continue;
+    const metros = distanciaMetros(punto.lat, punto.lon, lugar.lat, lugar.lon);
+    if (!mejor || metros < mejor.metros) {
+      mejor = { referencia, nombre: lugar.nombre, metros };
+    }
+  }
+  if (!mejor || mejor.metros > 1800) {
+    return zona && zona.nombre
+      ? `Dirección: ${zona.nombre}, Maracaibo (referencia aproximada)`
+      : "Dirección: sin referencia de calle en este punto";
+  }
+  const cerca = mejor.nombre ? ` · cerca de ${mejor.nombre}` : "";
+  return `Dirección: ${mejor.referencia}${cerca} (referencia aproximada)`;
+}
+
 function pintarMira() {
   const m = estado.mira;
   const zonaEl = $("mira-zona");
-  const coordsEl = $("mira-coords");
+  const direccionEl = $("mira-direccion");
   const paradaEl = $("mira-parada");
   const confirmar = $("btn-mira-confirmar");
   if (!zonaEl) return;
   if (!m.punto) {
     zonaEl.textContent = "Mueve el mapa bajo la mira…";
-    if (coordsEl) coordsEl.textContent = "Coordenadas: —";
+    if (direccionEl) direccionEl.textContent = "Dirección: —";
     if (paradaEl) paradaEl.textContent = "Buscando la parada más cercana…";
     if (confirmar) confirmar.disabled = true;
     return;
@@ -2446,8 +2479,8 @@ function pintarMira() {
     ? `Zona: ${m.zona.nombre}` +
       (m.zona.metros >= 50 ? ` (a ${formatearDistancia(m.zona.metros)})` : "")
     : "Zona: sin nombre catalogado";
-  if (coordsEl) {
-    coordsEl.textContent = `Coordenadas: ${m.punto.lat.toFixed(5)}, ${m.punto.lon.toFixed(5)}`;
+  if (direccionEl) {
+    direccionEl.textContent = m.direccion || "Dirección: sin referencia de calle en este punto";
   }
   if (paradaEl) {
     if (m.cargando) paradaEl.textContent = "Buscando la parada más cercana…";
@@ -2490,7 +2523,7 @@ async function cargarParadaMira(punto, seq) {
   pintarMira();
 }
 
-/** Se llama al mover el mapa. La zona y las coordenadas se actualizan ya;
+/** Se llama al mover el mapa. La zona y la dirección se actualizan ya;
  *  la consulta de paradas se agrupa para no saturar la API mientras arrastra. */
 function actualizarMira(inmediato = false) {
   const m = estado.mira;
@@ -2499,6 +2532,7 @@ function actualizarMira(inmediato = false) {
   if (!punto) return;
   m.punto = punto;
   m.zona = zonaBajoMira(punto);
+  m.direccion = direccionBajoMira(punto, m.zona);
   m.parada = null;
   m.metros = null;
   m.cargando = true;
@@ -2518,6 +2552,7 @@ function activarMira(activar, para) {
   m.parada = null;
   m.metros = null;
   m.zona = null;
+  m.direccion = "";
   m.seq += 1;
   if (activar) {
     activarModoColocarOrigen(false);
@@ -2538,7 +2573,7 @@ function activarMira(activar, para) {
   if (activar) {
     posicionMira();
     actualizarMira(true);
-    toast("Arrastra el mapa bajo la mira: verás la zona y la parada más cercana.", 4200);
+    toast("Arrastra el mapa bajo la mira: verás la zona, la dirección y la parada más cercana.", 4200);
   } else {
     pintarMira();
   }
@@ -4387,16 +4422,24 @@ function hayPanelSuperior() {
   });
 }
 
+function actualizarCesionVisual() {
+  const menu = $("menu");
+  const menuAbierto = menu && !menu.classList.contains("oculto");
+  document.body.classList.toggle("menu-abierto", Boolean(menuAbierto || hayPanelSuperior()));
+}
+
 function cederPaso() {
   const hoja = $("hoja");
   if (hoja) hoja.classList.add("cede-paso");
   ocultarTarjetaRuta();
+  actualizarCesionVisual();
 }
 
 function restaurarPaso() {
   if (hayPanelSuperior()) return;
   const hoja = $("hoja");
   if (hoja) hoja.classList.remove("cede-paso");
+  actualizarCesionVisual();
 }
 
 function alternarMenu() {
