@@ -244,7 +244,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
       <li><a href="#como">Cómo funciona</a></li>
     </ul>
     <div id="nav-invitado" class="nav-acceso">
-      <button id="nav-crear" class="btn ghost" type="button">Crear usuario</button>
+      <button id="nav-crear" class="btn ghost" type="button">Crear cuenta</button>
       <a class="btn main" href="app.html">Probar la app <span class="beta">beta</span></a>
     </div>
     <div id="nav-guardada" class="nav-acceso oculto">
@@ -582,13 +582,13 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
   function ping(){
     if(!window.fetch) return;
     var c = new AbortController();
-    var t = setTimeout(function(){ c.abort(); }, 12000);
-    fetch(API + "/health", { signal: c.signal, cache: "no-store" })
+    var t = setTimeout(function(){ c.abort(); }, 15000);
+    fetch(API + "/health", { signal: c.signal, cache: "no-store", mode: "cors" })
       .then(function(r){
         if (el) el.textContent = r.ok ? "Servicio: en línea" : "Servicio: despertando";
       })
       .catch(function(){
-        if (el) el.textContent = "Servicio: no disponible ahora";
+        if (el) el.textContent = "Servicio: despertando / no disponible";
       })
       .finally(function(){ clearTimeout(t); });
   }

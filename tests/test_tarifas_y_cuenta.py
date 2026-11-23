@@ -253,7 +253,7 @@ def test_landing_muestra_estado_de_usuario_en_la_barra() -> None:
     assert 'id="nav-guardada"' in html
     assert 'id="nav-logueado"' in html
     assert 'id="nav-user-menu"' in html
-    assert "Crear usuario" in html
+    assert "Crear cuenta" in html
     assert "landing.js" in html
     landing = (ESTATICO / "landing.js").read_text(encoding="utf-8")
     assert "tieneCuentaGuardada" in landing

@@ -334,6 +334,22 @@ function pedirJson(uri, opciones) {
   const tokenSesion = sessionStorage.getItem("trazograph_sesion_v1");
   if (tokenSesion) cabeceras["Authorization"] = "Bearer " + tokenSesion;
   const opcionesConSesion = Object.assign({}, opciones, { headers: cabeceras });
+
+  const timeoutMs = Number(opciones.timeoutMs || 20000);
+  const externo = opcionesConSesion.signal;
+  const controlador = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let timer = null;
+  let abortarPorTimeout = false;
+  const onAbort = () => { if (controlador) controlador.abort(); };
+  if (externo && controlador) {
+    if (externo.aborted) controlador.abort();
+    else externo.addEventListener("abort", onAbort, { once: true });
+  }
+  if (controlador && timeoutMs > 0) {
+    timer = setTimeout(() => { abortarPorTimeout = true; controlador.abort(); }, timeoutMs);
+  }
+  if (controlador) opcionesConSesion.signal = controlador.signal;
+
   return fetch(API + uri, opcionesConSesion).then(async (respuesta) => {
     const id = respuesta.headers.get("X-Request-ID");
     if (!respuesta.ok) {
@@ -348,11 +364,27 @@ function pedirJson(uri, opciones) {
     registrarBackend(true, { uri, requestId: id });
     return respuesta.status === 204 ? null : respuesta.json();
   }).catch((error) => {
-    // Los errores HTTP ya se registraron arriba; aquí solo los de red/timeout.
+    if (abortarPorTimeout) {
+      const e = new Error("El servidor tardó en responder. Puede estar despertando; intenta de nuevo.");
+      e.timeout = true;
+      e.cause = error;
+      registrarBackend(false, { uri, mensaje: e.message });
+      throw e;
+    }
+    // Los errores HTTP ya se registraron arriba; aquí solo los de red/abort.
     if (!error || !error.status) {
-      registrarBackend(false, { uri, mensaje: error && error.message });
+      const msg = (error && error.name === "AbortError")
+        ? "Solicitud cancelada."
+        : (error && /Failed to fetch|NetworkError|Load failed/i.test(error.message)
+          ? "No se pudo conectar con el servidor."
+          : (error && error.message) || "Error de red.");
+      registrarBackend(false, { uri, mensaje: msg });
+      if (error && !error.status) error.message = msg;
     }
     throw error;
+  }).finally(() => {
+    if (timer) clearTimeout(timer);
+    if (externo) externo.removeEventListener("abort", onAbort);
   });
 }
 

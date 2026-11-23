@@ -257,7 +257,7 @@ plan de remediación priorizado. El despliegue actual debe tratarse como demo.
      `main`; `render.yaml` fija build, start y health check `/health`.
    - Variables de entorno del servicio:
      - `DATABASE_URL` = la cadena de Supabase (con `?ssl=require`).
-     - `CORS_ORIGINS` = `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`
+     - `CORS_ORIGINS` = `https://trazograph.netlify.app,https://trazograph.vercel.app` (sin `/` final; previews de Vercel no incluidas)
      - `LOG_LEVEL` = `INFO`
    - La URL pública es `https://trazograph-api.onrender.com` (plan free: duerme
      tras ~15 min sin tráfico y el primer arranque tarda 30-60 s).

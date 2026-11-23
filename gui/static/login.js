@@ -102,11 +102,19 @@
    *  es un detalle interno que la interfaz ya no le pide a la persona. */
   async function iniciarRemoto(usuario, contrasena) {
     var base = window.TRAZAGRAPH_API_BASE || "";
-    var respuesta = await fetch(base + "/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ usuario: usuario, contrasena: contrasena }),
-    });
+    var controlador = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controlador ? setTimeout(function () { controlador.abort(); }, 25000) : null;
+    var respuesta;
+    try {
+      respuesta = await fetch(base + "/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usuario: usuario, contrasena: contrasena }),
+        signal: controlador ? controlador.signal : undefined,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!respuesta.ok) {
       var detalle = "Credenciales incorrectas";
       try {
@@ -123,10 +131,14 @@
 
   function errorLegible(fallo, errorLocal) {
     var mensaje = fallo && fallo.message ? fallo.message : "";
+    var abortado = fallo && fallo.name === "AbortError";
     if (errorLocal) {
       return errorLocal + " Para la cuenta de demostración, usa el botón 🚀.";
     }
-    if (!navigator.onLine || /fetch|network|failed/i.test(mensaje)) {
+    if (abortado) {
+      return "El servidor tardó en responder (puede estar despertando). Intenta de nuevo en unos segundos.";
+    }
+    if (!navigator.onLine || /fetch|network|failed|load failed/i.test(mensaje)) {
       return "No pudimos conectar con el servidor. Revisa tu conexión o entra como invitado.";
     }
     if (mensaje === "Credenciales incorrectas") {

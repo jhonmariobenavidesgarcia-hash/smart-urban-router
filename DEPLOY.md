@@ -16,8 +16,9 @@ Guía paso a paso para publicar el sistema completo. Orden recomendado:
   servicio `trazograph-api` → `https://trazograph-api.onrender.com`. La GUI
   apunta a esa URL desde `gui/static/config.js`. `DATABASE_URL` está
   configurada como **secreto** en Render (nunca se sube al repo) y
-  `CORS_ORIGINS` debe incluir los dominios frontend permitidos, por ejemplo
-  `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`. `/health`
+  `CORS_ORIGINS` debe incluir los dominios frontend permitidos. Valor recomendado
+  en Render: `https://trazograph.netlify.app,https://trazograph.vercel.app`
+  (con `https://`, separados por coma, **sin barra final**). `/health`
   devuelve `{"status":"ok"}` comprobando la BD con `SELECT 1`.
   - El plan free **duerme** el servicio tras ~15 min sin tráfico: la primera
     petición puede tardar 30-60 s en despertar. No es una caída.
@@ -87,7 +88,7 @@ git push -u origin main
    | Variable | Valor |
    |----------|-------|
    | `DATABASE_URL` | cadena de Supabase con `?ssl=require` (**secreto**) |
-   | `CORS_ORIGINS` | `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app` |
+   | `CORS_ORIGINS` | `https://trazograph.netlify.app,https://trazograph.vercel.app` |
    | `LOG_LEVEL` | `INFO` |
 4. Render asigna la URL `https://trazograph-api.onrender.com`.
 5. Verifica: `https://trazograph-api.onrender.com/health` → `{"status":"ok"}`.
@@ -113,9 +114,10 @@ git push -u origin main
 1. **Add New → Project** en Vercel e importa el mismo repo.
 2. Vercel usará `vercel.json`: `outputDirectory = "gui/static"`, sin build.
 3. Si la UI pide valores, deja el build command vacío y no uses variables de entorno.
-4. Despliega y anota la URL real, por ejemplo `https://TU-PROYECTO.vercel.app`.
+4. Despliega y anota la URL real. Para este proyecto usa `https://trazograph.vercel.app`.
 5. En Render, actualiza `CORS_ORIGINS` para incluir Netlify y Vercel:
-   `https://trazograph.netlify.app,https://TU-PROYECTO.vercel.app`.
+   `https://trazograph.netlify.app,https://trazograph.vercel.app`.
+   > Las URLs preview de Vercel (`*.vercel.app` por deploy) **no** están incluidas por este valor fijo. Si necesitas probar previews contra Render, agrégalas temporalmente a `CORS_ORIGINS` o usa un patrón/proxy; para producción usa siempre el dominio estable `https://trazograph.vercel.app`.
 
 > La URL del backend se resuelve en **runtime** dentro de
 > `gui/static/config.js`: en hosts locales/LAN usa el mismo origen; en hosts

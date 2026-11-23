@@ -2,7 +2,7 @@
  * gui/static/landing.js — portada: navbar por estado y precios del plan.
  *
  * Tres estados para la misma navbar:
- *   - Sin cuenta en este equipo: "Crear usuario" + "Probar la app".
+ *   - Sin cuenta en este equipo: "Crear cuenta" + "Probar la app".
  *   - Con cuenta guardada pero sesión cerrada: "Ingresar" + "Modo consulta".
  *   - Con sesión iniciada (usuario o demo): avatar con nombre y menú de usuario.
  *
