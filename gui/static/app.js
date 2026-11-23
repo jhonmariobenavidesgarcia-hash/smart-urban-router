@@ -1478,7 +1478,76 @@ function centroReferencia() {
 }
 
 // --------------------------------------------------------------------- mapa
-const mapa = L.map("mapa", { zoomControl: false }).setView([10.64, -71.60], 12);
+const MAPA_CONFIG = {
+  centro: [10.64, -71.6],
+  zoomInicial: 12,
+  minZoom: 11,
+  maxZoom: 20,
+  // Margen de holgura alrededor del bbox real de paradas (grados ~2-3 km).
+  margenBounds: 0.03,
+  maxBoundsViscosity: 1.0,
+};
+
+let limitesMapa = null;
+
+function puntoEnLimitesMapa(lat, lon) {
+  if (!limitesMapa) return true;
+  const la = Number(lat), lo = Number(lon);
+  return Number.isFinite(la) && Number.isFinite(lo) && limitesMapa.contains([la, lo]);
+}
+
+function acotarALimitesMapa(lat, lon) {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return null;
+  if (!limitesMapa) return { lat: la, lon: lo };
+  const sw = limitesMapa.getSouthWest();
+  const ne = limitesMapa.getNorthEast();
+  return {
+    lat: Math.min(ne.lat, Math.max(sw.lat, la)),
+    lon: Math.min(ne.lng, Math.max(sw.lng, lo)),
+  };
+}
+
+function calcularLimitesDesdeParadas() {
+  const puntos = [];
+  for (const n of estado.nodos || []) {
+    const lat = Number(n.lat), lon = Number(n.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) puntos.push([lat, lon]);
+  }
+  for (const f of estado.flexibles || []) {
+    const lat = Number(f.lat), lon = Number(f.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) puntos.push([lat, lon]);
+  }
+  if (!puntos.length) return null;
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (const [lat, lon] of puntos) {
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+  }
+  const m = MAPA_CONFIG.margenBounds;
+  return L.latLngBounds([minLat - m, minLon - m], [maxLat + m, maxLon + m]);
+}
+
+function aplicarLimitesMapa() {
+  const bounds = calcularLimitesDesdeParadas();
+  if (!bounds || !bounds.isValid()) return;
+  limitesMapa = bounds;
+  mapa.setMaxBounds(bounds);
+  mapa.setMinZoom(MAPA_CONFIG.minZoom);
+  mapa.options.maxBoundsViscosity = MAPA_CONFIG.maxBoundsViscosity;
+  if (!bounds.contains(mapa.getCenter())) {
+    mapa.fitBounds(bounds, { animate: false, padding: [20, 20] });
+  }
+}
+
+const mapa = L.map("mapa", {
+  zoomControl: false,
+  minZoom: MAPA_CONFIG.minZoom,
+  maxZoom: MAPA_CONFIG.maxZoom,
+  maxBoundsViscosity: MAPA_CONFIG.maxBoundsViscosity,
+}).setView(MAPA_CONFIG.centro, MAPA_CONFIG.zoomInicial);
 L.control.zoom({ position: "topright" }).addTo(mapa);
 
 // ---------------------------------------------------------------- mapa base
@@ -1627,6 +1696,7 @@ async function cargarDatos() {
     ]);
     estado.nodos = nodos; estado.tramos = tramos; estado.lineas = lineas;
     estado.flexibles = flexibles; estado.zonas = zonas;
+    aplicarLimitesMapa();
     indexarLineasPorNodo();
     dibujarRed();
     pintarZonas();
@@ -1698,7 +1768,7 @@ function pintarPOIs() {
     if (lugar.soloBusqueda) return false;
     if (!CATEGORIAS_POI_MAPA.has(lugar.categoria)) return false;
     if (esEstacionamiento(lugar) && !lugar.relevante) return false;
-    return Number.isFinite(lugar.lat) && Number.isFinite(lugar.lon);
+    return Number.isFinite(lugar.lat) && Number.isFinite(lugar.lon) && puntoEnLimitesMapa(lugar.lat, lugar.lon);
   });
   if (!elegibles.length) return;
   const visibles = elegibles
@@ -1798,6 +1868,7 @@ function dibujarRed() {
   }
 
   for (const n of estado.nodos) {
+    if (!puntoEnLimitesMapa(n.lat, n.lon)) continue;
     const info = tipoInfo(n.tipo);
     const lineas = lineasDeNodo(n.id);
     const chips = lineas.length
@@ -1821,6 +1892,7 @@ function dibujarRed() {
   }
 
   for (const f of estado.flexibles) {
+    if (!puntoEnLimitesMapa(f.lat, f.lon)) continue;
     L.circleMarker([f.lat, f.lon], {
       className: "geo-fondo",
       radius: 7, color: "#B388FF", fillColor: "#B388FF", fillOpacity: 0.75,
@@ -2385,6 +2457,10 @@ function pintarPuntoOrigen() {
  *  por calles reales y ruta. No deja líneas ni pines del punto anterior. */
 async function colocarOrigenEnMapa(lat, lon, opciones = {}) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  if (!puntoEnLimitesMapa(lat, lon)) {
+    toast("Ese punto está fuera del área de Maracaibo disponible en el mapa.", 3500);
+    return;
+  }
   activarModoColocarOrigen(false);
   estado.ultimoClic = { lat, lon };
   estado.miUbicacion = { lat, lon };
@@ -2700,32 +2776,35 @@ if (window.ResizeObserver && $("hoja")) {
 }
 
 function pintarMiUbicacion(lat, lon, precision, grados = null) {
-  const rumbo = Number.isFinite(grados) ? grados : rumboUsuarioActual(lat, lon);
+  const punto = acotarALimitesMapa(lat, lon);
+  if (!punto) return marcadorYo;
+  const latP = punto.lat, lonP = punto.lon;
+  const rumbo = Number.isFinite(grados) ? grados : rumboUsuarioActual(latP, lonP);
   const detalle = precision && precision > 0
     ? ` (±${Math.round(precision)} m${precision > UMBRAL_PRECISION_APROXIMADA ? ", aproximada" : ""})`
     : " (estimada)";
-  const contenido = `Estás aquí${detalle}`;
+  const fuera = !puntoEnLimitesMapa(lat, lon);
+  const contenido = fuera ? `Ubicación fuera del área operativa${detalle}` : `Estás aquí${detalle}`;
 
   // Reutilizamos el marker: `clearLayers()` en cada lectura GPS hacía parpadear
   // el punto y borraba cualquier otro indicador de la misma capa.
   if (marcadorYo && capaYo.hasLayer(marcadorYo)) {
-    marcadorYo.setLatLng([lat, lon]);
+    marcadorYo.setLatLng([latP, lonP]);
     marcadorYo.setIcon(iconoYo(rumbo));
     marcadorYo.setPopupContent(contenido);
   } else {
-    marcadorYo = L.marker([lat, lon], {
-      icon: iconoYo(rumbo), zIndexOffset: 550, pane: "navCursor",
+    marcadorYo = L.marker([latP, lonP], {
+      icon: iconoYo(rumbo), zIndexOffset: 1000, pane: "navCursor", interactive: false,
     }).addTo(capaYo).bindPopup(contenido);
   }
 
   if (circuloPrecisionYo && capaYo.hasLayer(circuloPrecisionYo)) {
-    capaYo.removeLayer(circuloPrecisionYo);
-  }
-  circuloPrecisionYo = null;
-  if (precision && precision > 0) {
-    circuloPrecisionYo = L.circle([lat, lon], {
+    circuloPrecisionYo.setLatLng([latP, lonP]);
+    circuloPrecisionYo.setRadius(Math.min(precision || 0, 250));
+  } else {
+    circuloPrecisionYo = L.circle([latP, lonP], {
       pane: "navCursor", interactive: false,
-      radius: Math.min(precision, 250),
+      radius: Math.min(precision || 0, 250),
       color: "#29B6F6", weight: 1, fillColor: "#29B6F6", fillOpacity: 0.12,
     }).addTo(capaYo);
   }
@@ -2736,9 +2815,14 @@ function pintarMiUbicacion(lat, lon, precision, grados = null) {
 mapa.on("click", (evento) => {
   // En modo mira el toque no elige nada: manda la retícula, no el dedo.
   if (estado.mira.activa) return;
-  estado.ultimoClic = { lat: evento.latlng.lat, lon: evento.latlng.lng };
+  const lat = evento.latlng.lat, lon = evento.latlng.lng;
+  if (!puntoEnLimitesMapa(lat, lon)) {
+    toast("Ese punto está fuera del área de Maracaibo disponible en el mapa.", 3500);
+    return;
+  }
+  estado.ultimoClic = { lat, lon };
   if (estado.modoColocarOrigen) {
-    colocarOrigenEnMapa(evento.latlng.lat, evento.latlng.lng, { nombre: "Origen tocado en el mapa" });
+    colocarOrigenEnMapa(lat, lon, { nombre: "Origen tocado en el mapa" });
     return;
   }
   const para = !estado.origen ? "origen" : (!estado.destino ? "destino" : "destino");
@@ -5468,14 +5552,21 @@ async function activarMiUbicacion() {
   }
 
   const { latitude: lat, longitude: lon, accuracy } = pos.coords;
-  logAccion("ubicacion.obtenida", { lat, lon, precision_m: accuracy });
-  estado.miUbicacion = { lat, lon };
+  const dentro = puntoEnLimitesMapa(lat, lon);
+  const punto = dentro ? { lat, lon } : acotarALimitesMapa(lat, lon);
+  logAccion("ubicacion.obtenida", { lat, lon, precision_m: accuracy, dentro_limites: dentro });
+  if (!punto) return;
+  estado.miUbicacion = punto;
   estado.precisionUbicacion = accuracy;
   estado.ubicacionFijadaManual = false;
-  pintarMiUbicacion(lat, lon, accuracy);
+  pintarMiUbicacion(punto.lat, punto.lon, accuracy);
   actualizarChipUbicacion();
-  if (esUbicacionAproximada()) toast(mensajeUbicacionAproximada(), 9000);
-  mapa.setView([lat, lon], 15);
+  if (!dentro) {
+    toast("Tu ubicación está fuera del área de Maracaibo. Se usó el punto más cercano dentro del mapa.", 7000);
+  } else if (esUbicacionAproximada()) {
+    toast(mensajeUbicacionAproximada(), 9000);
+  }
+  mapa.setView([punto.lat, punto.lon], 15);
   pintaSeleccion();
 
   // Una sola pantalla: mostramos la parada recomendada y las alternativas
@@ -5484,9 +5575,9 @@ async function activarMiUbicacion() {
   seleccionarPanel("mapa");
 
   try {
-    const { nodos, radio } = await buscarParadasCerca(lat, lon, 12);
-    logAccion("paradas.cercanas", { total: nodos.length, radio_metros: radio });
-    mostrarCercaCard(nodos, { lat, lon });
+    const { nodos, radio } = await buscarParadasCerca(punto.lat, punto.lon, 12);
+    logAccion("paradas.cercanas", { total: nodos.length, radio_metros: radio, dentro_limites: dentro });
+    mostrarCercaCard(nodos, punto);
     actualizarInicio();
 
     if (!estado.cercanos.length) {
@@ -5966,8 +6057,16 @@ function configurarGestoHoja() {
     hoja.style.transform = "translateY(" + val + "px)";
     hoja.classList.toggle("oculta-abajo", val >= maxOculta - 2);
   }
-  function mostrarHoja(animar) { aplicarTranslate(0, animar !== false); }
-  function ocultarHoja(animar) { aplicarTranslate(Math.max(0, hoja.offsetHeight - 34), animar !== false); }
+  let invalidateMapaTimer = 0;
+  function programarInvalidateMapa() {
+    if (invalidateMapaTimer) clearTimeout(invalidateMapaTimer);
+    invalidateMapaTimer = setTimeout(() => {
+      invalidateMapaTimer = 0;
+      try { mapa.invalidateSize({ animate: false }); } catch (_) {}
+    }, 320);
+  }
+  function mostrarHoja(animar) { aplicarTranslate(0, animar !== false); programarInvalidateMapa(); }
+  function ocultarHoja(animar) { aplicarTranslate(Math.max(0, hoja.offsetHeight - 34), animar !== false); programarInvalidateMapa(); }
 
   asa.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.pointerType !== "touch") return;
