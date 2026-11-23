@@ -187,6 +187,20 @@ function toast(mensaje, ms = 2800, clase = "") {
   el._t = setTimeout(() => (el.className = "toast oculto"), ms);
 }
 
+function avisoSuperior(mensaje, tipo = "info", ms = 3200) {
+  const cont = $("avisos-superiores");
+  if (!cont) { toast(mensaje, ms, tipo === "error" ? "error" : tipo === "exito" ? "exito" : ""); return; }
+  const div = document.createElement("div");
+  div.className = "aviso-top " + (tipo || "info");
+  div.textContent = resumirToast(mensaje, 140);
+  cont.appendChild(div);
+  setTimeout(() => {
+    div.style.opacity = "0";
+    div.style.transition = "opacity .2s";
+    setTimeout(() => div.remove(), 220);
+  }, Math.max(1200, Number(ms) || 3200));
+}
+
 function colorLinea(id) { return PALETA_LINEAS[Number(id || 0) % PALETA_LINEAS.length]; }
 
 function normalizar(texto) {
@@ -5183,7 +5197,17 @@ function alternarChat(abrir) {
   }
 }
 
-function agregarMensajeChat(texto, quien) {
+let chatSecuencia = 0;
+let chatDestinoPendiente = null;
+
+function cancelarSecuenciaChat() { chatSecuencia += 1; quitarTypingChat(); return chatSecuencia; }
+function esperaChat(ms, token) {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(token === chatSecuencia), Math.max(0, ms || 0));
+    // no stored; token check is enough
+  });
+}
+function agregarMensajeChat(texto, quien, opciones) {
   const cont = $("chat-mensajes");
   const div = document.createElement("div");
   div.className = "chat-burbuja " + (quien === "user" ? "usuario" : "bot");
@@ -5200,6 +5224,27 @@ function agregarMensajeChat(texto, quien) {
   }
   cont.appendChild(div);
   cont.scrollTop = cont.scrollHeight;
+  return div;
+}
+function mostrarTypingChat() {
+  quitarTypingChat();
+  const cont = $("chat-mensajes");
+  const div = document.createElement("div");
+  div.id = "chat-typing";
+  div.className = "chat-burbuja bot typing";
+  div.innerHTML = `<img class="chat-burbuja-avatar" src="${AVATAR_ASISTENTE}" alt=""><span class="typing-dots"><span>.</span><span>.</span><span>.</span> Calculando...</span>`;
+  cont.appendChild(div);
+  cont.scrollTop = cont.scrollHeight;
+}
+function quitarTypingChat() { const t = $("chat-typing"); if (t) t.remove(); }
+async function decirPasoChat(texto, token, ms) {
+  if (token !== chatSecuencia) return false;
+  mostrarTypingChat();
+  const ok = await esperaChat(ms == null ? 2800 : ms, token);
+  quitarTypingChat();
+  if (!ok || token !== chatSecuencia) return false;
+  agregarMensajeChat(texto, "bot");
+  return true;
 }
 
 /** Texto de tarifa/transbordo construido desde la fuente central de precios
@@ -5294,227 +5339,108 @@ function iniciarVozChat() {
   try { reconocimientoVoz.start(); } catch (_) {}
 }
 
-async function enviarChat(texto) {
-  const pregunta = (texto ?? $("chat-texto").value).trim();
-  if (!pregunta) return;
-  agregarMensajeChat(pregunta, "user");
-  $("chat-texto").value = "";
-  pintarSugerenciasChat([]);
-  const payload = { texto: pregunta, usuario_id: estado.usuarioId };
-  if (estado.origen && estado.destino) {
-    payload.origen_id = estado.origen.id;
-    payload.destino_id = estado.destino.id;
-    payload.waypoints = estado.waypoints.map((w) => w.id);
-    payload.preferencia_seguridad = estado.perfil === "segura";
-  }
-  if (estado.miUbicacion) {
-    payload.lat = estado.miUbicacion.lat;
-    payload.lon = estado.miUbicacion.lon;
-  }
-  try {
-    const d = await pedirJson("/asistente", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const esTarifa = d.intencion === "tarifa" || d.intencion === "transbordo";
-    const respuesta = esTarifa
-      ? (respuestaTarifaDesdeConfig(d.intencion) || d.respuesta)
-      : d.respuesta;
-    agregarMensajeChat(respuesta, "bot");
-    if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
-    if (d.datos) {
-      if (d.datos.origen_sugerido && !estado.origen) {
-        const n = d.datos.origen_sugerido;
-        if (n.id) {
-          toast(`Parada más cercana sugerida: ${n.nombre}`, 4000);
-        }
-      }
-      if ((d.datos.necesita_ubicacion || d.datos.auto_ubicar) && !estado.miUbicacion) {
-        agregarMensajeChat("Voy a pedirte acceso a tu ubicación GPS para guiarte más rápido.", "bot");
-        setTimeout(() => solicitarUbicacionParaAsistente(pregunta), 600);
-      }
-    }
-  } catch (error) {
-    agregarMensajeChat("Ups, no pude responder ahora (" + error.message + ").", "bot");
-  }
+function nodoDesdeDato(n) {
+  if (!n || !n.id) return null;
+  const base = estado.nodos.find((x) => x.id === n.id) || {};
+  return { ...base, ...n };
+}
+function nombreLineaRuta(ruta) {
+  if (!ruta) return "";
+  const tramoBus = (ruta.tramos || []).find((t) => t.modo !== "pie" && (t.linea_nombre || t.linea_id));
+  if (tramoBus) return tramoBus.linea_nombre || (estado.lineas.find((l) => l.id === tramoBus.linea_id)?.nombre) || "una línea";
+  return (ruta.lineas_usadas || [])[0] || "";
 }
 
-// --------------------------------------------------------- mi ubicación
-// La búsqueda de paradas usa RADIO_PARADAS_CERCANAS y se filtra además por
-// LIMITE_CAMINATA_PARADA: nunca ampliamos a 5/20 km para proponer caminatas.
+async function ejecutarFlujoGuiaAsistente(pregunta, token) {
+  if (token !== chatSecuencia) return;
+  const ctx = { texto: String(pregunta || ""), usuario_id: estado.usuarioId, preferencia_seguridad: estado.perfil === "segura" };
+  if (estado.miUbicacion) { ctx.lat = estado.miUbicacion.lat; ctx.lon = estado.miUbicacion.lon; }
+  if (estado.origen && estado.origen.id) ctx.origen_id = estado.origen.id;
+  if (chatDestinoPendiente && chatDestinoPendiente.id) ctx.destino_id = chatDestinoPendiente.id;
+  else if (estado.destino && estado.destino.id) ctx.destino_id = estado.destino.id;
 
-function logAccion(accion, datos, nivel) {
-  if (typeof window.trazographLog === "function") {
-    try {
-      window.trazographLog(accion, datos, nivel);
-    } catch (_) { /* el log nunca debe romper la app */ }
-  }
-}
+  let d;
+  try { mostrarTypingChat(); d = await pedirJson("/asistente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ctx) }); }
+  finally { quitarTypingChat(); }
+  if (token !== chatSecuencia) return;
+  const datos = d.datos || {};
+  if (datos.destino_lugar) chatDestinoPendiente = { ...(chatDestinoPendiente || {}), ...datos.destino_lugar };
+  if (datos.destino_sugerido) chatDestinoPendiente = { ...(chatDestinoPendiente || {}), ...datos.destino_sugerido };
+  if (datos.parada_destino) chatDestinoPendiente = { ...(chatDestinoPendiente || {}), parada: datos.parada_destino };
+  if (chatDestinoPendiente && chatDestinoPendiente.nombre) avisoSuperior("Destino: " + chatDestinoPendiente.nombre, "info", 3000);
 
-function contextoUbicacion() {
-  if (!navigator.geolocation) return "no-soportado";
-  // Los navegadores solo permiten GPS en HTTPS o en localhost/127.0.0.1.
-  // Abrir la app desde el teléfono como http://192.168.x.x:8000 la bloquea.
-  if (!window.isSecureContext) return "inseguro";
-  return "ok";
-}
-
-function mensajeUbicacionInsegura() {
-  return (
-    "El navegador bloquea el GPS en direcciones http:// de la red local. " +
-    "Abre https://trazograph.netlify.app o http://localhost:8000 para usar tu ubicación."
-  );
-}
-
-function consultarPermisoUbicacion() {
-  if (!navigator.permissions || !navigator.permissions.query) {
-    return Promise.resolve("desconocido");
-  }
-  return navigator.permissions
-    .query({ name: "geolocation" })
-    .then((estado) => estado.state)
-    .catch(() => "desconocido");
-}
-
-function obtenerPosicion(opciones) {
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, opciones);
-  });
-}
-
-async function pedirUbicacion() {
-  const contexto = contextoUbicacion();
-  if (contexto === "no-soportado") {
-    const error = new Error("geolocalizacion-no-soportada");
-    error.motivo = "no-soportado";
-    throw error;
-  }
-  if (contexto === "inseguro") {
-    const error = new Error("contexto-inseguro");
-    error.motivo = "inseguro";
-    throw error;
-  }
-
-  const permiso = await consultarPermisoUbicacion();
-  logAccion("geo.permiso", { estado: permiso });
-  if (permiso === "denied") {
-    const error = new Error("permiso-denegado");
-    error.code = 1;
-    throw error;
-  }
-
-  try {
-    return await obtenerPosicion({
-      enableHighAccuracy: true,
-      timeout: 12000,
-      maximumAge: 30000,
-    });
-  } catch (error) {
-    // Un portátil sin GPS suele agotar el tiempo con alta precisión.
-    // Reintentamos en modo aproximado (WiFi/IP) antes de rendirnos.
-    if (error && (error.code === 2 || error.code === 3)) {
-      logAccion(
-        "geo.reintento_sin_alta_precision",
-        { codigo: error.code, mensaje: error.message },
-        "warn"
-      );
-      return await obtenerPosicion({
-        enableHighAccuracy: false,
-        timeout: 20000,
-        maximumAge: 60000,
-      });
-    }
-    throw error;
-  }
-}
-
-function mensajeErrorUbicacion(error) {
-  if (error && error.motivo === "inseguro") return mensajeUbicacionInsegura();
-  if (error && error.motivo === "no-soportado") {
-    return "Tu navegador no soporta geolocalización. Toca el mapa o escribe el nombre de tu parada.";
-  }
-  const codigo = error && error.code;
-  if (codigo === 1) {
-    return (
-      "Permiso de ubicación denegado. Toca el candado de la barra de direcciones, " +
-      "permite la ubicación y recarga la página."
-    );
-  }
-  if (codigo === 2) {
-    return "No se pudo determinar tu ubicación (GPS no disponible). Toca el mapa o escribe el nombre de tu parada.";
-  }
-  if (codigo === 3) {
-    return "La ubicación tardó demasiado. Intenta otra vez o toca el mapa para elegir tu parada.";
-  }
-  return "No se pudo obtener tu ubicación. Revisa los permisos del navegador.";
-}
-
-async function buscarParadasCerca(lat, lon, limite = 12) {
-  const radio = RADIO_PARADAS_CERCANAS;
-  const nodos = await pedirJson(
-    `/nodos-cercanos?lat=${lat}&lon=${lon}&radio_metros=${radio}&limite=${limite}`
-  );
-  // El radio de la API es solo un filtro inicial: la distancia que manda es
-  // la recalculada aquí y jamás puede superar el umbral de caminata.
-  const caminables = (Array.isArray(nodos) ? nodos : [])
-    .filter((n) => esRutable(n) && distanciaMetros(lat, lon, n.lat, n.lon) <= LIMITE_CAMINATA_PARADA)
-    .sort((a, b) =>
-      distanciaMetros(lat, lon, a.lat, a.lon) - distanciaMetros(lat, lon, b.lat, b.lon)
-    );
-  return { nodos: caminables, radio };
-}
-
-async function solicitarUbicacionParaAsistente(pregunta) {
-  toast("Solicitando acceso a tu ubicación...", 2000);
-  let pos;
-  try {
-    pos = await pedirUbicacion();
-  } catch (error) {
-    logAccion(
-      "ubicacion.error",
-      { origen: "asistente", codigo: error && error.code, motivo: error && error.motivo },
-      "error"
-    );
-    toast(mensajeErrorUbicacion(error), 8000, "error");
-    agregarMensajeChat(
-      "Para guiarte necesito tu GPS. Puedes activar 'Usar mi ubicación' en el mapa o desde el chat otra vez.",
-      "bot"
-    );
+  const necesitaUbicacion = (datos.necesita_ubicacion || datos.auto_ubicar) && !estado.miUbicacion;
+  if (necesitaUbicacion) {
+    await decirPasoChat("Tengo tu destino" + (chatDestinoPendiente?.nombre ? ` (${chatDestinoPendiente.nombre})` : "") + ". Dame un momento para ubicarte y recalcular la ruta exacta hacia tu destino...", token, 1000);
+    if (token !== chatSecuencia) return;
+    await solicitarUbicacionParaAsistente(String(pregunta || "Calcular ruta desde mi ubicación"), token, { continuarFlujo: true });
     return;
   }
 
-  const lat = pos.coords.latitude;
-  const lon = pos.coords.longitude;
-  estado.miUbicacion = { lat, lon };
-  estado.precisionUbicacion = pos.coords.accuracy;
-  estado.ubicacionFijadaManual = false;
-  pintarMiUbicacion(lat, lon, pos.coords.accuracy);
-  actualizarChipUbicacion();
-  mapa.setView([lat, lon], 16);
-  logAccion("ubicacion.obtenida", {
-    origen: "asistente",
-    lat,
-    lon,
-    precision_m: pos.coords.accuracy,
-  });
-  toast("Ubicación obtenida. Calculando parada más cercana...", 2500);
+  const origenSug = nodoDesdeDato(datos.origen_sugerido);
+  const paradaDestino = nodoDesdeDato(datos.parada_destino || datos.destino_sugerido);
+  if (origenSug) { estado.origen = origenSug; pintarSelector(); avisoSuperior("Origen: " + nombreBase(origenSug), "exito", 3000); }
+  const nombreDestino = chatDestinoPendiente?.nombre || datos.destino_lugar?.nombre || paradaDestino?.nombre || estado.destino?.nombre || "tu destino";
+  if (!await decirPasoChat(`Paso 1: Te ubico cerca de ${origenSug ? nombreBase(origenSug) : "tu zona actual"}. Tu parada de salida más cercana es ${origenSug ? nombreBase(origenSug) : "la parada sugerida"} y vamos hacia ${nombreDestino}.`, token, 2600)) return;
+
+  if (paradaDestino) { estado.destino = paradaDestino; pintarSelector(); avisoSuperior("Seleccionando destino: " + nombreDestino, "info", 2800); }
+  actualizarBotonCalcular();
+  if (!await decirPasoChat(`Paso 2: Estoy ajustando origen, destino y buscando la mejor ruta/bus hacia ${nombreDestino}...`, token, 2800)) return;
+
+  if (!(estado.origen && estado.destino)) {
+    agregarMensajeChat(d.respuesta || "Necesito origen y destino para trazar la ruta.", "bot");
+    if (d.sugerencias?.length) pintarSugerenciasChat(d.sugerencias);
+    return;
+  }
+
+  let ruta;
+  try { mostrarTypingChat(); ruta = await buscarRuta(); } catch (e) { quitarTypingChat(); if (token === chatSecuencia) agregarMensajeChat("No pude trazar la ruta: " + e.message, "bot"); return; }
+  quitarTypingChat();
+  if (token !== chatSecuencia) return;
+  pintarRuta(ruta); mostrarResultados(ruta); mostrarTarjetaRuta(ruta); cambiarTab("rutas");
+  const linea = nombreLineaRuta(ruta);
+  avisoSuperior("Ruta trazada: " + (linea ? `toma la línea ${linea}` : "ruta lista"), "exito", 3400);
+  if (!await decirPasoChat(`Paso 3: ${linea ? `Toma la línea ${linea}` : "Ya tracé la mejor ruta disponible"}. Ya puedes ver el trazado en el mapa.`, token, 2800)) return;
+
+  const guia = Array.isArray(datos.guia) ? datos.guia : [];
+  const resumen = guia.length ? guia.map((g, i) => `${i + 1}. ${g}`).join("\n") : resumirViaje(ruta);
+  if (!await decirPasoChat(`Paso 4: Esto es lo que tienes que hacer:\n${resumen}`, token, 2900)) return;
+  avisoSuperior("Guía lista en el mapa", "exito", 2800);
+  setTimeout(() => { if (token === chatSecuencia) alternarChat(false); }, 900);
+  if (d.sugerencias?.length) pintarSugerenciasChat(d.sugerencias);
+}
+
+async function enviarChat(texto) {
+  const pregunta = (texto ?? $("chat-texto").value).trim();
+  if (!pregunta) return;
+  const token = cancelarSecuenciaChat();
+  agregarMensajeChat(pregunta, "user");
+  $("chat-texto").value = "";
+  pintarSugerenciasChat([]);
+
+  const m = pregunta.match(/(?:ir a|llegar a|llegue a|voy a|vamos a|hacia|destino a|destino)\s+([a-záéíóúñ0-9\s\.\-]{3,60})$/i);
+  if (m && !/mi ubicaci[oó]n|mi parada|origen/i.test(m[1])) chatDestinoPendiente = { ...(chatDestinoPendiente || {}), nombre: m[1].trim() };
+
+  const esViaje = /(?:como llego|c[oó]mo llego|ir a|voy a|ruta|llevame|ll[eé]vame|destino|ujgh|universidad|calcular ruta)/i.test(pregunta) || !!chatDestinoPendiente;
   try {
-    const payload = { texto: pregunta, usuario_id: estado.usuarioId, lat, lon };
-    const d = await pedirJson("/asistente", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    agregarMensajeChat(d.respuesta, "bot");
-    if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
-  } catch (e) {
-    logAccion("asistente.error_con_ubicacion", { mensaje: e && e.message }, "error");
-    toast("No se pudo calcular la ruta con tu ubicación", 4000, "error");
+    if (esViaje) { await ejecutarFlujoGuiaAsistente(pregunta, token); return; }
+    const payload = { texto: pregunta, usuario_id: estado.usuarioId };
+    if (estado.origen && estado.origen.id) payload.origen_id = estado.origen.id;
+    if (estado.destino && estado.destino.id) payload.destino_id = estado.destino.id;
+    if (estado.miUbicacion) { payload.lat = estado.miUbicacion.lat; payload.lon = estado.miUbicacion.lon; }
+    mostrarTypingChat();
+    const d = await pedirJson("/asistente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    quitarTypingChat();
+    if (token !== chatSecuencia) return;
+    const esTarifa = d.intencion === "tarifa" || d.intencion === "transbordo";
+    agregarMensajeChat(esTarifa ? (respuestaTarifaDesdeConfig(d.intencion) || d.respuesta) : d.respuesta, "bot");
+    if (d.sugerencias?.length) pintarSugerenciasChat(d.sugerencias);
+  } catch (error) {
+    quitarTypingChat();
+    if (token === chatSecuencia) agregarMensajeChat("Ups, no pude responder ahora (" + error.message + ").", "bot");
   }
 }
 
-// --------------------------------------------------------- mi ubicación
 async function activarMiUbicacion() {
   logAccion("ubicacion.solicitud", {
     contexto_seguro: window.isSecureContext,
