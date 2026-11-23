@@ -46,54 +46,77 @@
       .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
-  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
-  var RE_CEDULA_VE = /^(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})$/i;
-  var RE_TELEFONO_VE = /^(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}$/;
+  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
+  var RE_CEDULA_VE = /^[VE]-[1-9]\d{6,7}$/;
+  var RE_TELEFONO_VE = /^0(?:412|414|424|416|426|2\d\d)\d{7}$/;
+  var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
+  var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)$/i;
 
   function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
 
+  function limpiarNombre(valor) {
+    var v = String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ");
+    return v.slice(0, 50);
+  }
+
   function validarNombrePersona(valor, etiqueta) {
     var v = String(valor == null ? "" : valor).trim().replace(/\s+/g, " ");
+    var campo = etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1);
     if (v.length < 2) return "Escribe " + etiqueta + " (mínimo 2 letras).";
-    if (v.length > 80) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + " es muy largo.";
-    if (!RE_NOMBRE_PERSONA.test(v)) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + ": solo letras, espacios, apóstrofes o guiones.";
+    if (v.length > 50) return campo + ": máximo 50 caracteres.";
+    if (!RE_NOMBRE_PERSONA.test(v)) return campo + ": solo letras y espacios simples.";
     return null;
   }
 
   function normalizarCedula(valor) {
-    var v = String(valor == null ? "" : valor).trim().toUpperCase().replace(/\s+/g, "");
-    var prefijo = /^[VE]/.test(v) ? v.charAt(0) : "V";
-    var d = digitos(v);
-    if (d.length < 6 || d.length > 8) return v;
-    return prefijo + "-" + Number(d).toLocaleString("es-VE");
+    var v = String(valor == null ? "" : valor).toUpperCase().replace(/[^VE0-9]/g, "");
+    var prefijo = v.charAt(0) === "E" ? "E" : "V";
+    var d = v.replace(/[^0-9]/g, "").slice(0, 8);
+    return prefijo + "-" + d;
   }
 
   function validarCedula(valor, obligatorio) {
-    var v = String(valor == null ? "" : valor).trim();
-    if (!v) return obligatorio ? "Escribe tu cédula." : null;
-    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V/E y 6 a 8 dígitos.";
-    var d = digitos(v);
-    if (d.length < 6 || d.length > 8) return "La cédula debe tener 6 a 8 dígitos.";
+    var v = normalizarCedula(valor);
+    if (!v || v === "V-" || v === "E-") return obligatorio ? "Escribe tu cédula." : null;
+    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V- o E- y 7 u 8 dígitos (desde 1.000.000).";
+    var n = Number(v.slice(2));
+    if (n < 1000000 || n > 99999999) return "Cédula inválida: debe ser desde 1.000.000 en adelante.";
     return null;
   }
 
-  function normalizarTelefono(valor) {
-    var d = digitos(valor);
-    if (d.length === 11 && d.charAt(0) === "0") return d.slice(0, 4) + "-" + d.slice(4, 7) + "-" + d.slice(7);
-    if (d.length === 12 && d.slice(0, 2) === "58") {
-      var local = "0" + d.slice(2);
-      return local.slice(0, 4) + "-" + local.slice(4, 7) + "-" + local.slice(7);
+  function normalizarTelefono(valor, tipo) {
+    var raw = String(valor == null ? "" : valor).trim();
+    if ((tipo || "ve") === "extranjero") {
+      var ext = raw.replace(/[^\d+]/g, "");
+      if (ext.charAt(0) !== "+") ext = "+" + ext.replace(/\+/g, "");
+      ext = "+" + ext.slice(1).replace(/\D/g, "").slice(0, 15);
+      return ext === "+" ? "+" : ext;
     }
-    return String(valor == null ? "" : valor).trim();
+    var d = digitos(raw);
+    if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
+    return d.slice(0, 11);
   }
 
-  function validarTelefono(valor, obligatorio) {
+  function validarTelefono(valor, obligatorio, tipo) {
     var v = String(valor == null ? "" : valor).trim();
-    if (!v) return obligatorio ? "Escribe tu teléfono." : null;
-    if (!RE_TELEFONO_VE.test(v)) return "Teléfono inválido. Usa 0412/0414/0424/0416/0422 (10-11 dígitos).";
-    var d = digitos(v);
-    var efectivo = d.length === 12 && d.slice(0, 2) === "58" ? d.length - 1 : d.length;
-    if (efectivo < 10 || efectivo > 11) return "El teléfono debe tener 10 a 11 dígitos.";
+    var esExt = (tipo || "ve") === "extranjero";
+    if (!v || (esExt && v === "+")) return obligatorio ? "Escribe tu teléfono." : null;
+    if (esExt) {
+      if (!RE_TELEFONO_EXT.test(v)) return "Teléfono extranjero inválido. Usa + y 8 a 15 dígitos.";
+      return null;
+    }
+    var n = normalizarTelefono(v, "ve");
+    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: 11 dígitos exactos (ej. 04121234567).";
+    return null;
+  }
+
+  function normalizarCorreo(valor) { return String(valor == null ? "" : valor).trim().toLowerCase().slice(0, 120); }
+
+  function validarCorreo(valor, obligatorio) {
+    var v = normalizarCorreo(valor);
+    if (!v) return obligatorio ? "Escribe tu correo de verificación." : null;
+    if (v.length > 120) return "Correo inválido: máximo 120 caracteres.";
+    if (!RE_CORREO.test(v)) return "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es.";
     return null;
   }
 
@@ -229,7 +252,7 @@
         escapar([c.nombres, c.apellidos].filter(Boolean).join(" ")) + "</span>");
     }
     if (c.cedula) partes.push('<span class="cuenta-pill">🪪 ' + escapar(c.cedula) + "</span>");
-    if (c.telefono) partes.push('<span class="cuenta-pill">📞 ' + escapar(c.telefono) + "</span>");
+    if (c.telefono) partes.push('<span class="cuenta-pill">📞 ' + escapar((c.tipoTelefono === "extranjero" ? "" : "VE ") + c.telefono) + "</span>");
     if (c.correo) partes.push('<span class="cuenta-pill">✉️ ' + escapar(c.correo) + "</span>");
     partes.push(pase
       ? '<span class="cuenta-pill activo">🎫 ' + escapar(plan ? plan.nombre : "Pase Libre") + " activo</span>"
@@ -243,6 +266,17 @@
       var input = $("cuenta-" + campo);
       if (input) input.value = c[campo] || "";
     });
+    var cedula = $("cuenta-cedula");
+    if (cedula) cedula.value = c.cedula ? normalizarCedula(c.cedula) : "V-";
+    var tipo = $("cuenta-tipo-telefono");
+    if (tipo) tipo.value = c.tipoTelefono === "extranjero" ? "extranjero" : "ve";
+    var tel = $("cuenta-telefono");
+    if (tel) {
+      var tv = c.tipoTelefono === "extranjero" ? "extranjero" : "ve";
+      tel.value = c.telefono ? normalizarTelefono(c.telefono, tv) : (tv === "extranjero" ? "" : "");
+    }
+    var correo = $("cuenta-correo");
+    if (correo) correo.value = normalizarCorreo(c.correo || "");
     var aviso = $("cuenta-palabra");
     if (aviso) aviso.value = "";
     pintarResumen();
@@ -547,10 +581,10 @@
   function validarActivacion() {
     var c = leerCuenta();
     var falta = [];
-    if (!c.nombres) falta.push("nombres");
-    if (!c.apellidos) falta.push("apellidos");
-    if (!c.cedula) falta.push("cédula");
-    if (!c.correo) falta.push("correo de verificación");
+    if (validarNombrePersona(c.nombres, "nombres")) falta.push("nombres");
+    if (validarNombrePersona(c.apellidos, "apellidos")) falta.push("apellidos");
+    if (validarCedula(c.cedula, true)) falta.push("cédula");
+    if (validarCorreo(c.correo, true)) falta.push("correo de verificación");
     if (!c.claveHash) falta.push("palabra de seguridad");
     if (falta.length) {
       seleccionarSeccion("datos");
@@ -765,8 +799,72 @@
     if (cont) cont.innerHTML = "";
   }
 
+  function configurarCampos() {
+    function bindNombre(id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener("input", function () { el.value = limpiarNombre(el.value); });
+    }
+    bindNombre("cuenta-nombres");
+    bindNombre("cuenta-apellidos");
+
+    var cedula = $("cuenta-cedula");
+    if (cedula) {
+      var aplicarCedula = function () {
+        var raw = String(cedula.value || "").toUpperCase();
+        var prefijo = raw.charAt(0) === "E" ? "E" : "V";
+        var dig = raw.replace(/[^0-9]/g, "").slice(0, 8);
+        cedula.value = prefijo + "-" + dig;
+      };
+      if (!/^[VE]-/.test(cedula.value || "")) cedula.value = "V-";
+      cedula.addEventListener("focus", function () { if (!/^[VE]-/.test(cedula.value || "")) cedula.value = "V-"; aplicarCedula(); });
+      cedula.addEventListener("input", aplicarCedula);
+      cedula.addEventListener("keydown", function (e) {
+        var inicio = cedula.selectionStart || 0;
+        var fin = cedula.selectionEnd || 0;
+        if ((e.key === "Backspace" && inicio <= 2 && fin <= 2) || (e.key === "Delete" && inicio < 2)) e.preventDefault();
+      });
+    }
+
+    var tipoTel = $("cuenta-tipo-telefono");
+    var tel = $("cuenta-telefono");
+    function aplicarTel() {
+      if (!tel) return;
+      var tipo = tipoTel ? tipoTel.value : "ve";
+      if (tipo === "extranjero") {
+        var ext = String(tel.value || "").replace(/[^\d+]/g, "");
+        ext = "+" + ext.replace(/\+/g, "").replace(/\D/g, "").slice(0, 15);
+        tel.value = ext === "+" ? "+" : ext;
+        tel.maxLength = 16; tel.minLength = 9;
+        tel.pattern = "\\+\\d{8,15}";
+        tel.placeholder = "+573001234567";
+        tel.title = "Teléfono extranjero: + y 8 a 15 dígitos.";
+      } else {
+        var d = String(tel.value || "").replace(/\D/g, "");
+        if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
+        tel.value = d.slice(0, 11);
+        tel.maxLength = 11; tel.minLength = 11;
+        tel.pattern = "0(?:412|414|424|416|426|2\\d\\d)\\d{7}";
+        tel.placeholder = "04121234567";
+        tel.title = "Teléfono venezolano: 11 dígitos exactos (ej. 04121234567).";
+      }
+    }
+    if (tipoTel) tipoTel.addEventListener("change", function () { if (tel) tel.value = tipoTel.value === "extranjero" ? "+" : ""; aplicarTel(); });
+    if (tel) {
+      tel.addEventListener("input", aplicarTel);
+      tel.addEventListener("focus", function () { if (tipoTel && tipoTel.value === "extranjero" && !tel.value) tel.value = "+"; });
+      aplicarTel();
+    }
+
+    var correo = $("cuenta-correo");
+    if (correo) correo.addEventListener("input", function () {
+      correo.value = String(correo.value || "").replace(/[\s,;:¡!¿?'"´`<>()[\]{}\\|\/=*$%#&]+/g, "").slice(0, 120);
+    });
+  }
+
   // ------------------------------------------------------------------ eventos
   function instalar() {
+    configurarCampos();
     var btnCuenta = $("btn-cuenta");
     if (btnCuenta) btnCuenta.addEventListener("click", function () {
       if (window.trazographCerrarMenu) window.trazographCerrarMenu();
@@ -831,21 +929,25 @@
     if (formDatos) formDatos.addEventListener("submit", function (e) {
       e.preventDefault();
       var c = leerCuenta();
-      var nombres = $("cuenta-nombres").value.trim().replace(/\s+/g, " ");
-      var apellidos = $("cuenta-apellidos").value.trim().replace(/\s+/g, " ");
-      var cedula = $("cuenta-cedula").value.trim();
-      var telefono = $("cuenta-telefono").value.trim();
-      var correo = $("cuenta-correo").value.trim();
+      var nombres = limpiarNombre($("cuenta-nombres").value).trim().replace(/\s+/g, " ");
+      var apellidos = limpiarNombre($("cuenta-apellidos").value).trim().replace(/\s+/g, " ");
+      var cedula = normalizarCedula($("cuenta-cedula").value);
+      var tipoTelefono = ($("cuenta-tipo-telefono") && $("cuenta-tipo-telefono").value) || c.tipoTelefono || "ve";
+      var telefono = normalizarTelefono($("cuenta-telefono").value, tipoTelefono);
+      var correo = normalizarCorreo($("cuenta-correo").value);
       var err = validarNombrePersona(nombres, "nombres") ||
         validarNombrePersona(apellidos, "apellidos") ||
         validarCedula(cedula, false) ||
-        validarTelefono(telefono, false);
+        validarTelefono(telefono, false, tipoTelefono) ||
+        validarCorreo(correo, false);
       if (err) { decir(err, true); return; }
-      if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { decir("Correo inválido.", true); return; }
+      if (tipoTelefono !== "extranjero" && telefono) telefono = normalizarTelefono(telefono, "ve");
+      if (tipoTelefono === "extranjero" && telefono === "+") telefono = "";
       c.nombres = nombres;
       c.apellidos = apellidos;
-      c.cedula = cedula ? normalizarCedula(cedula) : "";
-      c.telefono = telefono ? normalizarTelefono(telefono) : "";
+      c.cedula = (cedula === "V-" || cedula === "E-") ? "" : cedula;
+      c.telefono = telefono;
+      c.tipoTelefono = tipoTelefono;
       c.correo = correo;
       guardarCuenta(c);
       // Si cambian los datos personales, la palabra anterior puede dejar de ser válida.
@@ -906,6 +1008,14 @@
     registrarViaje: registrarViaje,
     resumenGasto: resumenGasto,
     prepararFotoCedula: prepararFotoCedula,
+    normalizarCedula: normalizarCedula,
+    normalizarTelefono: normalizarTelefono,
+    normalizarCorreo: normalizarCorreo,
+    validarNombrePersona: validarNombrePersona,
+    validarCedula: validarCedula,
+    validarTelefono: validarTelefono,
+    validarCorreo: validarCorreo,
+    limpiarNombre: limpiarNombre,
     guardarFotoCedula: guardarFotoCedula,
     hayPase: function () { return Boolean(leerPase()); },
   };

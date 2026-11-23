@@ -92,6 +92,77 @@
     return;
   }
 
+  function soloLetrasEspacios(valor) {
+    return String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ").slice(0, 50);
+  }
+  function filtrarCorreo(valor) {
+    return String(valor == null ? "" : valor).replace(/[\s,;:¡!¿?'"´`<>()[\]{}\\|\/=*$%#&]+/g, "").slice(0, 120);
+  }
+  function configurarCedula(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    function aplicar() {
+      var raw = String(el.value || "").toUpperCase();
+      var prefijo = raw.charAt(0) === "E" ? "E" : "V";
+      var dig = raw.replace(/[^0-9]/g, "").slice(0, 8);
+      el.value = prefijo + "-" + dig;
+    }
+    if (!/^[VE]-/.test(el.value || "")) el.value = "V-";
+    el.addEventListener("focus", function () { if (!/^[VE]-/.test(el.value || "")) el.value = "V-"; aplicar(); });
+    el.addEventListener("input", aplicar);
+    el.addEventListener("keydown", function (e) {
+      var inicio = el.selectionStart || 0;
+      var fin = el.selectionEnd || 0;
+      if ((e.key === "Backspace" && inicio <= 2 && fin <= 2) || (e.key === "Delete" && inicio < 2)) e.preventDefault();
+    });
+  }
+  function configurarTelefono(inputId, tipoId) {
+    var input = document.getElementById(inputId);
+    var tipo = document.getElementById(tipoId);
+    if (!input || !tipo) return;
+    function aplicar() {
+      if (tipo.value === "extranjero") {
+        var ext = String(input.value || "").replace(/[^\d+]/g, "");
+        ext = "+" + ext.replace(/\+/g, "").replace(/\D/g, "").slice(0, 15);
+        input.value = ext === "+" ? "+" : ext;
+        input.maxLength = 16;
+        input.minLength = 9;
+        input.pattern = "\\+\\d{8,15}";
+        input.placeholder = "+573001234567";
+        input.title = "Teléfono extranjero: + y 8 a 15 dígitos.";
+      } else {
+        var d = String(input.value || "").replace(/\D/g, "");
+        if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
+        input.value = d.slice(0, 11);
+        input.maxLength = 11;
+        input.minLength = 11;
+        input.pattern = "0(?:412|414|424|416|426|2\\d\\d)\\d{7}";
+        input.placeholder = "04121234567";
+        input.title = "Teléfono venezolano: 11 dígitos exactos (ej. 04121234567).";
+      }
+    }
+    tipo.addEventListener("change", function () { input.value = tipo.value === "extranjero" ? "+" : ""; aplicar(); });
+    input.addEventListener("input", aplicar);
+    input.addEventListener("focus", function () { if (tipo.value === "extranjero" && !input.value) input.value = "+"; });
+    aplicar();
+  }
+  function configurarCamposCuenta() {
+    ["registro-nombres", "registro-apellidos", "login-nombre"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", function () {
+        var pos = el.selectionStart;
+        var antes = el.value;
+        el.value = soloLetrasEspacios(el.value);
+        if (el.value !== antes && typeof pos === "number") el.setSelectionRange(pos - 1, pos - 1);
+      });
+    });
+    var correo = document.getElementById("registro-correo");
+    if (correo) correo.addEventListener("input", function () { correo.value = filtrarCorreo(correo.value); });
+    configurarCedula("registro-cedula");
+    configurarTelefono("registro-telefono", "registro-tipo-telefono");
+  }
+
   var tabIngresar = document.getElementById("login-tab-ingresar");
   var tabCrear = document.getElementById("login-tab-crear");
   if (tabIngresar) tabIngresar.addEventListener("click", function () { seleccionarTab("ingresar"); });
@@ -106,6 +177,7 @@
       otro.focus();
     });
   });
+  configurarCamposCuenta();
   if (new URLSearchParams(location.search).get("crear") === "1") seleccionarTab("crear");
 
   /** El backend sigue recibiendo {usuario, contrasena}; el nombre de usuario
@@ -176,6 +248,7 @@
       apellidos: valor("registro-apellidos"),
       contrasena: clave("registro-contrasena"),
       cedula: valor("registro-cedula"),
+      tipoTelefono: valor("registro-tipo-telefono") || "ve",
       telefono: valor("registro-telefono"),
       correo: valor("registro-correo"),
       palabra: clave("registro-palabra"),

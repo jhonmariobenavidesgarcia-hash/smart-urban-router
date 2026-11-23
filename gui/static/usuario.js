@@ -38,54 +38,77 @@
       .toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
-  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
-  var RE_CEDULA_VE = /^(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})$/i;
-  var RE_TELEFONO_VE = /^(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}$/;
+  var RE_NOMBRE_PERSONA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*$/;
+  var RE_CEDULA_VE = /^[VE]-[1-9]\d{6,7}$/;
+  var RE_TELEFONO_VE = /^0(?:412|414|424|416|426|2\d\d)\d{7}$/;
+  var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
+  var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)$/i;
 
   function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
 
+  function limpiarNombre(valor) {
+    var v = String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ");
+    return v.slice(0, 50);
+  }
+
   function validarNombrePersona(valor, etiqueta) {
     var v = String(valor == null ? "" : valor).trim().replace(/\s+/g, " ");
+    var campo = etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1);
     if (v.length < 2) return "Escribe " + etiqueta + " (mínimo 2 letras).";
-    if (v.length > 80) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + " es muy largo.";
-    if (!RE_NOMBRE_PERSONA.test(v)) return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + ": solo letras, espacios, apóstrofes o guiones.";
+    if (v.length > 50) return campo + ": máximo 50 caracteres.";
+    if (!RE_NOMBRE_PERSONA.test(v)) return campo + ": solo letras y espacios simples.";
     return null;
   }
 
   function normalizarCedula(valor) {
-    var v = String(valor == null ? "" : valor).trim().toUpperCase().replace(/\s+/g, "");
-    var prefijo = /^[VE]/.test(v) ? v.charAt(0) : "V";
-    var d = digitos(v);
-    if (d.length < 6 || d.length > 8) return v;
-    return prefijo + "-" + Number(d).toLocaleString("es-VE");
+    var v = String(valor == null ? "" : valor).toUpperCase().replace(/[^VE0-9]/g, "");
+    var prefijo = v.charAt(0) === "E" ? "E" : "V";
+    var d = v.replace(/[^0-9]/g, "").slice(0, 8);
+    return prefijo + "-" + d;
   }
 
   function validarCedula(valor, obligatorio) {
-    var v = String(valor == null ? "" : valor).trim();
-    if (!v) return obligatorio ? "Escribe tu cédula." : null;
-    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V/E y 6 a 8 dígitos.";
-    var d = digitos(v);
-    if (d.length < 6 || d.length > 8) return "La cédula debe tener 6 a 8 dígitos.";
+    var v = normalizarCedula(valor);
+    if (!v || v === "V-" || v === "E-") return obligatorio ? "Escribe tu cédula." : null;
+    if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V- o E- y 7 u 8 dígitos (desde 1.000.000).";
+    var n = Number(v.slice(2));
+    if (n < 1000000 || n > 99999999) return "Cédula inválida: debe ser desde 1.000.000 en adelante.";
     return null;
   }
 
-  function normalizarTelefono(valor) {
-    var d = digitos(valor);
-    if (d.length === 11 && d.charAt(0) === "0") return d.slice(0, 4) + "-" + d.slice(4, 7) + "-" + d.slice(7);
-    if (d.length === 12 && d.slice(0, 2) === "58") {
-      var local = "0" + d.slice(2);
-      return local.slice(0, 4) + "-" + local.slice(4, 7) + "-" + local.slice(7);
+  function normalizarTelefono(valor, tipo) {
+    var raw = String(valor == null ? "" : valor).trim();
+    if ((tipo || "ve") === "extranjero") {
+      var ext = raw.replace(/[^\d+]/g, "");
+      if (ext.charAt(0) !== "+") ext = "+" + ext.replace(/\+/g, "");
+      ext = "+" + ext.slice(1).replace(/\D/g, "").slice(0, 15);
+      return ext === "+" ? "+" : ext;
     }
-    return String(valor == null ? "" : valor).trim();
+    var d = digitos(raw);
+    if (d.length === 12 && d.slice(0, 2) === "58") d = "0" + d.slice(2);
+    return d.slice(0, 11);
   }
 
-  function validarTelefono(valor, obligatorio) {
+  function validarTelefono(valor, obligatorio, tipo) {
     var v = String(valor == null ? "" : valor).trim();
-    if (!v) return obligatorio ? "Escribe tu teléfono." : null;
-    if (!RE_TELEFONO_VE.test(v)) return "Teléfono inválido. Usa 0412/0414/0424/0416/0422 (10-11 dígitos).";
-    var d = digitos(v);
-    var efectivo = d.length === 12 && d.slice(0, 2) === "58" ? d.length - 1 : d.length;
-    if (efectivo < 10 || efectivo > 11) return "El teléfono debe tener 10 a 11 dígitos.";
+    var esExt = (tipo || "ve") === "extranjero";
+    if (!v || (esExt && v === "+")) return obligatorio ? "Escribe tu teléfono." : null;
+    if (esExt) {
+      if (!RE_TELEFONO_EXT.test(v)) return "Teléfono extranjero inválido. Usa + y 8 a 15 dígitos.";
+      return null;
+    }
+    var n = normalizarTelefono(v, "ve");
+    if (!RE_TELEFONO_VE.test(n)) return "Teléfono venezolano inválido: 11 dígitos exactos (ej. 04121234567).";
+    return null;
+  }
+
+  function normalizarCorreo(valor) { return String(valor == null ? "" : valor).trim().toLowerCase().slice(0, 120); }
+
+  function validarCorreo(valor, obligatorio) {
+    var v = normalizarCorreo(valor);
+    if (!v) return obligatorio ? "Escribe tu correo de verificación." : null;
+    if (v.length > 120) return "Correo inválido: máximo 120 caracteres.";
+    if (!RE_CORREO.test(v)) return "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es.";
     return null;
   }
 
@@ -277,11 +300,12 @@
   // ---------------------------------------------------------------- acciones
   function crear(datos) {
     datos = datos || {};
-    var nombres = String(datos.nombres || "").trim().replace(/\s+/g, " ");
-    var apellidos = String(datos.apellidos || "").trim().replace(/\s+/g, " ");
-    var cedula = String(datos.cedula || "").trim();
-    var telefono = String(datos.telefono || "").trim();
-    var correo = String(datos.correo || "").trim();
+    var nombres = limpiarNombre(datos.nombres).trim().replace(/\s+/g, " ");
+    var apellidos = limpiarNombre(datos.apellidos).trim().replace(/\s+/g, " ");
+    var cedula = normalizarCedula(datos.cedula);
+    var tipoTelefono = String(datos.tipoTelefono || "ve");
+    var telefono = normalizarTelefono(datos.telefono, tipoTelefono);
+    var correo = normalizarCorreo(datos.correo);
     var contrasena = String(datos.contrasena || "");
 
     var error = validarNombrePersona(nombres, "nombres");
@@ -293,19 +317,16 @@
     }
     error = validarCedula(cedula, true);
     if (error) return { ok: false, error: error };
-    error = validarTelefono(telefono, false);
+    error = validarTelefono(telefono, false, tipoTelefono);
     if (error) return { ok: false, error: error };
-    if (!correo) return { ok: false, error: "Escribe tu correo de verificación." };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      return { ok: false, error: "Correo inválido." };
-    }
+    if (tipoTelefono !== "extranjero" && telefono) telefono = normalizarTelefono(telefono, "ve");
+    if (tipoTelefono === "extranjero" && telefono === "+") telefono = "";
+    error = validarCorreo(correo, true);
+    if (error) return { ok: false, error: error };
     var errorPalabra = validarPalabra(datos.palabra, {
       nombres: nombres, apellidos: apellidos, cedula: cedula, telefono: telefono, correo: correo,
     });
     if (errorPalabra) return { ok: false, error: errorPalabra };
-
-    cedula = normalizarCedula(cedula);
-    telefono = telefono ? normalizarTelefono(telefono) : "";
 
     var base = identificador(nombres, apellidos);
     var usuario = base;
@@ -321,6 +342,7 @@
       apellidos: apellidos,
       cedula: cedula,
       telefono: telefono,
+      tipoTelefono: tipoTelefono || "ve",
       correo: correo,
       creado: new Date().toISOString(),
     };
@@ -490,7 +512,10 @@
     validarNombrePersona: validarNombrePersona,
     validarCedula: validarCedula,
     validarTelefono: validarTelefono,
+    validarCorreo: validarCorreo,
     normalizarCedula: normalizarCedula,
     normalizarTelefono: normalizarTelefono,
+    normalizarCorreo: normalizarCorreo,
+    limpiarNombre: limpiarNombre,
   };
 })();

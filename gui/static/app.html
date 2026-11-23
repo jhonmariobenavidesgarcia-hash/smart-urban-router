@@ -447,11 +447,17 @@
         <section id="cuenta-seccion-cuenta" class="cuenta-seccion" role="tabpanel" aria-labelledby="cuenta-tab-cuenta" aria-hidden="false">
           <h3 class="subtitulo">Tus datos y el estado de tu pase</h3>
           <form id="form-datos" class="cuenta-form">
-            <label>Nombres<input id="cuenta-nombres" class="entrada" type="text" minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras, espacios, apóstrofes o guiones." autocomplete="given-name" placeholder="Ej. Ana María" /></label>
-            <label>Apellidos<input id="cuenta-apellidos" class="entrada" type="text" minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras, espacios, apóstrofes o guiones." autocomplete="family-name" placeholder="Ej. González Pérez" /></label>
-            <label>Cédula<input id="cuenta-cedula" class="entrada" type="text" inputmode="numeric" minlength="6" maxlength="14" pattern="(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})" title="Cédula VE: V/E opcional y 6 a 8 dígitos." placeholder="V-12.345.678" /></label>
-            <label>Teléfono<input id="cuenta-telefono" class="entrada" type="tel" inputmode="tel" minlength="10" maxlength="16" pattern="(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}" title="Teléfono VE: 0412/0414/0424/0416/0422, 10 a 11 dígitos." placeholder="0412-000-0000" /></label>
-            <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.com" /></label>
+            <label>Nombres<input id="cuenta-nombres" class="entrada" type="text" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." autocomplete="given-name" placeholder="Ej. Ana María" /></label>
+            <label>Apellidos<input id="cuenta-apellidos" class="entrada" type="text" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." autocomplete="family-name" placeholder="Ej. González Pérez" /></label>
+            <label>Cédula<input id="cuenta-cedula" class="entrada" type="text" inputmode="numeric" minlength="9" maxlength="10" pattern="[VE]-[1-9][0-9]{6,7}" title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)." placeholder="V-12345678" /></label>
+            <label>Tipo de teléfono
+              <select id="cuenta-tipo-telefono" class="entrada">
+                <option value="ve">Venezolano (11 dígitos)</option>
+                <option value="extranjero">Extranjero (+ y 8 a 15 dígitos)</option>
+              </select>
+            </label>
+            <label>Teléfono<input id="cuenta-telefono" class="entrada" type="tel" inputmode="tel" minlength="11" maxlength="11" pattern="0(?:412|414|424|416|426|2\d\d)\d{7}" title="Teléfono venezolano: 11 dígitos exactos (ej. 04121234567)." placeholder="04121234567" /></label>
+            <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)" title="Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es" autocomplete="email" placeholder="nombre@gmail.com" /></label>
             <label class="cuenta-archivo">Foto de tu cédula <small>(opcional)</small>
               <input id="cuenta-cedula-foto" type="file" accept="image/*" capture="environment" />
             </label>
@@ -541,11 +547,11 @@
         <p class="login-nota">Solo nombres y apellidos reales. Tu cuenta se identifica sola con tu primer nombre y primer apellido.</p>
         <label class="login-campo">
           <span>Nombres</span>
-          <input id="registro-nombres" type="text" autocomplete="given-name" minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras, espacios, apóstrofes o guiones." placeholder="Ej. Ana María" required />
+          <input id="registro-nombres" type="text" autocomplete="given-name" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." placeholder="Ej. Ana María" required />
         </label>
         <label class="login-campo">
           <span>Apellidos</span>
-          <input id="registro-apellidos" type="text" autocomplete="family-name" minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras, espacios, apóstrofes o guiones." placeholder="Ej. González Pérez" required />
+          <input id="registro-apellidos" type="text" autocomplete="family-name" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." placeholder="Ej. González Pérez" required />
         </label>
         <label class="login-campo">
           <span>Contraseña</span>
@@ -553,19 +559,26 @@
         </label>
         <label class="login-campo">
           <span>Cédula</span>
-          <input id="registro-cedula" type="text" inputmode="numeric" minlength="6" maxlength="14" pattern="(?:[VE][-\s.]*)?(?:\d{1,3}(?:[.\s]?\d{3}){1,2}|\d{6,8})" title="Cédula VE: V/E opcional y 6 a 8 dígitos." placeholder="V-12.345.678" required />
+          <input id="registro-cedula" type="text" inputmode="numeric" minlength="9" maxlength="10" pattern="[VE]-[1-9][0-9]{6,7}" title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)." placeholder="V-12345678" required />
         </label>
         <label class="login-campo">
           <span>Foto de la cédula <small>(opcional)</small></span>
           <input id="registro-cedula-foto" type="file" accept="image/*" capture="environment" />
         </label>
         <label class="login-campo">
+          <span>Tipo de teléfono</span>
+          <select id="registro-tipo-telefono" class="entrada">
+            <option value="ve">Venezolano (11 dígitos)</option>
+            <option value="extranjero">Extranjero (+ y 8 a 15 dígitos)</option>
+          </select>
+        </label>
+        <label class="login-campo">
           <span>Teléfono</span>
-          <input id="registro-telefono" type="tel" inputmode="tel" minlength="10" maxlength="16" pattern="(?:(?:\+?58|0)[-\s.]*)?(?:4(?:12|14|24|16|22))[-\s.]?\d{3}[-\s.]?\d{4}" title="Teléfono VE: 0412/0414/0424/0416/0422, 10 a 11 dígitos." placeholder="0412-000-0000" />
+          <input id="registro-telefono" type="tel" inputmode="tel" minlength="11" maxlength="11" pattern="0(?:412|414|424|416|426|2\d\d)\d{7}" title="Teléfono venezolano: 11 dígitos exactos (ej. 04121234567)." placeholder="04121234567" />
         </label>
         <label class="login-campo">
           <span>Correo de verificación</span>
-          <input id="registro-correo" type="email" autocomplete="email" maxlength="120" required />
+          <input id="registro-correo" type="email" autocomplete="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)" title="Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es" placeholder="nombre@gmail.com" required />
         </label>
         <label class="login-campo">
           <span>Palabra para activar planes</span>

@@ -47,9 +47,12 @@ def test_cuenta_valida_palabra_y_guarda_datos_personales() -> None:
     assert "validarPalabra" in js
     assert "validarCedula" in js
     assert "validarTelefono" in js
+    assert "validarCorreo" in js
     assert "validarNombrePersona" in js
     assert "RE_CEDULA_VE" in js
     assert "RE_TELEFONO_VE" in js
+    assert "RE_TELEFONO_EXT" in js
+    assert "RE_CORREO" in js
     assert "trazograph_pase" in js  # comparte el boleto con la landing
     assert "boletoDesbloqueado" in js
     # Se eliminó el autocompletado; ahora la persona escribe sus datos reales.
@@ -94,11 +97,13 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'id="login-rellenar-demo"' not in html
     assert 'id="registro-nombres"' in html
     assert 'id="registro-apellidos"' in html
-    assert 'title="Solo letras, espacios, apóstrofes o guiones."' in html
+    assert 'title="Solo letras y espacios simples."' in html
     assert 'id="registro-cedula"' in html
-    assert 'title="Cédula VE: V/E opcional y 6 a 8 dígitos."' in html
+    assert 'title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)."' in html
+    assert 'id="registro-tipo-telefono"' in html
     assert 'id="registro-telefono"' in html
-    assert 'title="Teléfono VE: 0412/0414/0424/0416/0422, 10 a 11 dígitos."' in html
+    assert 'title="Teléfono venezolano: 11 dígitos exactos (ej. 04121234567)."' in html
+    assert 'pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\\-]{0,62}[A-Za-z0-9])?@(gmail\\.com|yahoo\\.com|yahoo\\.es|outlook\\.com|outlook\\.es)"' in html
     login = (ESTATICO / "login.js").read_text(encoding="utf-8")
     assert "trazographUsuario" in login
     assert "iniciarInvitado" in login
@@ -110,8 +115,10 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert "datosEjemplo" not in usuario_js
     assert "validarCedula" in usuario_js
     assert "validarTelefono" in usuario_js
+    assert "validarCorreo" in usuario_js
     assert "normalizarCedula" in usuario_js
     assert "normalizarTelefono" in usuario_js
+    assert "limpiarNombre" in usuario_js
 
 
 def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:
