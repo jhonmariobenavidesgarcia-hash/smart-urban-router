@@ -6,7 +6,7 @@ código. Complementa (no reemplaza) al `README.md`.
 Última revisión: arquitectura de 4 fases + asistente web + despliegue +
 navegación sobre el mapa con GPS en vivo + POIs de OSM para el buscador +
 origen fijable en el mapa;
-**150 tests automatizados pasando** (`pytest tests/ -q`).
+**176 tests automatizados pasando** (`pytest tests/ -q`).
 
 > Nota histórica: la sección 5.3 describe la antigua iteración de la brújula,
 > ya retirada. La guía actual se hace sobre el mapa (sección 5.4).
@@ -31,7 +31,7 @@ propio (sin nube).
 | 3 | IA local (pesos dinámicos + ETA) | `ai/` | Funcional (heurística, no ML) |
 | 4 | API REST | `api/` | Completa |
 | 5 | Interfaz web + asistente | `gui/` + `api/routers/asistente.py` | Completa |
-| 6 | Tests | `tests/` | 108 pruebas |
+| 6 | Tests | `tests/` | 176 pruebas |
 
 Regla de oro: `core/` es puro (sin I/O); `api/` orquesta, no implementa el
 algoritmo ni escribe SQL crudo; `gui/` solo consume la API por HTTP.
@@ -152,7 +152,7 @@ Objetivo: que desde Sabaneta (o cualquier punto) el primer pantallazo diga
 - Solo se ofrecen paradas rutables (`PARADA_AUTOBUS`, `ESQUINA`). No se mueven
   coordenadas ni se inventan nodos para “acercar” un lugar.
 - `tests/test_lugares.py`: catálogo, alias, filtrado y contrato del endpoint.
-  Total: **108 tests**.
+  Total: **176 tests**.
 
 **GUI (`gui/static/`):**
 - **Inicio jerárquico**: al usar el GPS se muestra una tarjeta con la parada
@@ -215,15 +215,34 @@ Objetivo: que desde Sabaneta (o cualquier punto) el primer pantallazo diga
 - **`POST /calcular-ruta` 27 → 53** (La Limpia, esq. 2 → LUZ): 200 con
   `nodos_ruta=[27,25,41,49,53]`, modos `PIE, AUTOBUS, AUTOBUS, AUTOBUS`,
   4 tramos con **2 vértices cada uno** (rectas esquemáticas del solver), 36,2 min,
-  1,85 Bs, `advertencias=[]`. El backend **no envía `pasos`**: los 5 pasos se
+  **3 abordajes = 600 Bs (US$ 1,50)** a la tarifa legal de US$ 0,50 por persona
+  (antes la demo decía 1,85 Bs porque cada línea tenía un valor arbitrario),
+  `advertencias=[]`. El backend **no envía `pasos`**: los 5 pasos se
   construyen en el frontend (`construirPasos()`). La geometría calle por calle
   se añade en el cliente con el grafo OSM propio, no viene en la respuesta.
-- **Logs y avisos**: `logger.js` ya registra method/URL/HTTP/duración e
-  `X-Request-ID`; `app.js` añade `backend.ruta_recibida` (nodos, tramos,
-  tiempos, fuente `backend-rest`) y `ruta.geometria` (vértices y fuente por
-  tramo). Si falla la API se registra `backend.desconectado` / `backend.ruta_error`,
+- **Acceso y avisos**: la GUI exige login de demostración (`demo` /
+  `trazograph2026`) y solo carga `app.js` después de validarlo en `POST /login`.
+  Se retiró el registro de actividad descargable del cliente. Si falla la API
   aparece el chip **🔌 Backend sin conexión** y un aviso en el panel; nunca se
-  usan datos mock ni se dibuja una ruta incompleta.
+  usan datos mock ni se dibuja una ruta incompleta. El diagnóstico se hace con
+  el `X-Request-ID` de los logs del servidor.
+- **Menú de usuario vs. consulta**: `usuario.js` distingue invitado, cuenta
+  guardada en el equipo y sesión iniciada. La navbar de `index.html` (`landing.js`)
+  y el menú de `app.html` cambian en consecuencia: el invitado ve paradas/rutas;
+  el usuario ve avatar, cuenta, boleto QR, viajes y reputación. Se puede crear
+  usuario desde `?crear=1`, sin campo "Usuario" ni botones de relleno. Los
+  usuarios viven en `trazograph_usuarios_v1` (huellas, no texto).
+- **Precios de la landing conectados**: `config.js` es la única fuente de
+  tarifas y planes; `landing.js` pinta todos los importes visibles y el modal
+  genera el selector de planes desde ahí. El pase emitido guarda `plan`, `bs` y
+  `dias` en `trazograph_pase`, así que el QR comprado en la portada aparece con
+  su plan y vigencia correctos en `cuenta.js`.
+- **Cuenta y boleto (demo)**: `☰ → 🎫 Mi cuenta y boleto` reúne datos personales
+  (nombres, apellidos, cédula opcional, teléfono y correo de verificación),
+  planes (Bs 9.500 / 25.650 / 91.200) y el historial de viajes. El QR se
+  muestra directamente y reutiliza `trazograph_pase` de la landing.
+  Sin plan el abordaje se paga a contado (US$ 0,50 / Bs 200): no se exonera
+  ni se prohíbe subir. Con pase se muestra el QR y cuesta Bs 0.
 - **Lazo azul eliminado**: la caminata usa Dijkstra con estado de rumbo
   (8 sectores) y las conexiones sintéticas entre calles cuestan `factor: 3`
   en el perfil peatonal. En el caso 27→25 pasó de 656 m con giro de 114° y

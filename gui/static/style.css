@@ -29,6 +29,7 @@
   --sombra: 0 12px 34px rgba(0, 0, 0, .42);
 
   --top: 62px;            /* alto del header flotante */
+  --primario-texto: #00E676;          /* verde para TEXTO (contraste sobre tarjeta) */
   --sheet-peek: min(48vh, 380px);     /* alto del panel contraído (móvil) */
   --sheet-max: min(92vh, 820px);      /* alto del panel expandido (móvil) */
 }
@@ -41,6 +42,7 @@ body[data-tema="claro"] {
   --texto: #0F172A;
   --texto-suave: #64748B;
   --primario: #00A859;
+  --primario-texto: #007A43;          /* el verde de fondo no llega a 4,5:1 sobre blanco */
   --azul: #0288D1;
   --ambar: #F57F17;
   --peligro: #D32F2F;
@@ -99,23 +101,39 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 /* ============================ Menú desplegable ========================== */
 .menu {
   position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + var(--top));
-  right: 10px; z-index: 560; width: min(238px, calc(100vw - 24px));
-  padding: 8px; display: flex; flex-direction: column; gap: 6px;
+  right: 10px; z-index: 640; width: min(238px, calc(100vw - 24px));
+  padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc(100dvh - var(--top) - 28px); overflow-y: auto;
+  scrollbar-width: none; overscroll-behavior: contain;
   background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
   border-radius: var(--radio); box-shadow: var(--sombra);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
+.menu::-webkit-scrollbar { display: none; }
 .menu-grupo { display: flex; flex-direction: column; }
 .menu-grupo + .menu-grupo { border-top: 1px solid var(--borde); padding-top: 6px; margin-top: 2px; }
 .menu-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  border: none; background: transparent; color: var(--texto);
-  border-radius: var(--radio-sm); padding: 11px 12px; font-size: .92rem; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--borde);
+  /* Fondo propio en reposo: en móvil no existe :hover y el texto debe leerse. */
+  background: color-mix(in srgb, var(--tarjeta-2) 55%, transparent);
+  color: var(--texto);
+  border-radius: var(--radio-sm); padding: 11px 12px; font-size: .92rem; font-weight: 700; cursor: pointer;
 }
-.menu-item:hover { background: var(--tarjeta-2); }
+.menu-item:hover, .menu-item:focus-visible { border-color: var(--primario); background: var(--tarjeta-2); }
 .menu-item:active { transform: scale(.985); }
-.menu-item.activo { background: color-mix(in srgb, var(--primario) 18%, transparent); color: var(--primario); }
-.mi-ico { width: 1.35rem; text-align: center; flex: 0 0 auto; }
+.menu-item.activo {
+  border-color: var(--primario); background: var(--primario);
+  color: #062b18; font-weight: 900;
+}
+.mi-ico { width: 1.2rem; text-align: center; flex: 0 0 auto; }
+/* Avatar del asistente en el menú: circular, con borde visible sobre el fondo. */
+.mi-avatar {
+  width: 1.35rem; height: 1.35rem; flex: 0 0 auto; border-radius: 50%;
+  object-fit: cover; border: 1px solid var(--borde);
+  background: var(--tarjeta-2);
+}
+.menu-item.activo .mi-avatar { border-color: #062b18; }
 
 /* =========================== Chips de estado =========================== */
 .chips {
@@ -124,9 +142,9 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 }
 .chip {
   background: var(--glass); border: 1px solid var(--glass-borde); color: var(--texto-suave);
-  border-radius: 999px; padding: 3px 10px; font-size: .72rem; box-shadow: var(--sombra);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-radius: 999px; padding: 3px 10px; font-size: .74rem;
 }
+.chip:empty { display: none; }
 .chip.pico { background: var(--ambar); border-color: var(--ambar); color: #241a00; font-weight: 700; }
 .chip.reportes { background: var(--peligro); border-color: var(--peligro); color: #fff; font-weight: 700; }
 /* Etiqueta permanente de alcance: la app es una simulación, no un servicio real. */
@@ -144,7 +162,7 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 /* ========================== Buscador de paradas ======================== */
 .lista-busqueda {
   position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + var(--top));
-  left: 10px; right: 10px; z-index: 560;
+  left: 10px; right: 10px; z-index: 630;
   background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
   border-radius: var(--radio); box-shadow: var(--sombra);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -158,21 +176,21 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   flex: 1; min-width: 0; border: none; background: transparent; color: var(--texto);
   font-size: 1rem; outline: none;
 }
-/* Categorías de puntos de interés: búsqueda rápida sin jerga técnica. */
+.lb-buscador:focus-within { outline: 2px solid var(--primario); outline-offset: -2px; border-radius: 10px; }
+/* Categorías de puntos de interés: se envuelven en filas, sin scroll lateral. */
 .lb-categorias {
-  display: flex; gap: 6px; overflow-x: auto; flex: 0 0 auto;
-  padding: 10px 12px 4px; scrollbar-width: none;
+  display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto;
+  padding: 10px 12px 4px;
 }
-.lb-categorias::-webkit-scrollbar { display: none; }
 .cat-chip {
   flex: 0 0 auto; border: 1px solid var(--borde); border-radius: 999px;
   background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
   color: var(--texto-suave); font: inherit; font-size: .76rem; font-weight: 600;
   padding: 6px 11px; cursor: pointer; white-space: nowrap;
 }
-.cat-chip.activo {
+.cat-chip.activo, .chip-filtro.activo {
   background: color-mix(in srgb, var(--primario) 18%, var(--tarjeta-2));
-  border-color: var(--primario); color: var(--texto);
+  border-color: var(--primario); color: var(--primario-texto); font-weight: 800;
 }
 .lb-sub { padding: 10px 14px 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; color: var(--texto-suave); }
 .lb-resultados { overflow-y: auto; padding: 4px 10px 6px; display: grid; gap: 6px; }
@@ -204,7 +222,7 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 }
 .tr-titulo { font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-detalle { font-size: .82rem; color: var(--texto-suave); }
-.tr-cta { font-size: .72rem; font-weight: 700; color: var(--primario); margin-top: 2px; }
+.tr-cta { font-size: .8rem; font-weight: 700; color: var(--primario-texto); margin-top: 2px; }
 .chip-desconectado { border-color: var(--peligro); color: var(--peligro); }
 .tr-cerrar { border: none; background: transparent; color: var(--texto-suave); font-size: 1rem; cursor: pointer; padding: 4px 6px; }
 
@@ -213,13 +231,66 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 600;
   height: var(--sheet-max); max-height: calc(100dvh - var(--top) - 30px);
   padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px));
-  background: var(--glass); border: 1px solid var(--glass-borde); border-bottom: none;
-  border-radius: 24px 24px 0 0; box-shadow: var(--sombra);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  background: var(--tarjeta); border: 1px solid var(--glass-borde); border-bottom: none;
+  border-radius: 24px 24px 0 0; box-shadow: 0 4px 18px rgba(0, 0, 0, .22);
   overflow-y: auto; overscroll-behavior: contain;
   transition: height .3s cubic-bezier(.22, .61, .36, 1);
 }
 .hoja.compacta { height: var(--sheet-peek); }
+/* Cuando se abre un panel superior (menú, buscador, chat, cuenta), la hoja se
+   reduce a la barra de pestañas para no competir por el espacio ni el scroll. */
+.hoja.cede-paso { height: auto; max-height: none; overflow: visible; }
+.hoja.cede-paso #panel-mapa, .hoja.cede-paso #panel-rutas,
+.hoja.cede-paso #panel-feed, .hoja.cede-paso #panel-alertas { display: none !important; }
+.hoja.cede-paso .asa { display: none; }
+
+/* Arranca desplegada solo como una invitación: el mapa ocupa la pantalla. */
+.hoja.inicio {
+  height: auto; max-height: none; overflow: visible;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.hoja.inicio .asa, .hoja.inicio .tab-bar, .hoja.inicio #panel-mapa { display: none; }
+.barra-inicio { display: none; align-items: center; justify-content: space-between; gap: 12px; }
+.hoja.inicio .barra-inicio { display: flex; }
+.bi-texto { display: grid; gap: 2px; min-width: 0; }
+.bi-texto strong { font-size: 1.02rem; }
+.bi-texto span { font-size: .8rem; color: var(--texto-suave); }
+.barra-inicio .btn { flex: 0 0 auto; margin: 0; }
+
+/* Pestañas siempre visibles: rejilla adaptable en vez de scroll horizontal.
+   Con fleetas del teclado se recorre el grupo (aria-keyshortcuts). */
+.tab-bar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 4px; margin: 2px 0 10px; padding: 4px;
+  border: 1px solid var(--borde); border-radius: 12px;
+  background: var(--tarjeta-2); overflow: visible;
+}
+.tab-bar .menu-item {
+  min-width: 0; justify-content: center; gap: 6px;
+  padding: 8px 6px; border-radius: 9px; font-size: .82rem;
+  line-height: 1.15; text-align: center;
+}
+.tab-bar .menu-item.activo {
+  border-bottom: 3px solid var(--primario);
+  background: var(--tarjeta); color: var(--primario-texto); font-weight: 800;
+}
+.tab-bar .menu-item:focus-visible, .btn:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--primario); outline-offset: 2px;
+}
+
+/* Elección de pago: dos botones claros en vez de suponer que siempre se usa QR. */
+.forma-pago { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.forma-opcion {
+  min-width: 0; border: 1px solid var(--borde); border-radius: 10px;
+  background: var(--tarjeta-2); color: var(--texto-suave);
+  padding: 9px 8px; font: inherit; font-size: .8rem; font-weight: 700;
+  line-height: 1.2; cursor: pointer;
+}
+.forma-opcion.activo {
+  border-color: var(--primario); color: var(--primario-texto);
+  background: color-mix(in srgb, var(--primario) 12%, var(--tarjeta));
+}
+.forma-opcion:disabled { opacity: .45; cursor: not-allowed; }
 
 .asa {
   position: sticky; top: 0; z-index: 3;
@@ -266,8 +337,10 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
 .btn.secundario { background: color-mix(in srgb, var(--tarjeta-2) 82%, transparent); }
 .btn.ancho { width: 100%; margin-top: 8px; }
 .btn-mini {
-  border: 1px solid var(--glass-borde); background: transparent; color: var(--texto-suave);
-  border-radius: 999px; padding: 5px 12px; font-size: .75rem; cursor: pointer;
+  border: 1px solid var(--borde);
+  background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
+  color: var(--texto);                 /* legible en táctil, sin depender de :hover */
+  border-radius: 999px; padding: 5px 12px; font-size: .75rem; font-weight: 700; cursor: pointer;
 }
 .btn-mini.activo {
   border-color: var(--primario); color: var(--primario); font-weight: 700;
@@ -423,12 +496,12 @@ body[data-tema="oscuro"] #mapa .leaflet-container { background: #0b1220; }
   display: flex; align-items: flex-end;
 }
 .modal-contenido {
-  width: 100%; background: var(--glass-fuerte);
+  width: 100%; background: var(--tarjeta);
   border-radius: 22px 22px 0 0; border-top: 1px solid var(--glass-borde);
   padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--sombra);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 }
+.modal-contenido h2 { font-size: 1.12rem; margin: 0 0 10px; }
 .rejilla-reportes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .btn-reporte {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
@@ -449,7 +522,7 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 .toast {
   position: absolute; left: 50%; transform: translateX(-50%);
   bottom: calc(var(--sheet-peek) + 74px + env(safe-area-inset-bottom, 0px));
-  z-index: 950; max-width: 88%;
+  z-index: 890; max-width: 88%;
   background: var(--glass-fuerte); border: 1px solid var(--glass-borde); color: var(--texto);
   padding: 10px 16px; border-radius: 999px; font-size: .82rem;
   box-shadow: var(--sombra); text-align: center;
@@ -489,7 +562,15 @@ textarea.entrada { resize: vertical; font-family: inherit; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 14px; border-bottom: 1px solid var(--borde); background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
 }
-.chat-titulo { font-weight: 700; font-size: .9rem; }
+.chat-titulo { font-weight: 700; font-size: .9rem; display: flex; align-items: center; gap: 8px; }
+/* Rostro del asistente: PNG recortado y enmarcado, legible sobre el tema oscuro. */
+.chat-avatar, .chat-burbuja-avatar {
+  flex: 0 0 auto; border-radius: 50%; object-fit: cover; object-position: center;
+  background: var(--tarjeta-2); border: 1px solid var(--borde);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primario) 22%, transparent);
+}
+.chat-avatar { width: 30px; height: 30px; }
+.chat-burbuja-avatar { width: 24px; height: 24px; margin-top: 1px; }
 .chat-mensajes {
   padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
   flex: 1; min-height: 140px;
@@ -498,7 +579,10 @@ textarea.entrada { resize: vertical; font-family: inherit; }
   padding: 9px 12px; border-radius: 14px; font-size: .84rem; line-height: 1.45;
   max-width: 85%; word-wrap: break-word;
 }
-.chat-burbuja.bot { background: var(--tarjeta-2); border: 1px solid var(--borde); align-self: flex-start; }
+.chat-burbuja.bot {
+  background: var(--tarjeta-2); border: 1px solid var(--borde); align-self: flex-start;
+  display: flex; align-items: flex-start; gap: 8px;
+}
 .chat-burbuja.usuario { background: var(--primario); color: #04210f; align-self: flex-end; font-weight: 600; }
 .chat-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
 .chip-sugerencia {
@@ -521,6 +605,68 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 /* Al fijar el origen a mano, el cursor del mapa invita a tocar un punto. */
 #mapa.modo-colocar-origen,
 #mapa.modo-colocar-origen .leaflet-grab { cursor: crosshair !important; }
+/* En modo mira el mapa se arrastra con normalidad: la retícula no se mueve. */
+body.mira-activa #mapa .leaflet-grab { cursor: grab !important; }
+body.mira-activa #mapa .leaflet-grabbing { cursor: grabbing !important; }
+
+/* ------------------------------- Mira central ------------------------------
+   Punto fijo en el área visible del mapa. La posición (top/left) la calcula
+   app.js para que nunca quede tapada por el panel inferior. No recibe toques. */
+.mira-reticula {
+  position: absolute; z-index: 440; width: 54px; height: 54px;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.mira-reticula::before, .mira-reticula::after {
+  content: ""; position: absolute; background: #fff; border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, .65), 0 1px 5px rgba(0, 0, 0, .6);
+}
+.mira-reticula::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+.mira-reticula::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+.mira-anillo {
+  position: absolute; inset: 8px; border: 3px solid var(--primario); border-radius: 50%;
+  background: rgba(15, 23, 42, .18);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 2px 8px rgba(0, 0, 0, .5);
+}
+.mira-punto {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+  border: 2px solid #062b18; border-radius: 50%; background: var(--primario);
+  transform: translate(-50%, -50%);
+}
+
+.mira-panel {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 46px);
+  z-index: 620; width: min(330px, calc(100vw - 20px));
+  padding: 10px 12px 9px; border-radius: var(--radio);
+  background: var(--glass-fuerte); border: 1px solid var(--primario);
+  box-shadow: var(--sombra); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.mira-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mira-titulo { color: var(--texto); font-size: .86rem; font-weight: 900; }
+.mira-para { display: flex; gap: 4px; flex: 0 0 auto; }
+.mira-para .btn-mini { padding: 4px 9px; font-size: .72rem; color: var(--texto); background: var(--tarjeta-2); }
+.mira-para .btn-mini.activo {
+  border-color: var(--primario); background: var(--primario); color: #062b18; font-weight: 900;
+}
+.mira-zona, .mira-coords, .mira-parada {
+  margin: 6px 0 0; color: var(--texto); font-size: .82rem; line-height: 1.32;
+}
+.mira-zona { font-weight: 800; }
+.mira-coords { color: var(--texto-suave); font-variant-numeric: tabular-nums; font-size: .76rem; }
+.mira-parada { color: var(--texto); }
+.mira-parada b { color: var(--primario-texto); }
+.mira-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
+.mira-acciones #btn-mira-confirmar { grid-column: 1 / -1; }
+.mira-acciones .btn { margin: 0; padding: 9px 8px; font-size: .8rem; }
+.mira-acciones .btn.secundario {
+  border: 1px solid var(--borde); color: var(--texto);
+  background: color-mix(in srgb, var(--tarjeta-2) 88%, transparent); font-weight: 700;
+}
+.mira-acciones .btn:disabled { opacity: .6; }
+.mira-pista { margin: 7px 0 0; color: var(--texto-suave); font-size: .72rem; }
+#btn-mira-top.activo, #btn-mira-centro.activo {
+  border-color: var(--primario); background: var(--primario); color: #062b18; font-weight: 900;
+}
 
 /* Zoom bajo el header flotante */
 .leaflet-top.leaflet-right { top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 4px); }
@@ -554,10 +700,9 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 
 /* ---- Filtros del selector ---- */
 .lb-filtros {
-  display: flex; gap: 6px; padding: 0 14px 10px; overflow-x: auto;
-  border-bottom: 1px solid var(--borde); scrollbar-width: none;
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px;
+  border-bottom: 1px solid var(--borde);
 }
-.lb-filtros::-webkit-scrollbar { display: none; }
 .chip-filtro {
   flex: 0 0 auto; border: 1px solid var(--glass-borde); background: transparent;
   color: var(--texto-suave); border-radius: 999px; padding: 5px 12px;
@@ -565,7 +710,7 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 }
 .chip-filtro.activo {
   background: color-mix(in srgb, var(--primario) 20%, transparent);
-  border-color: var(--primario); color: var(--primario);
+  border-color: var(--primario); color: var(--primario-texto); font-weight: 800;
 }
 
 /* ---- Resultados de búsqueda (nueva estructura de fila) ---- */
@@ -587,9 +732,13 @@ textarea.entrada { resize: vertical; font-family: inherit; }
   color: var(--texto-suave); border-color: var(--borde);
   background: color-mix(in srgb, var(--texto-suave) 10%, transparent);
 }
-.popup-lineas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.popup-lineas-titulo, .popup-mas {
+  display: block; margin-top: 6px; color: var(--texto-suave); font-size: .76rem;
+}
+.popup-lineas { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
 .popup-parada b { font-size: .92rem; }
-.popup-acciones { display: flex; gap: 6px; }
+.popup-acciones { display: flex; gap: 6px; margin-top: 8px; }
+.popup-acciones button { font-size: .8rem; font-weight: 700; }
 
 /* ---- Pasos del planificador ---- */
 .pasos-plan {
@@ -760,12 +909,14 @@ button.campo-punto:focus-visible { outline: 2px solid var(--azul); outline-offse
 .btn-nav-ico:hover { border-color: var(--primario); color: var(--primario); }
 .btn-nav-ico.activo { border-color: var(--primario); background: color-mix(in srgb, var(--primario) 20%, transparent); }
 .btn-nav-fin {
-  flex: 0 0 auto; border: 1px solid var(--peligro); border-radius: 12px;
-  background: color-mix(in srgb, var(--peligro) 18%, transparent);
-  color: var(--texto); font: inherit; font-size: .84rem; font-weight: 800;
+  flex: 0 0 auto; border: 2px solid var(--peligro); border-radius: 12px;
+  background: color-mix(in srgb, var(--peligro) 34%, var(--tarjeta));
+  color: var(--texto); font: inherit; font-size: .84rem; font-weight: 900;
   padding: 10px 14px; cursor: pointer;
 }
-.btn-nav-fin:hover { background: var(--peligro); color: #fff; }
+.btn-nav-fin:hover, .btn-nav-fin:focus-visible, .btn-nav-fin:active {
+  background: var(--peligro); color: #fff;
+}
 .nav-pasos {
   border-top: 1px solid var(--glass-borde);
   padding-top: 5px; font-size: .76rem;
@@ -819,10 +970,10 @@ body.ruta-activa .leaflet-overlay-pane,
 body.ruta-activa .leaflet-marker-pane,
 body.ruta-activa .leaflet-shadow-pane,
 body.ruta-activa .leaflet-calor-pane,
-body.ruta-activa .leaflet-zonas-pane { opacity: .1; transition: opacity .25s ease; }
+body.ruta-activa .leaflet-zonas-pane { opacity: .28; transition: opacity .25s ease; }
 /* La red general, zonas de riesgo y marcadores de parada llevan esta clase;
    la ruta elegida usa `ruta-bus`/`ruta-pie` y permanece al 100%. */
-body.ruta-activa .geo-fondo { opacity: .1 !important; transition: opacity .25s ease; }
+body.ruta-activa .geo-fondo { opacity: .28 !important; transition: opacity .25s ease; }
 body.ruta-activa .leaflet-interactive.geo-fondo { pointer-events: none; }
 .flecha-ruta {
   display: grid; place-items: center; width: 18px; height: 18px;
@@ -860,7 +1011,7 @@ body.ruta-activa .leaflet-interactive.geo-fondo { pointer-events: none; }
    Al calcular o navegar bajamos un poco el peso del raster: el trazo y los POIs
    propios quedan nítidos y esos iconos dejan de competir con la ruta. */
 body.ruta-activa .leaflet-tile-pane,
-body.nav-activa .leaflet-tile-pane { opacity: .88; filter: saturate(.82); }
+body.nav-activa .leaflet-tile-pane { opacity: .95; }
 
 /* Puntos de interés categorizados sobre el mapa. */
 .poi-pin {
@@ -903,6 +1054,10 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
     overflow: hidden; overscroll-behavior: contain;
   }
   .asa { display: none; }
+  #hoja.inicio {
+    bottom: auto; max-height: none; height: auto;
+    padding: 12px 14px; border-radius: 18px;
+  }
   #panel-mapa, #panel-rutas, #panel-feed, #panel-alertas {
     width: 100%; max-width: none; height: 100%;
     overflow-y: auto; overscroll-behavior: contain;
@@ -1156,7 +1311,7 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   .nav-velocidad { font-size: .66rem; padding: 4px 6px; }
   .btn-nav-ico { width: 31px; height: 31px; }
   .nav-pasos ol { max-height: 82px; }
-  .toast { z-index: 1100; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .toast { z-index: 890; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Pantallas muy estrechas: dos acciones se apilan sin apretarse. */
@@ -1187,7 +1342,7 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   :root {
     --top: 70px;
   }
-  #topbar { padding: 0 clamp(16px, 4vw, 28px); gap: clamp(12px, 2vw, 18px); }
+  #topbar { padding: 10px clamp(16px, 4vw, 28px); gap: clamp(12px, 2vw, 18px); }
   /* Antes aquí se reposicionaba `.panel` a la derecha mientras `#hoja`
      seguía a la izquierda: ese era el solapamiento en PC. Ahora cada vista
      secundaria se integra dentro del mismo contenedor con un solo scroll. */

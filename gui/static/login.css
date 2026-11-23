@@ -1,0 +1,168 @@
+/* gui/static/login.css — pantalla de acceso de demostración. */
+
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--fondo, #0F172A);
+}
+
+.login-overlay.oculto { display: none; }
+
+.login-tarjeta {
+  width: min(100%, 380px);
+  padding: 1.6rem;
+  border: 1px solid var(--borde, #334155);
+  border-radius: var(--radio, 16px);
+  background: var(--tarjeta, #1E293B);
+  color: var(--texto, #E2E8F0);
+  box-shadow: var(--sombra, 0 12px 34px rgba(0, 0, 0, .42));
+  text-align: center;
+}
+
+.login-logo { margin: 0 auto .6rem; }
+
+.login-tarjeta h1 {
+  margin: 0 0 .4rem;
+  font-size: 1.25rem;
+}
+
+.login-nota {
+  margin: 0 0 1.1rem;
+  color: var(--texto-suave, #94A3B8);
+  font-size: .85rem;
+  line-height: 1.4;
+}
+
+.login-campo {
+  display: block;
+  margin-bottom: .8rem;
+  text-align: left;
+  font-size: .82rem;
+  color: var(--texto-suave, #94A3B8);
+}
+
+.login-campo input {
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  padding: .65rem .75rem;
+  border: 1px solid var(--borde, #334155);
+  border-radius: var(--radio-sm, 12px);
+  background: var(--fondo, #0F172A);
+  color: var(--texto, #E2E8F0);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.login-campo input[type="file"] {
+  padding: .45rem .5rem;
+  font-size: .82rem;
+  border-style: dashed;
+}
+
+.login-clave {
+  margin: .2rem 0 1rem;
+  padding: .55rem .7rem;
+  border-radius: var(--radio-sm, 12px);
+  background: color-mix(in srgb, var(--primario, #00E676) 10%, transparent);
+  color: var(--texto, #E2E8F0);
+  font-size: .82rem;
+}
+
+.login-tarjeta .btn.primario {
+  width: 100%;
+  cursor: pointer;
+}
+
+.login-error, .login-aviso {
+  min-height: 1.1rem;
+  margin: .7rem 0 0;
+  font-size: .84rem;
+  line-height: 1.35;
+}
+.login-error { color: var(--peligro, #FF5252); font-weight: 700; }
+.login-aviso { color: var(--primario-texto, var(--primario, #00E676)); font-weight: 700; }
+
+/* Pestañas de acceso / creación de usuario */
+.login-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: .35rem;
+  margin: .2rem 0 1rem;
+  padding: .25rem;
+  border-radius: 12px;
+  background: var(--tarjeta, #1E293B);
+  border: 1px solid var(--borde, #334155);
+}
+.login-tab {
+  flex: 1;
+  border: 1px solid var(--borde, #334155);
+  background: var(--tarjeta-2, #334155);
+  color: var(--texto, #E2E8F0);
+  border-radius: 9px;
+  padding: .5rem .4rem;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.login-tab.activo {
+  border-color: var(--primario, #00E676);
+  background: var(--primario, #00E676);
+  color: #062b18;                 /* contraste alto sin depender de :hover */
+  font-weight: 800;
+}
+
+.login-formulario { display: block; }
+.login-formulario.oculto { display: none; }
+
+/* Ojo: sin este alcance, estos estilos cambiaban TODOS los botones
+   secundarios de la app (panel de ruta, cuenta, reportes, etc.). */
+.login-tarjeta .ancho { width: 100%; }
+.login-tarjeta .btn.secundario {
+  width: 100%;
+  cursor: pointer;
+  border: 1px solid var(--borde, #334155);
+  background: var(--tarjeta-2, #334155);
+  color: var(--texto, #E2E8F0);
+  border-radius: var(--radio-sm, 12px);
+  padding: .6rem .75rem;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.login-tarjeta .btn.secundario:hover { border-color: var(--primario, #00E676); }
+.login-tarjeta .btn.secundario:disabled, .login-tarjeta .btn.primario:disabled { opacity: .6; cursor: wait; }
+.login-tarjeta :is(button, input):focus-visible {
+  outline: 2px solid var(--primario, #00E676);
+  outline-offset: 2px;
+}
+
+.login-invitado {
+  margin-top: 1rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--borde, #334155);
+}
+.login-pista-invitado {
+  margin: .45rem 0 0;
+  color: var(--texto-suave, #94A3B8);
+  font-size: .74rem;
+  line-height: 1.35;
+}
+
+/* El formulario de registro es más largo: hacerlo scrolleable en móvil. */
+#login-overlay .login-tarjeta {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 520px) {
+  #registro-form .login-campo { margin-bottom: .6rem; }
+}

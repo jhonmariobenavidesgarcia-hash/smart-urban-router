@@ -14,6 +14,13 @@
 // Base de la API: mismo origen por defecto; en producción (Netlify) se define
 // window.TRAZAGRAPH_API_BASE desde config.js para apuntar al backend en Railway.
 const API = (window.TRAZAGRAPH_API_BASE || "").replace(/\/+$/, "");
+// Tarifa pública de Maracaibo: US$ 0,50 por persona y abordaje. Una sola
+// fuente de verdad en config.js, compartida con la cuenta y el boleto.
+const TARIFAS = window.TRAZAGRAPH_TARIFAS || {
+  pasajeUsd: 0.5, tasaBsPorUsd: 400, pasajeBs: 200, planes: [],
+};
+const PASAJE_BS = TARIFAS.pasajeBs;
+const PASAJE_USD = TARIFAS.pasajeUsd;
 // Regla de negocio del MVP: NUNCA se ofrece caminar más de 600 m hasta una
 // parada, ni una ruta peatonal alternativa más larga que eso. Por encima se
 // pide otro punto: no se propone "6,1 km / 1 h 21 min a pie" como si nada.
@@ -107,7 +114,16 @@ const estado = {
   // `nav` para que el cono del marcador también oriente antes de iniciar ruta.
   brujula: null,
   ubicacionFijadaManual: false, modoSeleccion: null, modoColocarOrigen: false,
+  // Mira central: selección manual sin GPS. El punto se calcula bajo la
+  // retícula fija, no donde se tocó la pantalla.
+  mira: {
+    activa: false, para: "origen", punto: null, zona: "", parada: null,
+    metros: null, seq: 0, timer: null,
+  },
   perfil: "rapida", ruta: null, modoViaje: "bus", rutaBus: null, rutaPie: null,
+  // El usuario elige cómo paga CADA viaje. Por defecto se prueba el cobro de
+  // contado: tener un pase no debe convertir silenciosamente el gasto en Bs 0.
+  formaPago: "contado",
   reintentandoPie: false,
   // Texto del aviso peatonal: se guarda en el estado para que sobreviva a
   // pintaRuta(), que reemplaza el innerHTML de #advertencias.
@@ -125,7 +141,8 @@ const estado = {
   usuarioId: obtenerUsuarioId(),
   selector: {
     para: "origen", punto: null, items: null, filtro: "todas", categoria: "",
-    desdeMapa: false, lugares: [], lugarActivo: null, buscarTimer: null, consulta: "",
+    desdeMapa: false, desdeMira: false,
+    lugares: [], lugarActivo: null, buscarTimer: null, consulta: "",
   },
   // Navegación sobre el mapa: sin modal, sin brújula y sin permisos de sensor.
   nav: {
@@ -179,6 +196,50 @@ function minutos(min) {
 function formatearBs(valor) {
   if (valor == null) return "";
   return `${Number(valor).toFixed(2).replace(".", ",")} Bs`;
+}
+
+function formatearUsd(valor) {
+  return `US$ ${Number(valor || 0).toFixed(2)}`;
+}
+
+/** Importe en las dos monedas: el pasaje de la ley y su equivalente en Bs. */
+function formatearTarifa(bs, usd) {
+  return `${formatearBs(bs)} (${formatearUsd(usd)})`;
+}
+
+/** Datos del viaje que cuenta.js usa para el boleto y el respaldo. */
+function datosBoletoRuta(datos) {
+  const tramos = datos.tramos_ruta || [];
+  let abordajes = Number(datos.abordajes);
+  if (!Number.isFinite(abordajes)) {
+    // El backend ya devuelve `abordajes`; este cálculo es el respaldo para
+    // versiones anteriores de la API. Cuenta cambios de línea con PIE en medio.
+    let anterior = null;
+    abordajes = 0;
+    tramos.forEach((t) => {
+      if (t.modo !== "AUTOBUS") { anterior = null; return; }
+      if (t.linea_id !== anterior) abordajes += 1;
+      anterior = t.linea_id;
+    });
+  }
+  const destino = estado.destinoLugar
+    ? estado.destinoLugar.nombre : nombreBase(estado.destino);
+  // Un total 0/null con abordajes > 0 es dato incompleto, no viaje gratis:
+  // la tarifa legal se calcula con la fuente central (config.js).
+  const totalBsCalculado = Number(datos.tarifa_total_bolivares);
+  const totalUsdCalculado = Number(datos.tarifa_total_usd);
+  const totalBs = Number.isFinite(totalBsCalculado) && totalBsCalculado > 0
+    ? totalBsCalculado : abordajes * PASAJE_BS;
+  const totalUsd = Number.isFinite(totalUsdCalculado) && totalUsdCalculado > 0
+    ? totalUsdCalculado : totalBs / TARIFAS.tasaBsPorUsd;
+  return {
+    origen: estado.origenPunto
+      ? estado.origenPunto.nombre : nombreBase(estado.origen),
+    destino,
+    abordajes,
+    totalBs,
+    totalUsd,
+  };
 }
 
 function escapar(texto) {
@@ -261,7 +322,12 @@ function registrarBackend(ok, datos = {}) {
 }
 
 function pedirJson(uri, opciones) {
-  return fetch(API + uri, opciones).then(async (respuesta) => {
+  opciones = opciones || {};
+  const cabeceras = Object.assign({}, opciones.headers || {});
+  const tokenSesion = sessionStorage.getItem("trazograph_sesion_v1");
+  if (tokenSesion) cabeceras["Authorization"] = "Bearer " + tokenSesion;
+  const opcionesConSesion = Object.assign({}, opciones, { headers: cabeceras });
+  return fetch(API + uri, opcionesConSesion).then(async (respuesta) => {
     const id = respuesta.headers.get("X-Request-ID");
     if (!respuesta.ok) {
       let detalle = `${respuesta.status} ${respuesta.statusText}`;
@@ -1596,7 +1662,7 @@ function pintarPOIs() {
         `<div class="popup-parada"><b>${iconoLugar(lugar.tipo)} ${escapar(lugar.nombre)}</b>` +
         `<br><small>${escapar(lugar.referencia || categoria)}</small>` +
         `<div class="popup-acciones">` +
-        `<button type="button" onclick="elegirLugarDelCatalogo('${escapar(lugar.id)}')">Ir aquí</button>` +
+        `<button type="button" onclick="elegirLugarDelCatalogo('${escapar(lugar.id)}')">🎯 Ir hasta aquí</button>` +
         `</div></div>`
       );
   }
@@ -1677,9 +1743,11 @@ function dibujarRed() {
     const info = tipoInfo(n.tipo);
     const lineas = lineasDeNodo(n.id);
     const chips = lineas.length
-      ? `<div class="popup-lineas">${lineas.slice(0, 4).map((l) =>
-          `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("")}</div>`
-      : "";
+      ? `<small class="popup-lineas-titulo">Líneas que pasan aquí</small>` +
+        `<div class="popup-lineas">${lineas.slice(0, 4).map((l) =>
+          `<span class="chip-linea" style="--linea:${colorLinea(l.id)}">${escapar(l.nombre)}</span>`).join("")}</div>` +
+        (lineas.length > 4 ? `<small class="popup-mas">+${lineas.length - 4} líneas más</small>` : "")
+      : `<small class="popup-lineas-titulo">Aún no hay líneas registradas en esta parada.</small>`;
     L.marker([n.lat, n.lon], {
       title: nombreBase(n),
       icon: L.divIcon({ className: "pin geo-fondo", html: info.icono, iconSize: [20, 20] }),
@@ -1688,8 +1756,8 @@ function dibujarRed() {
       `<b>${escapar(nombreBase(n))}</b><br><small>${escapar(info.etiqueta)}</small>` +
       chips +
       `<div class="popup-acciones">` +
-      `<button type="button" onclick="usarNodo(${n.id}, 'origen')">Salir de aquí</button>` +
-      `<button type="button" onclick="usarNodo(${n.id}, 'destino')">Ir aquí</button>` +
+      `<button type="button" onclick="usarNodo(${n.id}, 'origen')">📍 Desde aquí</button>` +
+      `<button type="button" onclick="usarNodo(${n.id}, 'destino')">🎯 Hasta aquí</button>` +
       `</div></div>`
     );
   }
@@ -1790,6 +1858,7 @@ function asignarPunto(para, nodo, opciones = {}) {
   }
 
   estado.modoSeleccion = null;
+  if (estado.mira.activa) activarMira(false);
   $("btn-add-waypoint").classList.remove("activo");
   pintarMarcadores();
   pintaSeleccion();
@@ -2296,8 +2365,245 @@ function activarModoColocarOrigen(activar) {
   if (boton) boton.classList.toggle("activo", estado.modoColocarOrigen);
   $("mapa").classList.toggle("modo-colocar-origen", estado.modoColocarOrigen);
   if (estado.modoColocarOrigen) {
+    if (estado.mira.activa) activarMira(false);   // un solo modo de selección
     toast("Toca el mapa para fijar tu origen exacto. También puedes arrastrar el pin 🟢.", 5000);
   }
+}
+
+/* --------------------------------------------------------------------------
+   Mira central: elegir zona/parada moviendo el mapa, sin GPS y sin tocar la
+   pantalla en un punto concreto. La retícula queda fija en el área visible
+   (por encima del panel), y el punto geográfico se lee bajo esa retícula.
+   -------------------------------------------------------------------------- */
+
+/** Coloca la retícula en el centro del mapa que realmente se ve (sin tapar
+ *  el panel inferior ni el header) y devuelve su posición en el contenedor. */
+function posicionMira() {
+  const reticula = $("mira-reticula");
+  const mapaEl = $("mapa");
+  if (!reticula || !mapaEl) return null;
+  const mr = mapaEl.getBoundingClientRect();
+  const cab = $("topbar") ? $("topbar").getBoundingClientRect() : null;
+  const hoja = $("hoja");
+  const hr = hoja ? hoja.getBoundingClientRect() : null;
+  let arriba = mr.top + 10;
+  if (cab) arriba = Math.max(arriba, cab.bottom + 10);
+  let abajo = mr.bottom - 10;
+  // El panel (bottom sheet) tapa parte del mapa: la mira se ubica sobre él.
+  if (hr && hr.height > 20 && hr.top > mr.top && hr.top < mr.bottom) {
+    abajo = Math.min(abajo, hr.top - 12);
+  }
+  if (abajo - arriba < 150) abajo = Math.min(mr.bottom - 10, arriba + 150);
+  const x = mr.width / 2;
+  const y = Math.min(Math.max((arriba + abajo) / 2 - mr.top, arriba - mr.top), abajo - mr.top);
+  reticula.style.left = `${x}px`;
+  reticula.style.top = `${y}px`;
+  return { x, y };
+}
+
+function puntoBajoMira() {
+  const pos = posicionMira();
+  if (!pos) return null;
+  const latlng = mapa.containerPointToLatLng([pos.x, pos.y]);
+  return { lat: latlng.lat, lon: latlng.lng };
+}
+
+/** Zona conocida más cercana al punto (Sabaneta, La Limpia…). Si el catálogo
+ *  no tiene una zona, se usa el lugar reconocido más próximo como referencia. */
+function zonaBajoMira(punto) {
+  const lugares = (estado.catalogo || []).filter(
+    (l) => l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && l.nombre
+  );
+  if (!lugares.length) return null;
+  const masCercano = (lista, penalizacion = 0) => {
+    let mejor = null;
+    for (const l of lista) {
+      const metros = distanciaMetros(punto.lat, punto.lon, l.lat, l.lon) + penalizacion;
+      if (!mejor || metros < mejor.metros) mejor = { nombre: l.nombre, metros };
+    }
+    return mejor && mejor.metros <= 1800 ? mejor : null;
+  };
+  const zonas = lugares.filter((l) => l.categoria === "ZONAS" ||
+    ["ZONA", "SECTOR", "BARRIO", "PASEO"].includes(String(l.tipo || "").toUpperCase()));
+  return masCercano(zonas) || masCercano(lugares, 400);
+}
+
+function pintarMira() {
+  const m = estado.mira;
+  const zonaEl = $("mira-zona");
+  const coordsEl = $("mira-coords");
+  const paradaEl = $("mira-parada");
+  const confirmar = $("btn-mira-confirmar");
+  if (!zonaEl) return;
+  if (!m.punto) {
+    zonaEl.textContent = "Mueve el mapa bajo la mira…";
+    if (coordsEl) coordsEl.textContent = "Coordenadas: —";
+    if (paradaEl) paradaEl.textContent = "Buscando la parada más cercana…";
+    if (confirmar) confirmar.disabled = true;
+    return;
+  }
+  zonaEl.textContent = m.zona
+    ? `Zona: ${m.zona.nombre}` +
+      (m.zona.metros >= 50 ? ` (a ${formatearDistancia(m.zona.metros)})` : "")
+    : "Zona: sin nombre catalogado";
+  if (coordsEl) {
+    coordsEl.textContent = `Coordenadas: ${m.punto.lat.toFixed(5)}, ${m.punto.lon.toFixed(5)}`;
+  }
+  if (paradaEl) {
+    if (m.cargando) paradaEl.textContent = "Buscando la parada más cercana…";
+    else if (m.parada) {
+      paradaEl.innerHTML = `Parada más cercana: <b>${escapar(nombreBase(m.parada))}</b>` +
+        ` · ${formatearDistancia(m.metros)} a pie`;
+    } else {
+      paradaEl.textContent = "Sin parada caminable aquí. Mueve un poco el mapa.";
+    }
+  }
+  if (confirmar) {
+    confirmar.disabled = !m.parada;
+    confirmar.textContent = m.para === "destino" ? "✅ Confirmar destino" : "✅ Confirmar origen";
+  }
+  const botones = [
+    ["btn-mira-origen", "origen"], ["btn-mira-destino", "destino"],
+  ];
+  for (const [id, para] of botones) {
+    const b = $(id);
+    if (!b) continue;
+    const activo = m.para === para;
+    b.classList.toggle("activo", activo);
+    b.setAttribute("aria-pressed", String(activo));
+  }
+}
+
+async function cargarParadaMira(punto, seq) {
+  const m = estado.mira;
+  try {
+    const { nodos } = await buscarParadasCerca(punto.lat, punto.lon, 1);
+    if (!m.activa || seq !== m.seq) return;
+    m.parada = nodos[0] || null;
+    m.metros = m.parada ? distanciaMetros(punto.lat, punto.lon, m.parada.lat, m.parada.lon) : null;
+  } catch (_) {
+    if (!m.activa || seq !== m.seq) return;
+    m.parada = null;
+    m.metros = null;
+  }
+  m.cargando = false;
+  pintarMira();
+}
+
+/** Se llama al mover el mapa. La zona y las coordenadas se actualizan ya;
+ *  la consulta de paradas se agrupa para no saturar la API mientras arrastra. */
+function actualizarMira(inmediato = false) {
+  const m = estado.mira;
+  if (!m.activa) return;
+  const punto = puntoBajoMira();
+  if (!punto) return;
+  m.punto = punto;
+  m.zona = zonaBajoMira(punto);
+  m.parada = null;
+  m.metros = null;
+  m.cargando = true;
+  m.seq += 1;
+  const seq = m.seq;
+  pintarMira();
+  clearTimeout(m.timer);
+  m.timer = setTimeout(() => cargarParadaMira(punto, seq), inmediato ? 0 : 220);
+}
+
+function activarMira(activar, para) {
+  const m = estado.mira;
+  activar = Boolean(activar);
+  clearTimeout(m.timer);
+  m.activa = activar;
+  m.punto = null;
+  m.parada = null;
+  m.metros = null;
+  m.zona = null;
+  m.seq += 1;
+  if (activar) {
+    activarModoColocarOrigen(false);
+    m.para = para || (estado.origen && !estado.destino ? "destino" : "origen");
+  }
+  document.body.classList.toggle("mira-activa", activar);
+  ["mira-reticula", "mira-panel"].forEach((id) => {
+    const el = $(id);
+    if (el) el.classList.toggle("oculto", !activar);
+    if (el) el.setAttribute("aria-hidden", String(!activar));
+  });
+  ["btn-mira-top", "btn-mira-centro"].forEach((id) => {
+    const b = $(id);
+    if (!b) return;
+    b.classList.toggle("activo", activar);
+    b.setAttribute("aria-pressed", String(activar));
+  });
+  if (activar) {
+    posicionMira();
+    actualizarMira(true);
+    toast("Arrastra el mapa bajo la mira: verás la zona y la parada más cercana.", 4200);
+  } else {
+    pintarMira();
+  }
+}
+
+async function confirmarMira() {
+  const m = estado.mira;
+  if (!m.activa || !m.punto) return;
+  if (!m.parada) {
+    toast("Aún no hay una parada caminable bajo la mira. Mueve el mapa un poco.", 4200, "error");
+    return;
+  }
+  const parada = m.parada;
+  const punto = {
+    lat: m.punto.lat, lon: m.punto.lon,
+    nombre: m.zona ? `Punto bajo la mira · ${m.zona.nombre}` : "Punto elegido con la mira",
+  };
+  const para = m.para;
+  activarMira(false);
+  if (para === "destino") {
+    const lugar = {
+      id: "mira-" + Date.now(), nombre: punto.nombre, tipo: "ZONA",
+      categoria: "ZONAS", lat: punto.lat, lon: punto.lon,
+      alias: [], referencia: "Elegido con la mira central", paradas: [parada],
+    };
+    asignarPunto("destino", parada, { lugar });
+    toast(`Destino: ${punto.nombre}. Bajas en ${nombreBase(parada)}.`, 5200, "exito");
+  } else {
+    await colocarOrigenEnMapa(punto.lat, punto.lon, { nombre: punto.nombre });
+  }
+}
+
+/** Abre el buscador con las paradas reales cercanas al punto de la mira. */
+async function abrirParadasCerca(punto, para, desdeMira = false) {
+  abrirSelector({
+    para, punto, desdeMapa: true, desdeMira, items: [], cargando: true,
+  });
+  try {
+    const { nodos } = await buscarParadasCerca(punto.lat, punto.lon, 10);
+    logAccion("mapa.paradas_cercanas", { total: nodos.length, origen: "mira" });
+    estado.selector.items = nodos;
+    $("lb-subtitulo").textContent = nodos.length
+      ? `Paradas cerca de la mira (${nodos.length})` : "Sin paradas cerca de este punto";
+    renderBusqueda();
+  } catch (error) {
+    logAccion("mapa.error_paradas", { mensaje: error && error.message }, "error");
+    estado.selector.items = null;
+    toast("No se pudieron cargar las paradas cercanas: " + error.message, 5000, "error");
+    renderBusqueda();
+  }
+}
+
+function verParadasMira() {
+  const m = estado.mira;
+  if (!m.activa || !m.punto) return;
+  const punto = { ...m.punto }, para = m.para;
+  activarMira(false);
+  abrirParadasCerca(punto, para, true);
+}
+
+mapa.on("move", () => { if (estado.mira.activa) actualizarMira(false); });
+mapa.on("moveend", () => { if (estado.mira.activa) actualizarMira(true); });
+window.addEventListener("resize", () => { if (estado.mira.activa) actualizarMira(true); });
+if (window.ResizeObserver && $("hoja")) {
+  new ResizeObserver(() => { if (estado.mira.activa) actualizarMira(true); }).observe($("hoja"));
 }
 
 function pintarMiUbicacion(lat, lon, precision, grados = null) {
@@ -2334,42 +2640,16 @@ function pintarMiUbicacion(lat, lon, precision, grados = null) {
 }
 
 // ------------------------------------------- tocar el mapa = paradas cerca
-mapa.on("click", async (evento) => {
+mapa.on("click", (evento) => {
+  // En modo mira el toque no elige nada: manda la retícula, no el dedo.
+  if (estado.mira.activa) return;
   estado.ultimoClic = { lat: evento.latlng.lat, lon: evento.latlng.lng };
   if (estado.modoColocarOrigen) {
     colocarOrigenEnMapa(evento.latlng.lat, evento.latlng.lng, { nombre: "Origen tocado en el mapa" });
     return;
   }
   const para = !estado.origen ? "origen" : (!estado.destino ? "destino" : "destino");
-  abrirSelector({
-    para,
-    punto: estado.ultimoClic,
-    desdeMapa: true,
-    items: [],
-    cargando: true,
-  });
-  try {
-    const { nodos, radio } = await buscarParadasCerca(
-      evento.latlng.lat,
-      evento.latlng.lng,
-      10
-    );
-    logAccion("mapa.paradas_cercanas", { total: nodos.length, radio_metros: radio });
-    if (nodos.length) {
-      estado.selector.items = nodos;
-      $("lb-subtitulo").textContent = `Paradas cerca de este punto (${nodos.length})`;
-      renderBusqueda();
-    } else {
-      estado.selector.items = [];
-      $("lb-subtitulo").textContent = "Sin paradas cerca de este punto";
-      renderBusqueda();
-    }
-  } catch (error) {
-    logAccion("mapa.error_paradas", { mensaje: error && error.message }, "error");
-    estado.selector.items = null;
-    toast("No se pudieron cargar las paradas cercanas: " + error.message, 5000, "error");
-    renderBusqueda();
-  }
+  abrirParadasCerca(estado.ultimoClic, para);
 });
 
 // ------------------------------------------------------------ rutas y tarifa
@@ -2659,12 +2939,10 @@ function construirPasos(datos) {
     const esCaminataInicial = iGrupo === 0 && g.modo === "PIE" && grupoBus?.modo === "AUTOBUS";
     const lineaSiguiente = grupoBus?.linea_nombre
       || (grupoBus?.linea_id != null ? (lineaInfo(grupoBus.linea_id)?.nombre || "") : "");
-    // Un solo pasaje por abordaje: los tramos consecutivos de la misma línea
-    // comparten tarifa (el backend ya no la suma por tramo). Si el grupo
-    // empieza con un tramo sin tarifa, buscamos la primera conocida.
-    const tarifa = g.modo === "AUTOBUS"
-      ? Number((g.tramos.find((t) => Number(t.tarifa_bolivares) > 0) || {}).tarifa_bolivares || 0)
-      : 0;
+    // Un solo pasaje por ABORDAJE: US$ 0,50 (tarifa legal de Maracaibo),
+    // independientemente de la línea. Con Pase Libre el coste es Bs 0.
+    const tarifaBs = g.modo === "AUTOBUS" ? PASAJE_BS : 0;
+    const tarifaUsd = g.modo === "AUTOBUS" ? PASAJE_USD : 0;
 
     if (g.modo === "AUTOBUS") {
       // "Hacia" es el destino de la línea (la parada de bajada), no el nombre
@@ -2674,7 +2952,8 @@ function construirPasos(datos) {
         icono: "🚌",
         titulo: `En bus · Ruta ${nombreRuta || "verificada"}`,
         detalle: `Sube en ${inicioNombre}. Bájate en ${finNombre}.`,
-        meta: [tiempo ? `≈ ${minutos(tiempo)}` : null, tarifa ? formatearBs(tarifa) : null]
+        meta: [tiempo ? `≈ ${minutos(tiempo)}` : null,
+          tarifaBs ? formatearTarifa(tarifaBs, tarifaUsd) : null]
           .filter(Boolean).join(" · "),
         coords: g.coords,
         modo: g.modo,
@@ -2893,16 +3172,20 @@ function pintaRuta(datos) {
   const etaTxt = Number(tiempoMin) > 0
     ? ` · Llegas a las <b>${escapar(llegada.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }))}</b>`
     : "";
+  const boletoRuta = datosBoletoRuta(datos);
   $("ruta-resumen").innerHTML =
     `<b>${escapar(nombreOrigen)}</b> → <b>${escapar(nombreDestino)}</b><br>` +
     `⏱️ Tiempo total: <b>${minutos(tiempoMin)}</b>${etaTxt}` +
-    (datos.tarifa_total_bolivares != null ? ` · 💵 ${formatearBs(datos.tarifa_total_bolivares)}` : "") +
+    ` · 💵 ${formatearTarifa(boletoRuta.totalBs, boletoRuta.totalUsd)}` +
+    ` · 🚌 ${boletoRuta.abordajes} abordaje(s)` +
     (recorrido ? `<br><small>${recorrido}</small>` : "") +
     `<br><small>Perfil: ${datos.perfil === "segura" ? "🛡️ Más segura" : "⚡ Más rápida"} · riesgo máx ${datos.nivel_riesgo_max}/5</small>` +
     `<br><small>${estado.geometriasViales.activa
       ? "🛣️ Trazado sobre calles reales de Maracaibo"
       : "⚠️ Sin geometría vial verificada: no se dibujaron líneas directas"}</small>`;
 
+  // Pintamos el coste respetando la forma de pago elegida (contado por defecto).
+  actualizarFormaPago();
   pintarSelectorModos();
   const pasos = construirPasos(datos);
   // Priorizamos el paso que el usuario ejecuta ahora: caminar a la parada,
@@ -3897,6 +4180,7 @@ function abrirModalReporte() {
     ? `Ubicación: ${u.lat.toFixed(4)}, ${u.lon.toFixed(4)}`
     : "Ubicación: centro del mapa (toca un punto para precisar).";
   $("modal-reporte").classList.remove("oculto");
+  cederPaso();
 }
 
 async function enviarReporte(tipo) {
@@ -3910,7 +4194,7 @@ async function enviarReporte(tipo) {
         usuario_id: estado.usuarioId, alias: "Vecino TrazoGraph",
       }),
     });
-    $("modal-reporte").classList.add("oculto");
+    cerrarModalReporte();
     $("txt-reporte").value = "";
     const info = TIPOS_REPORTE[tipo] || { texto: tipo };
     toast(`Reporte enviado: ${info.texto} ✅`, 4000, "exito");
@@ -3995,16 +4279,52 @@ async function verPerfil() {
 }
 
 // ------------------------------------------------------------------- tabs
+// Al abrir, el mapa queda despejado: la hoja solo muestra una acción. Cualquier
+// intención real de planear (pestaña, buscador, mapa, ubicación) la despliega.
+let arranqueInicial = true;
+
+function salirInicio() {
+  const hoja = $("hoja");
+  if (arranqueInicial || !hoja || !hoja.classList.contains("inicio")) return;
+  hoja.classList.remove("inicio", "oculto");
+}
+
+const SECCIONES_TOP = { mapa: "Planear", rutas: "Mi ruta", feed: "Cerca", alertas: "Alertas" };
+let seccionTop = "mapa";
+
+/** El chip de usuario dice quién entra y en qué vista está, sin segundo botón. */
+function actualizarSeccionTop(nombre) {
+  seccionTop = SECCIONES_TOP[nombre] ? nombre : "mapa";
+  const el = $("chip-usuario-seccion");
+  if (el) el.textContent = SECCIONES_TOP[seccionTop];
+  const chip = $("chip-usuario-top");
+  if (chip) {
+    chip.setAttribute("aria-label",
+      `Menú de ${window.trazographUsuario?.nombreCorto?.() || "usuario"} · sección ${SECCIONES_TOP[seccionTop]}`);
+  }
+}
+
 function seleccionarPanel(nombre) {
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("activo", b.dataset.tab === nombre));
-  ["mapa", "rutas", "feed", "alertas"].forEach((p) => {
-    $("panel-" + p).classList.toggle("oculto", p !== nombre);
+  salirInicio();
+  document.querySelectorAll(".tab-bar .tab").forEach((b) => {
+    const activo = b.dataset.tab === nombre;
+    b.classList.toggle("activo", activo);
+    b.setAttribute("aria-selected", String(activo));
+    if (activo) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
   });
+  ["mapa", "rutas", "feed", "alertas"].forEach((p) => {
+    const panel = $("panel-" + p);
+    panel.classList.toggle("oculto", p !== nombre);
+    panel.setAttribute("aria-hidden", String(p !== nombre));
+  });
+  actualizarSeccionTop(nombre);
 }
 
 function cambiarTab(nombre) {
   seleccionarPanel(nombre);
   $("hoja").classList.remove("oculto");
+  restaurarPaso();
   $("hoja").classList.toggle("compacta", nombre === "mapa");
   if (nombre === "mapa" && estado.ruta) mostrarTarjetaRuta(estado.ruta);
   else if (nombre !== "mapa") ocultarTarjetaRuta();
@@ -4015,11 +4335,37 @@ function cambiarTab(nombre) {
   }
 }
 
+/** Mantiene visible y coherente la elección de pago de la ruta actual. */
+function actualizarFormaPago() {
+  const conPase = Boolean(window.trazographCuenta && window.trazographCuenta.hayPase());
+  const botonPase = $("pago-pase");
+  if (botonPase) {
+    botonPase.disabled = !conPase;
+    botonPase.title = conPase
+      ? "El pase cubre el pasaje: se registra Bs 0 en efectivo y el monto cubierto."
+      : "Activa un Pase Libre en Mi cuenta para usar esta opción.";
+  }
+  if (estado.formaPago === "pase" && !conPase) estado.formaPago = "contado";
+  ["contado", "pase"].forEach((forma) => {
+    const b = $("pago-" + forma);
+    if (!b) return;
+    const activo = estado.formaPago === forma;
+    b.classList.toggle("activo", activo);
+    b.setAttribute("aria-checked", String(activo));
+  });
+  if (estado.ruta && window.trazographCuenta) {
+    window.trazographCuenta.pintarBoletoViaje(
+      datosBoletoRuta(estado.ruta), estado.formaPago === "pase"
+    );
+  }
+}
+
 function mostrarTarjetaRuta(datos) {
   const destino = estado.destinoLugar ? estado.destinoLugar.nombre : nombreBase(estado.destino);
   $("tr-titulo").textContent = `${nombreBase(estado.origen)} → ${destino}`;
   const partes = [`⏱️ ${minutos(tiempoTotalRuta(datos))}`];
-  if (datos.tarifa_total_bolivares != null) partes.push(`💵 ${formatearBs(datos.tarifa_total_bolivares)}`);
+  const boletoTarjeta = datosBoletoRuta(datos);
+  partes.push(`💵 ${formatearTarifa(boletoTarjeta.totalBs, boletoTarjeta.totalUsd)}`);
   partes.push(`🧭 ${construirPasos(datos).length} pasos`);
   $("tr-detalle").textContent = partes.join(" · ");
   $("tarjeta-ruta").classList.remove("oculto");
@@ -4030,15 +4376,62 @@ function ocultarTarjetaRuta() {
 }
 
 // ------------------------------------------------------ menú desplegable
+// Una sola fuente de opciones. La hoja cede el paso mientras el menú u otra
+// vista superior está abierta: así no hay dobles scrolls ni controles tapados.
+function hayPanelSuperior() {
+  return [
+    "lista-busqueda", "chat", "modal-cuenta", "modal-reporte",
+  ].some((id) => {
+    const el = $(id);
+    return el && !el.classList.contains("oculto");
+  });
+}
+
+function cederPaso() {
+  const hoja = $("hoja");
+  if (hoja) hoja.classList.add("cede-paso");
+  ocultarTarjetaRuta();
+}
+
+function restaurarPaso() {
+  if (hayPanelSuperior()) return;
+  const hoja = $("hoja");
+  if (hoja) hoja.classList.remove("cede-paso");
+}
+
 function alternarMenu() {
   const abrir = $("menu").classList.contains("oculto");
   $("menu").classList.toggle("oculto", !abrir);
-  $("btn-menu").setAttribute("aria-expanded", String(abrir));
+  ["btn-menu", "chip-usuario-top"].forEach((id) => {
+    const disparador = $(id);
+    if (disparador) disparador.setAttribute("aria-expanded", String(abrir));
+  });
+  if (abrir) cederPaso();
+  else restaurarPaso();
 }
 
 function cerrarMenu() {
   $("menu").classList.add("oculto");
-  $("btn-menu").setAttribute("aria-expanded", "false");
+  ["btn-menu", "chip-usuario-top"].forEach((id) => {
+    const disparador = $(id);
+    if (disparador) disparador.setAttribute("aria-expanded", "false");
+  });
+  restaurarPaso();
+}
+// cuenta.js y usuario.js se cargan antes que app.js; los usamos para cerrar el
+// menú al abrir la cuenta sin crear una dependencia circular.
+window.trazographCerrarMenu = cerrarMenu;
+window.trazographCederPaso = cederPaso;
+window.trazographRestaurarPaso = restaurarPaso;
+
+// El menú cambia según quién entre: modo usuario (cuenta, boleto, viajes) o
+// modo consulta (solo paradas, rutas y alertas).
+if (window.trazographUsuario) window.trazographUsuario.aplicarMenu();
+
+// El landing puede enlazar directamente a una pestaña de la cuenta.
+const seccionCuenta = new URLSearchParams(location.search).get("cuenta");
+if (seccionCuenta && window.trazographCuenta) {
+  window.trazographCuenta.abrir(seccionCuenta);
 }
 
 function cambiarPerfil(perfil) {
@@ -4054,11 +4447,14 @@ function cambiarPerfil(perfil) {
 
 // --------------------------------------------------- selector de paradas
 function abrirSelector(opciones = {}) {
+  // El buscador es una vista completa: la mira se retira para no taparlo.
+  if (estado.mira.activa) activarMira(false);
   const sel = estado.selector;
   sel.para = opciones.para || (!estado.origen ? "origen" : "destino");
   sel.punto = opciones.punto || null;
   sel.items = Object.prototype.hasOwnProperty.call(opciones, "items") ? opciones.items : null;
   sel.desdeMapa = Boolean(opciones.desdeMapa);
+  sel.desdeMira = Boolean(opciones.desdeMira);
   sel.lugarActivo = opciones.lugar || null;
   sel.consulta = "";
   sel.lugares = [];
@@ -4074,6 +4470,7 @@ function abrirSelector(opciones = {}) {
   $("lb-titulo").textContent = titulo;
   $("lb-contexto").textContent = contexto;
   $("lista-busqueda").classList.remove("oculto");
+  cederPaso();
   $("txt-buscar").value = "";
   $("txt-buscar").placeholder = "Universidad, hospital, parada o avenida…";
   $("lb-destacado").classList.add("oculto");
@@ -4107,9 +4504,11 @@ function abrirSelector(opciones = {}) {
     $("lb-subtitulo").textContent = `Paradas cerca de este punto (${sel.items.length})`;
   }
 
-  const nota = sel.punto
-    ? "Estas son las paradas cercanas al punto que tocaste. Elige la correcta."
-    : "Escribe un lugar (URU, Sabaneta…), una zona o el nombre de una línea. La distancia es aproximada a pie.";
+  const nota = sel.desdeMira
+    ? "Estas son las paradas cercanas al punto de la mira. Elige la correcta."
+    : sel.punto
+      ? "Estas son las paradas cercanas al punto que tocaste. Elige la correcta."
+      : "Escribe un lugar (URU, Sabaneta…), una zona o el nombre de una línea. La distancia es aproximada a pie.";
   $("lb-nota").textContent = nota;
 
   if (opciones.cargando) return;
@@ -4127,9 +4526,12 @@ function abrirSelector(opciones = {}) {
 }
 
 function cerrarBuscador() {
+  const selector = $("lista-busqueda");
+  if (selector.classList.contains("oculto")) return;
   clearTimeout(estado.selector.buscarTimer);
   estado.selector.consulta = "";
-  $("lista-busqueda").classList.add("oculto");
+  selector.classList.add("oculto");
+  restaurarPaso();
 }
 
 const ETIQUETAS_CATEGORIA = {
@@ -4305,8 +4707,9 @@ function renderBusqueda() {
   if (sel.categoria) {
     $("lb-subtitulo").textContent = "Elige un lugar de la lista";
   } else if (recomendado) {
+    const etiqueta = sel.desdeMira ? "Otras paradas cerca de la mira" : "Otras paradas cerca";
     $("lb-subtitulo").textContent = visibles.length
-      ? `Otras paradas cerca (${visibles.length})`
+      ? `${etiqueta} (${visibles.length})`
       : "No hay más paradas cerca";
   } else if (tokens.length) {
     $("lb-subtitulo").textContent = `Paradas y esquinas (${visibles.length})`;
@@ -4671,6 +5074,7 @@ async function enviarSolicitud() {
 }
 
 // -------------------------------------------------------- asistente (chat)
+const AVATAR_ASISTENTE = "asistente_avatar.png?v=20261124e";
 let chatIniciado = false;
 let reconocimientoVoz = null;
 
@@ -4678,6 +5082,8 @@ function alternarChat(abrir) {
   const panel = $("chat");
   const visible = abrir ?? panel.classList.contains("oculto");
   panel.classList.toggle("oculto", !visible);
+  if (visible) cederPaso();
+  else restaurarPaso();
   if (visible) {
     if (!chatIniciado) {
       chatIniciado = true;
@@ -4692,9 +5098,38 @@ function agregarMensajeChat(texto, quien) {
   const cont = $("chat-mensajes");
   const div = document.createElement("div");
   div.className = "chat-burbuja " + (quien === "user" ? "usuario" : "bot");
-  div.innerHTML = escapar(texto).replace(/\n/g, "<br>");
+  if (quien === "user") {
+    div.innerHTML = escapar(texto).replace(/\n/g, "<br>");
+  } else {
+    const avatar = document.createElement("img");
+    avatar.className = "chat-burbuja-avatar";
+    avatar.src = AVATAR_ASISTENTE;
+    avatar.alt = "";
+    const cuerpo = document.createElement("span");
+    cuerpo.innerHTML = escapar(texto).replace(/\n/g, "<br>");
+    div.append(avatar, cuerpo);
+  }
   cont.appendChild(div);
   cont.scrollTop = cont.scrollHeight;
+}
+
+/** Texto de tarifa/transbordo construido desde la fuente central de precios
+ *  (config.js). Si la configuración no estuviera cargada, se conserva la
+ *  respuesta del backend, que usa la misma tarifa de api/enrich.py. */
+function respuestaTarifaDesdeConfig(intencion) {
+  const T = window.TRAZAGRAPH_TARIFAS;
+  if (!T || !Number.isFinite(T.pasajeUsd) || !Number.isFinite(T.pasajeBs)) return null;
+  const usd = T.usd || ((v) => "US$ " + Number(v).toFixed(2));
+  const bs = T.bs || ((v) => "Bs " + Number(v).toLocaleString("es-VE"));
+  const intro = intencion === "transbordo"
+    ? "En un transbordo no hay recargo especial: se cuenta otro abordaje. "
+    : "El pasaje base de transporte público es una tarifa legal por persona y abordaje. ";
+  return intro +
+    `Un abordaje en bus o carro por puesto cuesta ${usd(T.pasajeUsd)} (${bs(T.pasajeBs)}). ` +
+    "Al cambiar a otra línea se suma un nuevo abordaje por cada tramo en bus/carro " +
+    "por puesto; caminar entre paradas sigue siendo gratis. " +
+    `Ejemplo: 2 abordajes = ${usd(T.pasajeUsd * 2)} (${bs(T.pasajeBs * 2)}). ` +
+    "Consulta la ruta exacta en el mapa para ver el total acumulado.";
 }
 
 async function cargarFaq() {
@@ -4793,7 +5228,11 @@ async function enviarChat(texto) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    agregarMensajeChat(d.respuesta, "bot");
+    const esTarifa = d.intencion === "tarifa" || d.intencion === "transbordo";
+    const respuesta = esTarifa
+      ? (respuestaTarifaDesdeConfig(d.intencion) || d.respuesta)
+      : d.respuesta;
+    agregarMensajeChat(respuesta, "bot");
     if (d.sugerencias && d.sugerencias.length) pintarSugerenciasChat(d.sugerencias);
     if (d.datos) {
       if (d.datos.origen_sugerido && !estado.origen) {
@@ -5069,10 +5508,44 @@ function centrarEnMiUbicacion() {
 }
 
 // --------------------------------------------------------------- eventos
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { cambiarTab(b.dataset.tab); cerrarMenu(); }));
+const tabsApp = Array.from(document.querySelectorAll(".tab"));
+tabsApp.forEach((b) => b.addEventListener("click", () => { cambiarTab(b.dataset.tab); cerrarMenu(); }));
+tabsApp.forEach((b) => b.addEventListener("keydown", (e) => {
+  if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+  const grupo = Array.from(b.parentElement.querySelectorAll(".tab"));
+  const i = grupo.indexOf(b);
+  const paso = e.key === "ArrowRight" ? 1 : -1;
+  const siguiente = grupo[(i + paso + grupo.length) % grupo.length];
+  e.preventDefault();
+  cambiarTab(siguiente.dataset.tab);
+  siguiente.focus();
+}));
 
-$("btn-cerrar-modal").addEventListener("click", () => $("modal-reporte").classList.add("oculto"));
-$("modal-reporte").addEventListener("click", (e) => { if (e.target.id === "modal-reporte") $("modal-reporte").classList.add("oculto"); });
+["pago-contado", "pago-pase"].forEach((id) => {
+  const b = $(id);
+  if (!b) return;
+  b.addEventListener("click", () => {
+    if (b.disabled) return;
+    estado.formaPago = b.dataset.forma;
+    actualizarFormaPago();
+  });
+});
+
+const btnIniciarPlan = $("btn-iniciar-plan");
+if (btnIniciarPlan) btnIniciarPlan.addEventListener("click", () => {
+  salirInicio();
+  $("hoja").classList.remove("compacta");
+  seleccionarPanel("mapa");
+  const origen = $("btn-origen");
+  if (origen) origen.focus();
+});
+
+function cerrarModalReporte() {
+  $("modal-reporte").classList.add("oculto");
+  restaurarPaso();
+}
+$("btn-cerrar-modal").addEventListener("click", cerrarModalReporte);
+$("modal-reporte").addEventListener("click", (e) => { if (e.target.id === "modal-reporte") cerrarModalReporte(); });
 document.querySelectorAll(".btn-reporte").forEach((b) => b.addEventListener("click", () => enviarReporte(b.dataset.tipo)));
 
 $("btn-calcular").addEventListener("click", calcularRuta);
@@ -5097,7 +5570,20 @@ $("btn-ver-detalle").addEventListener("click", () => {
 });
 $("btn-cerrar-tarjeta").addEventListener("click", ocultarTarjetaRuta);
 $("btn-iniciar-guia").addEventListener("click", iniciarNavegacion);
-$("btn-nav-finalizar").addEventListener("click", () => cerrarNavegacion());
+$("btn-nav-finalizar").addEventListener("click", () => {
+  // Se respeta la forma de pago elegida en la ruta: si el usuario va a pagar al
+  // subir, se guarda el gasto real; si usa el pase, se dice cuánto cubrió.
+  if (window.trazographCuenta && estado.ruta) {
+    const cuenta = window.trazographCuenta;
+    const datosViaje = datosBoletoRuta(estado.ruta);
+    const usarPase = estado.formaPago === "pase" && cuenta.hayPase();
+    cuenta.pintarBoletoViaje(datosViaje, usarPase);
+    if (cuenta.registrarViaje(usarPase)) {
+      toast((usarPase ? "🎫 " : "🧾 ") + cuenta.resumenGasto(datosViaje, usarPase), 4200, "exito");
+    }
+  }
+  cerrarNavegacion();
+});
 $("btn-nav-cerrar").addEventListener("click", () => cerrarNavegacion());
 $("btn-nav-finalizar").title = "Finalizar el recorrido y volver al mapa";
 
@@ -5159,10 +5645,23 @@ const btnChatVoz = document.getElementById("btn-chat-voz");
 if (btnChatVoz) btnChatVoz.addEventListener("click", iniciarVozChat);
 $("perfil-rapida").addEventListener("click", () => cambiarPerfil("rapida"));
 $("perfil-segura").addEventListener("click", () => cambiarPerfil("segura"));
-$("btn-perfil").addEventListener("click", () => { cerrarMenu(); verPerfil(); });
+// Un único acceso a la cuenta; el modal ya incluye boleto y viajes.
+$("btn-cuenta").addEventListener("click", () => {
+  cerrarMenu();
+  if (window.trazographCuenta) window.trazographCuenta.abrir("cuenta");
+});
+// En modo consulta estos botones devuelven a la pantalla de acceso para crear
+// usuario o entrar con una cuenta guardada en este equipo.
+[$("btn-crear-cuenta"), $("btn-ingresar")].forEach((b) => {
+  if (b) b.addEventListener("click", () => {
+    cerrarMenu();
+    if (window.trazographCerrarSesion) window.trazographCerrarSesion();
+  });
+});
 
 $("btn-hero-ubicacion").addEventListener("click", activarMiUbicacion);
-$("btn-hero-parada").addEventListener("click", () => abrirSelectorDesdePanel("origen"));
+// Sin GPS (o cuando el mapa abrió en otro punto): ubicar con la mira central.
+$("btn-hero-parada").addEventListener("click", () => activarMira(true, "origen"));
 /** Abre el selector de puntos desde cualquier campo del panel, incluso
  *  cuando en PC la hoja quedó oculta tras calcular la ruta. */
 function abrirSelectorDesdePanel(para) {
@@ -5182,6 +5681,27 @@ $("btn-colocar-origen").addEventListener("click", (evento) => {
   evento.stopPropagation();
   activarModoColocarOrigen(!estado.modoColocarOrigen);
 });
+
+// Mira central: un solo toque para entrar/salir, otro para confirmar.
+function alternarMira() { activarMira(!estado.mira.activa); }
+["btn-mira-top", "btn-mira-centro"].forEach((id) => {
+  const b = $(id);
+  if (b) b.addEventListener("click", (evento) => { evento.stopPropagation(); alternarMira(); });
+});
+["btn-mira-origen", "btn-mira-destino"].forEach((id) => {
+  const b = $(id);
+  if (!b) return;
+  b.addEventListener("click", () => {
+    estado.mira.para = id === "btn-mira-destino" ? "destino" : "origen";
+    pintarMira();
+  });
+});
+const btnMiraConfirmar = $("btn-mira-confirmar");
+if (btnMiraConfirmar) btnMiraConfirmar.addEventListener("click", confirmarMira);
+const btnMiraParadas = $("btn-mira-paradas");
+if (btnMiraParadas) btnMiraParadas.addEventListener("click", verParadasMira);
+const btnMiraLimpiar = $("btn-mira-limpiar");
+if (btnMiraLimpiar) btnMiraLimpiar.addEventListener("click", () => activarMira(false));
 $("btn-volver-plan").addEventListener("click", () => {
   cerrarNavegacion();
   $("panel-rutas").classList.add("oculto");
@@ -5209,26 +5729,16 @@ const btnCerrarPanelMapa = document.getElementById("btn-cerrar-panel-mapa");
 if (btnCerrarPanelMapa) {
   btnCerrarPanelMapa.addEventListener("click", () => {
     const hoja = $("hoja");
-    if (hoja) hoja.classList.add("oculto");
-    const panelMapa = document.getElementById("panel-mapa");
-    if (panelMapa) panelMapa.classList.add("oculto");
-    $("panel-rutas").classList.add("oculto");
-    seleccionarPanel("mapa");
-    toast("Panel ocultado. Pulsa 'Planear viaje' para mostrarlo", 1500);
+    if (!hoja) return;
+    // No dejamos la hoja invisible sin salida: volvemos a la invitación inicial,
+    // que deja el mapa libre y muestra un único botón para retomar.
+    hoja.classList.remove("oculto", "compacta", "cede-paso");
+    hoja.classList.add("inicio");
+    actualizarSeccionTop("mapa");
+    ocultarTarjetaRuta();
+    $("btn-iniciar-plan").focus();
   });
 }
-
-// Mostrar panel al volver a "Planear viaje"
-document.querySelectorAll(".menu-item.tab[data-tab='mapa']").forEach((b) => {
-  b.addEventListener("click", () => {
-    const hoja = $("hoja");
-    if (hoja) hoja.classList.remove("oculto");
-    $("panel-mapa").classList.remove("oculto");
-    $("panel-rutas").classList.add("oculto");
-    $("hoja").classList.remove("compacta");
-    seleccionarPanel("mapa");
-  });
-});
 
 /** Con una ruta calculada/activa el grafo general pasa a segundo plano: el CSS
  *  baja sus capas al 10% sin tocar los panes `rutaActiva` ni `navCursor`. */
@@ -5251,6 +5761,7 @@ function resetResultadoRuta() {
   $("advertencias").innerHTML = "";
   quitarAvisoPie();
   $("ruta-resumen").innerHTML = "";
+  if (window.trazographCuenta) window.trazographCuenta.limpiarBoletoViaje();
   $("paso-actual").innerHTML = "";
   $("ruta-pasos").innerHTML = "";
   $("ruta-bajada").innerHTML = "";
@@ -5365,7 +5876,10 @@ $("btn-tema").addEventListener("click", () => {
   cerrarMenu();
 });
 
-$("btn-buscar").addEventListener("click", () => abrirSelectorDesdePanel(!estado.origen ? "origen" : "destino"));
+$("btn-buscar").addEventListener("click", () => {
+  salirInicio();
+  abrirSelectorDesdePanel(!estado.origen ? "origen" : "destino");
+});
 $("txt-buscar").addEventListener("input", programarBusquedaLugares);
 $("btn-cerrar-busqueda").addEventListener("click", cerrarBuscador);
 document.querySelectorAll(".chip-filtro").forEach((b) =>
@@ -5376,9 +5890,15 @@ document.querySelectorAll(".cat-chip").forEach((b) =>
 );
 
 $("btn-menu").addEventListener("click", (e) => { e.stopPropagation(); alternarMenu(); });
+const chipUsuarioTop = $("chip-usuario-top");
+if (chipUsuarioTop) chipUsuarioTop.addEventListener("click", (e) => {
+  e.stopPropagation();
+  alternarMenu();
+});
 $("menu").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("#menu") && !e.target.closest("#btn-menu")) cerrarMenu();
+  if (!e.target.closest("#menu") && !e.target.closest("#btn-menu") &&
+      !e.target.closest("#chip-usuario-top")) cerrarMenu();
   // Un clic en el mapa abre el selector de paradas cercanas: no lo cerramos aquí.
   if (e.target.closest("#mapa")) return;
 
@@ -5390,7 +5910,8 @@ document.addEventListener("click", (e) => {
     el && el.nodeType === 1 && (el.id === "lista-busqueda" || el.closest?.("#lista-busqueda")));
   const enDisparador = ["#btn-buscar", "#btn-origen", "#btn-destino",
     "#btn-buscar-destino", "#btn-add-waypoint", "#btn-limpiar-origen",
-    "#btn-limpiar-destino", "#btn-colocar-origen"]
+    "#btn-limpiar-destino", "#btn-colocar-origen", "#btn-mira-top",
+    "#btn-mira-centro", "#mira-panel"]
     .some((sel) => e.target.closest(sel));
   if (!dentroSelector && !enDisparador) cerrarBuscador();
 });
@@ -5398,6 +5919,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     cerrarBuscador();
     cerrarMenu();
+    if (estado.mira.activa) activarMira(false);
+    if (!$("modal-reporte").classList.contains("oculto")) cerrarModalReporte();
   }
 });
 
@@ -5411,7 +5934,9 @@ $("asa-hoja").addEventListener("click", () => {
 // ------------------------------------------------------------- arranque
 document.body.dataset.tema = localStorage.getItem("trazograph_tema") || "oscuro";
 cambiarTab("mapa");
+arranqueInicial = false;
 actualizarEstadoPlan();
+actualizarFormaPago();
 // Instalamos los sensores una sola vez: la brújula también orienta el punto
 // azul antes de iniciar la navegación (y no pide permisos de forma agresiva).
 instalarOrientacion();

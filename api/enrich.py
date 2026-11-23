@@ -16,6 +16,16 @@ from typing import Dict, List
 from core.models import Arista, ModoTransporte
 from core.riesgo import advertir_tramo_riesgoso
 
+# Tarifa legal del transporte público en Maracaibo: US$ 0,50 por persona y
+# abordaje. Antes cada línea de la BD demostraba un valor distinto (0,55–0,80
+# Bs) y el total de una ruta salía 1,85 Bs, contradictorio con el pasaje real.
+# Normalizamos AQUÍ (una sola fuente de verdad) para que API y GUI coincidan.
+# La tasa de conversión se replica en gui/static/config.js para que la interfaz
+# pueda mostrar ambos importes sin otra llamada al backend.
+TARIFA_PASAJE_USD = 0.50
+TASA_CAMBIO_BS_POR_USD = 400.0
+TARIFA_PASAJE_BS = round(TARIFA_PASAJE_USD * TASA_CAMBIO_BS_POR_USD, 2)
+
 
 def construir_tramos_ruta(
     aristas_ruta: List[Arista],
@@ -27,7 +37,8 @@ def construir_tramos_ruta(
 
     Reglas venezolanas:
       - Los tramos a pie (PIE) no cobran tarifa.
-      - Cada tramo de bus (AUTOBUS) usa la tarifa de su línea.
+      - Cada ABORDAJE de bus (AUTOBUS) cuesta US$ 0,50 (Bs 200 a la tasa de
+        referencia), sin importar la línea: es tarifa pública, no tarifa demo.
       - Se cobra UNA vez por abordaje: tramos consecutivos de la misma línea
         cuentan como un solo pasaje; al cambiar de línea (transbordo) o al
         bajarse y volver a subir (hay un tramo a pie en medio), se paga de nuevo.
@@ -39,7 +50,7 @@ def construir_tramos_ruta(
 
     Returns:
         (tramos_ruta, tarifa_total_bolivares) donde cada tramo_ruta es:
-        {tramo_id, modo, linea_id, linea_nombre, tarifa_bolivares, coords}.
+        {tramo_id, modo, linea_id, linea_nombre, tarifa_bolivares, tarifa_usd, coords}.
     """
     tramos_ruta: List[dict] = []
     tarifa_total = 0.0
@@ -49,8 +60,14 @@ def construir_tramos_ruta(
         if arista.tramo_id is None:
             continue
         detalle = detalles_tramos.get(arista.tramo_id, {})
-        tarifa = detalle.get("tarifa_bolivares")
         linea_id = detalle.get("linea_id")
+        if arista.modo == ModoTransporte.AUTOBUS:
+            # Sin detalle en BD no sabemos ni siquiera la línea: no cobramos.
+            tarifa = TARIFA_PASAJE_BS if detalle else None
+            tarifa_usd = TARIFA_PASAJE_USD if detalle else 0.0
+        else:
+            tarifa = None
+            tarifa_usd = 0.0
 
         tramos_ruta.append(
             {
@@ -59,6 +76,7 @@ def construir_tramos_ruta(
                 "linea_id": linea_id,
                 "linea_nombre": detalle.get("linea_nombre"),
                 "tarifa_bolivares": tarifa,
+                "tarifa_usd": tarifa_usd,
                 "nivel_riesgo_peatonal": arista.nivel_riesgo_peatonal,
                 "nivel_peligro_zona": arista.nivel_peligro_zona,
                 "pavimentado": arista.pavimentado,
@@ -79,6 +97,20 @@ def construir_tramos_ruta(
             linea_anterior = None
 
     return tramos_ruta, round(tarifa_total, 2)
+
+
+def contar_abordajes(tramos_ruta: List[dict]) -> int:
+    """Número de veces que el pasajero paga (o muestra el QR del pase)."""
+    anterior: int | None = None
+    total = 0
+    for tramo in tramos_ruta:
+        if tramo["modo"] != "AUTOBUS":
+            anterior = None
+            continue
+        if tramo.get("tarifa_bolivares") is not None and tramo["linea_id"] != anterior:
+            total += 1
+        anterior = tramo["linea_id"]
+    return total
 
 
 def advertencias_seguridad(aristas_ruta: List[Arista], maximo: int = 2) -> List[str]:

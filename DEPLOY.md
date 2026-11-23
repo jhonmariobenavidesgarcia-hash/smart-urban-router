@@ -24,7 +24,7 @@ Guía paso a paso para publicar el sistema completo. Orden recomendado:
     esté encendida. El servidor de Render **no gasta tokens de IA**.
 - **Monitorización:** `GET /health` comprueba la BD (`SELECT 1`). Si falla,
   devuelve `503`; antes devolvía `ok` incluso sin base de datos.
-- **Límites de la demo:** sin autenticación/RBAC, sin GTFS real, sin migraciones
+- **Límites de la demo:** login simulado sin RBAC real, sin GTFS real, sin migraciones
   automáticas en el arranque, sin re-sembrado oficial y sin tests sobre
   PostgreSQL real. **No usar para decisiones de viaje reales.**
 
@@ -153,17 +153,74 @@ query, estado, duración y cliente:
   `{"detail": "...", "request_id": "..."}`.
 - Nivel configurable con la variable `LOG_LEVEL` (`INFO` por defecto).
 
-### Frontend (navegador)
+### Acceso a la interfaz (demo)
 
-`gui/static/logger.js` registra clics, búsquedas, peticiones a la API,
-solicitudes de GPS, errores de JavaScript y promesas rechazadas. Los últimos
-600 eventos se guardan en `localStorage`.
+La GUI abre una pantalla de login antes de cargar la aplicación. Puedes entrar
+con **🚀 Entrar con la cuenta de demostración** o escribir tus nombres y
+apellidos (el identificador se deriva de ellos; no hay campo "Usuario"). Las
+credenciales internas de la demo son `demo` / `trazograph2026`.
 
-- En la app: menú **☰ → 📄 Registro de actividad** descarga un JSON con todo.
-- En la consola: `trazograph.logs()`, `trazograph.descargar()`,
-  `trazograph.copiar()`, `trazograph.limpiar()`.
-- El `id` de cada petición del navegador coincide con el `id=` del log de
-  Render, así se puede cruzar un fallo del cliente con el servidor.
+`POST /login` valida esas credenciales y devuelve un token simbólico que se
+guarda en `sessionStorage` (`trazograph_sesion_v1`). El menú **☰ → 🚪 Cerrar
+sesión** borra la sesión y recarga la página. No hay registro de actividad
+descargable: ese acceso se retiró para que cualquier visitante no pueda
+llevarse un JSON con búsquedas, URLs y errores del cliente.
+
+Para diagnosticar fallos se usa el logging del servidor: cada petición lleva
+un `X-Request-ID` que aparece en los logs de Render; la GUI lo envía de vuelta
+y permite cruzar el error del navegador con la línea del backend.
+
+### Menú de usuario vs. menú de consulta
+
+La barra superior de la portada y el menú de la app cambian según el estado de
+la cuenta en ese teléfono o PC:
+
+- **Sin cuenta guardada:** la navbar ofrece **Crear usuario** y **Probar la
+  app**. Dentro de la app se entra con **👀 Probar como invitado** y el menú
+  muestra solo consultas (paradas, rutas, alertas, asistente y reportes).
+- **Con cuenta guardada pero sesión cerrada:** la navbar ofrece **Ingresar** y
+  **Modo consulta**.
+- **Con sesión iniciada:** la navbar muestra el avatar con el nombre y un menú
+  de usuario; la app muestra la cabecera de identidad y las opciones **Mi
+  cuenta y boleto**, **Mi boleto / QR**, **Mis viajes**, **Mi reputación** y
+  **Cerrar sesión**.
+
+El formulario de **Crear usuario** pide nombres y apellidos (sin campo "Usuario"
+ni botones de relleno); el identificador se deriva de ellos. Los usuarios se
+guardan solo en `localStorage` (`trazograph_usuarios_v1`) con la contraseña como
+huella.
+
+### Cuenta, planes y tarifas (demo)
+
+`config.js` (`window.TRAZAGRAPH_TARIFAS`) es la única fuente de precios: la
+portada (`index.html` + `landing.js`), la app (`app.js`) y la cuenta
+(`cuenta.js`) leen de ahí el pasaje (US$ 0,50 = Bs 200), los días y el costo de
+cada plan. En la landing, el selector del modal **Plan del pase** se genera con
+esos planes: cambia el monto y la vigencia, y el boleto resultante guarda
+`plan`, `bs` y `dias` en `trazograph_pase`, de modo que el mismo QR se ve en
+**🎫 Boleto** dentro de la app. No hay importes duplicados en la landing.
+
+Dentro de la app, **☰ → 🎫 Mi cuenta y boleto** tiene cuatro pestañas:
+
+- **👤 Datos:** nombres, apellidos, cédula (opcional), teléfono y correo de
+  verificación. No hay campo "Usuario" ni botones de relleno.
+- **💳 Plan:** mensual **Bs 9.500 / 30 días** (el precio de la landing),
+  trimestral **Bs 25.650 / 90 días** (–10 %) y anual **Bs 91.200 / 365 días**
+  (–20 %). “Simular pago” no cobra nada: solo emite el boleto, previa
+  confirmación en dos pasos.
+- **🎫 Boleto:** código `TG-XXXX-XXXX-XXXX`, QR y vigencia visibles de forma
+  directa, sin texto de "respaldo" ni palabra de desbloqueo. Reutiliza
+  `localStorage.trazograph_pase`, el mismo documento que genera la landing.
+- **🧾 Viajes:** comprobante de cada viaje con fecha, ruta, forma de pago e
+  importe (Bs 0 con pase; pasaje de contado sin él).
+
+**Tarifa del pasaje:** US$ 0,50 por persona y abordaje, según la ley de
+transporte público de Maracaibo; a la tasa de referencia de la demo son
+**Bs 200**. La API devuelve `tarifa_bolivares`, `tarifa_usd` y `abordajes` por
+ruta (un transbordo cuenta como otro abordaje). Sin plan **no se prohíbe ni se
+exonera el abordaje**: se paga al subir. Con pase se muestra el QR y el coste
+es Bs 0. Los importes y planes viven en `gui/static/config.js` y se replican
+en `api/enrich.py`.
 
 ---
 

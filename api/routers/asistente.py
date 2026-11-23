@@ -20,6 +20,7 @@ from typing import Dict, List, Optional, Sequence, Set
 from fastapi import APIRouter, HTTPException
 
 from ai.prediccion import es_hora_pico, resumen_estado_red
+from api.enrich import TARIFA_PASAJE_BS, TARIFA_PASAJE_USD
 from api.schemas import AsistenteRequest, AsistenteResponse, FaqItem
 from api.state import graph_cache
 from core.models import ModoTransporte
@@ -33,14 +34,45 @@ router = APIRouter(tags=["asistente"])
 # Base de conocimiento (preguntas frecuentes del dominio)
 # ---------------------------------------------------------------------------
 
+
+def _usd(valor: float) -> str:
+    """US$ 0,50 / US$ 1,00 con coma decimal, sin repetir el símbolo."""
+    return "US$ " + f"{valor:,.2f}".replace(",", "·").replace(".", ",").replace("·", ".")
+
+
+def _bs(valor: float) -> str:
+    """Bs 200 / Bs 400 con punto de millar, como en la GUI."""
+    return "Bs " + f"{valor:,.0f}".replace(",", "·").replace("·", ".")
+
+
+def _texto_tarifa(intro: str) -> str:
+    """Respuesta canónica: importes tomados de api.enrich, la misma fuente que
+    replica gui/static/config.js (TRAZAGRAPH_TARIFAS). Ningún precio suelto."""
+    return (
+        intro
+        + f"Un abordaje en bus o carro por puesto cuesta {_usd(TARIFA_PASAJE_USD)} "
+        + f"({_bs(TARIFA_PASAJE_BS)}) por persona. "
+        + "Al transbordar a otra línea se suma un nuevo abordaje por cada tramo "
+        + "en bus o carro por puesto; caminar entre paradas sigue siendo gratis. "
+        + f"Ejemplo: 2 abordajes = {_usd(TARIFA_PASAJE_USD * 2)} "
+        + f"({_bs(TARIFA_PASAJE_BS * 2)}). "
+        + "Consulta la ruta exacta en el mapa para ver el total acumulado."
+    )
+
+
 FAQ: List[dict] = [
     {
         "id": "tarifa",
         "pregunta": "¿Cuánto cuesta el pasaje?",
-        "respuesta": (
-            "Cada línea de bus por puesto tiene su tarifa en bolívares "
-            "(se muestra al elegir la ruta). Se cobra un pasaje por abordaje: "
-            "si haces transbordo a otra línea, pagas de nuevo. Caminar es gratis."
+        "respuesta": _texto_tarifa(
+            "El pasaje base de transporte público es una tarifa legal por persona y abordaje. "
+        ),
+    },
+    {
+        "id": "transbordo",
+        "pregunta": "¿Cómo se cobra el transbordo?",
+        "respuesta": _texto_tarifa(
+            "En un transbordo no hay recargo especial: se cuenta otro abordaje. "
         ),
     },
     {
@@ -116,6 +148,10 @@ _INTENCIONES: List[tuple[str, Sequence[str]]] = [
     ("ayuda", ("ayuda", "help", "que puedes", "opciones", "como funciona")),
     ("estado", ("estado de la red", "estado", "cuantos nodos", "tamano del grafo")),
     ("hora_pico", ("hora pico", "tranca", "congestion", "trafico", "demora", "cola")),
+    ("transbordo", (
+        "transbordo", "transbordar", "cambiar de linea", "cambio de linea",
+        "otra linea", "cambiar de bus", "dos buses", "dos lineas",
+    )),
     ("tarifa", ("tarifa", "cuesta", "precio", "pasaje", "bolivar", "pago", "cobran")),
     ("seguridad", ("segura", "seguro", "peligro", "riesgo", "zona", "asalto", "ladron")),
     ("lineas", ("lineas", "linea", "que buses", "por puesto", "carrito", "que rutas")),
@@ -235,6 +271,7 @@ def _respuesta_faq(intencion: str) -> dict | None:
 
 _SUGERENCIAS_DEFECTO = [
     "¿Cuánto cuesta el pasaje?",
+    "¿Cómo se cobra el transbordo?",
     "¿A qué hora hay más tranca?",
     "¿Cómo uso la Ruta Más Segura?",
     "¿Puedo pedir una parada nueva?",

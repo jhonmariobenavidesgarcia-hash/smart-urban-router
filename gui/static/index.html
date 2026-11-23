@@ -56,6 +56,21 @@ nav ul a.resalta{color:var(--neon);font-weight:700}
 .btn.dark{background:var(--ink);color:#fff}
 .beta{font-size:.72rem;font-weight:700;background:var(--amber);color:var(--ink);padding:.12rem .5rem;border-radius:99px}
 nav .btn{padding:.5rem .9rem;min-height:40px;font-size:.92rem}
+.oculto{display:none!important}
+.nav-acceso{display:flex;align-items:center;gap:.45rem}
+.nav-usuario-wrap{position:relative;display:flex;align-items:center}
+.nav-user-btn{display:flex;align-items:center;gap:.5rem;border:1px solid var(--line);border-radius:99px;background:#16233A;color:#fff;padding:.28rem .6rem .28rem .3rem;cursor:pointer;font:inherit;font-size:.85rem;font-weight:700}
+.nav-user-btn:hover{border-color:var(--neon)}
+.nav-avatar-sm{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--neon);color:var(--ink);font-size:.72rem;font-weight:900}
+.nav-user-nombre{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-caret{font-size:.7rem;color:var(--soft)}
+.nav-user-menu{position:absolute;top:calc(100% + 9px);right:0;width:224px;display:grid;gap:2px;padding:.45rem;border:1px solid var(--line);border-radius:14px;background:#0F172A;box-shadow:0 18px 44px rgba(0,0,0,.45);z-index:50}
+.nav-user-menu a,.nav-user-menu button{display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .6rem;border:0;border-radius:9px;background:transparent;color:#E2E8F0;text-decoration:none;font:inherit;font-size:.85rem;text-align:left;cursor:pointer}
+.nav-user-menu a:hover,.nav-user-menu button:hover{background:#1E293B;color:var(--neon)}
+.nav-user-menu .nav-user-cabecera{padding:.5rem .6rem .6rem;border-bottom:1px solid var(--line);margin-bottom:.25rem}
+.nav-user-menu .nav-user-cabecera b{display:block;font-size:.88rem;color:#fff}
+.nav-user-menu .nav-user-cabecera small{display:block;color:var(--soft);font-size:.73rem}
+@media(max-width:520px){.nav-user-nombre{display:none}nav .wrap{gap:.6rem}nav ul{display:none}}
 
 /* Hero */
 .hero{background:var(--ink);color:#fff;padding:6.5rem 0 4rem}
@@ -178,8 +193,8 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 .detalle-metodo .dato b{color:var(--txt);text-align:right}
 .campo{margin-bottom:1rem}
 .campo label{display:block;font-size:.82rem;font-weight:700;color:#475569;margin-bottom:.35rem}
-.campo input{width:100%;border:1px solid #CBD5E1;border-radius:12px;padding:.75rem .9rem;font-size:.95rem;font-family:inherit}
-.campo input:focus{outline:2px solid var(--sky);outline-offset:1px;border-color:var(--sky)}
+.campo input,.campo select{width:100%;border:1px solid #CBD5E1;border-radius:12px;padding:.75rem .9rem;font-size:.95rem;font-family:inherit;background:#fff;color:#0F172A}
+.campo input:focus,.campo select:focus{outline:2px solid var(--sky);outline-offset:1px;border-color:var(--sky)}
 .pago-acciones{display:flex;flex-direction:column;gap:.6rem}
 .pago-acciones .btn{width:100%}
 .nota-mini{font-size:.75rem;color:#94A3B8;text-align:center}
@@ -188,6 +203,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 .pase-card{border:2px dashed var(--green);border-radius:18px;padding:1.2rem;text-align:center;background:#F7FEF9}
 .pase-card .marca-pase{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
 .pase-card .codigo{font-family:ui-monospace,Consolas,monospace;font-size:clamp(1.2rem,6vw,1.6rem);font-weight:800;letter-spacing:.06em;margin:.5rem 0}
+.pase-card .pase-plan-elegido{display:inline-block;background:#E6F9EE;color:#0F7A45;border-radius:99px;padding:.2rem .7rem;font-size:.8rem;font-weight:800;margin-bottom:.5rem}
 .pase-qr{display:grid;place-items:center;margin:.9rem 0}
 .pase-qr canvas,.pase-qr img{border-radius:12px;background:#fff;padding:8px}
 .pase-qr .token-txt{font-family:ui-monospace,monospace;font-size:.68rem;word-break:break-all;color:#475569;max-width:100%;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:.6rem}
@@ -227,7 +243,33 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
       <li><a href="#seguridad">Seguridad</a></li>
       <li><a href="#como">Cómo funciona</a></li>
     </ul>
-    <a class="btn main" href="app.html">Probar la app <span class="beta">beta</span></a>
+    <div id="nav-invitado" class="nav-acceso">
+      <button id="nav-crear" class="btn ghost" type="button">Crear usuario</button>
+      <a class="btn main" href="app.html">Probar la app <span class="beta">beta</span></a>
+    </div>
+    <div id="nav-guardada" class="nav-acceso oculto">
+      <button id="nav-ingresar" class="btn main" type="button">Ingresar</button>
+      <a class="btn ghost" href="app.html">Modo consulta</a>
+    </div>
+    <div id="nav-logueado" class="nav-usuario-wrap oculto">
+      <button id="nav-user-btn" class="nav-user-btn" type="button" aria-expanded="false" aria-controls="nav-user-menu">
+        <span id="nav-avatar" class="nav-avatar-sm">U</span>
+        <span id="nav-user-nombre" class="nav-user-nombre">Usuario</span>
+        <span class="nav-caret" aria-hidden="true">▾</span>
+      </button>
+      <div id="nav-user-menu" class="nav-user-menu oculto">
+        <div class="nav-user-cabecera">
+          <b id="nav-user-nombre-completo">Usuario</b>
+          <small id="nav-user-plan">Sin plan</small>
+        </div>
+        <a href="app.html">🚀 Ir a mi app</a>
+        <a href="app.html?cuenta=datos">🎫 Mi cuenta y boleto</a>
+        <a href="app.html?cuenta=plan">💳 Mi plan</a>
+        <a href="app.html?cuenta=boleto">🔳 Mi boleto / QR</a>
+        <a href="app.html?cuenta=viajes">🧾 Mis viajes</a>
+        <button id="nav-cerrar" type="button">🚪 Cerrar sesión</button>
+      </div>
+    </div>
   </div>
 </nav>
 
@@ -332,27 +374,27 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 <!-- ===================== PASE LIBRE ===================== -->
 <section class="pase" id="pase">
   <div class="wrap">
-    <span class="eyebrow">Pago único · 30 días</span>
+    <span class="eyebrow" id="pase-eyebrow">Pago único · 30 días</span>
     <h2>Viaja un mes entero sin contar monedas</h2>
-    <p class="lead">El <b>Pase Libre TrazoGraph</b> es tu tarjeta de transporte digital: pagas una vez y viajas 30 días sin cargar efectivo. Se activa al confirmar el pago con una clave y un código QR personales.</p>
+    <p class="lead">El <b>Pase Libre TrazoGraph</b> es tu tarjeta de transporte digital: pagas una vez y viajas <span id="pase-lead-dias">30</span> días sin cargar efectivo. Se activa al confirmar el pago con una clave y un código QR personales.</p>
 
     <div class="pase-grid">
       <div class="oferta">
-        <div class="precio"><span class="valor">Bs 9.500</span><span class="periodo">/ 30 días</span></div>
+        <div class="precio"><span class="valor" id="precio-mensual">Bs 9.500</span><span class="periodo" id="periodo-mensual">/ 30 días</span></div>
         <div class="comparativa">
           <div class="comp-fila">
             <span>Pagando pasaje día a día</span>
-            <b><span class="malo">Bs 12.000 – 20.000</span> / mes</b>
+            <b><span class="malo" id="precio-diario">Bs 12.000 – 20.000</span> / mes</b>
           </div>
           <div class="comp-fila gana">
             <span>Con el Pase Libre</span>
-            <b class="bueno">Bs 9.500 / mes</b>
+            <b class="bueno" id="precio-pase-mensual">Bs 9.500 / mes</b>
           </div>
         </div>
-        <span class="ahorro">Ahorra hasta Bs 10.500 al mes</span>
+        <span class="ahorro" id="precio-ahorro">Ahorra hasta Bs 10.500 al mes</span>
         <ul>
-          <li>Viaja 30 días sin preocuparte por el efectivo diario.</li>
-          <li>Clave y código QR personales, con vigencia exacta de 30 días.</li>
+          <li>Viaja <span id="precio-dias-lista">30</span> días sin preocuparte por el efectivo diario.</li>
+          <li>Clave y código QR personales, con vigencia exacta de <span id="precio-dias-vigencia">30</span> días.</li>
           <li>Úsalo cuantas veces necesites dentro del mes.</li>
           <li>Pago único y seguro.</li>
         </ul>
@@ -360,7 +402,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
           <button class="btn gold" id="btn-adquirir" type="button">Adquirir mi Pase Libre</button>
           <button class="btn ghost" id="btn-ver-pase" type="button" hidden>Ver mi pase</button>
         </div>
-        <p class="pase-nota">Precio de lanzamiento. Vigencia exacta de 30 días desde la activación.</p>
+        <p class="pase-nota">Precio de lanzamiento. Vigencia exacta de <span id="precio-nota-dias">30</span> días desde la activación.<br><span id="precio-nota-planes">Trimestral <b>Bs 25.650</b> (–10%) · Anual <b>Bs 91.200</b> (–20%)</span>. El pasaje suelto cuesta <b id="precio-pasaje">US$ 0,50</b> por persona.</p>
       </div>
 
       <div class="metodos">
@@ -473,7 +515,12 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 
     <div class="modal-cuerpo" id="pase-paso-pago">
       <span class="sello-demo">DEMO · no se realiza ningún cobro real</span>
-      <p style="color:#475569;font-size:.92rem;margin-bottom:1rem">Elige tu método, ingresa la referencia del pago y activa tu pase de <b>30 días</b>.</p>
+      <p style="color:#475569;font-size:.92rem;margin-bottom:1rem">Elige tu plan y método, ingresa la referencia del pago y activa tu pase de <b><span id="modal-dias">30</span> días</b>.</p>
+
+      <div class="campo">
+        <label for="pase-plan">Plan del pase (demo, sin cobro real)</label>
+        <select id="pase-plan"></select>
+      </div>
 
       <div class="metodo-opciones" role="radiogroup" aria-label="Método de pago">
         <div class="metodo-opcion"><input type="radio" name="metodo" id="pm-movil" value="pago_movil" checked><label for="pm-movil"><span class="em">📱</span> Pago Móvil</label></div>
@@ -492,7 +539,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 
       <div class="pago-acciones">
         <button class="btn main" id="btn-confirmar-pago" type="button">Confirmar pago y activar pase (demo)</button>
-        <p class="nota-mini">Al activarlo se genera tu clave y tu código QR con vigencia de 30 días.</p>
+        <p class="nota-mini">Al activarlo se genera tu clave y tu código QR con vigencia de <span id="modal-nota-dias">30</span> días.</p>
       </div>
     </div>
 
@@ -501,6 +548,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
       <div class="pase-card">
         <div class="marca-pase">Pase Libre TrazoGraph</div>
         <div class="codigo" id="pase-codigo">TG-XXXX-XXXX-XXXX</div>
+        <div class="pase-plan-elegido" id="pase-plan-elegido">Plan mensual · Bs 9.500</div>
         <div class="pase-qr" id="pase-qr"></div>
         <div class="vence">Vigente hasta: <b id="pase-vence">—</b></div>
         <div class="cuenta" aria-label="Tiempo restante">
@@ -520,6 +568,9 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js?v=20261122e"></script>
+<script src="usuario.js?v=20261122d"></script>
+<script src="landing.js?v=20261122e"></script>
 <script>
 /* Estado del servicio (falla en silencio). */
 (function(){var API="https://api-production-76c59.up.railway.app",el=document.getElementById("estado");
@@ -529,9 +580,16 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 /* ====================== Pase Libre (DEMO, frontend) ====================== */
 (function(){
   "use strict";
-  var DIAS = 30;
-  var PRECIO_BS = 9500;
+  // Precios y días vienen de config.js: la landing no define importes propios.
+  var T = window.TRAZAGRAPH_TARIFAS;
   var CLAVE = "trazograph_pase";
+  var $ = function (id) { return document.getElementById(id); };
+  function txt(id, valor) { var el = $(id); if (el) el.textContent = valor; }
+
+  function planActual() {
+    var sel = $("pase-plan");
+    return T.planPorId(sel ? sel.value : null) || T.planes[0];
+  }
 
   // Datos de cobro: EDITAR con tus cuentas reales.
   var DATOS = {
@@ -539,7 +597,6 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
       ["Banco", "Banco de Venezuela (0102)"],
       ["Teléfono", "0412-000-0000"],
       ["Cédula / RIF", "V-00.000.000"],
-      ["Monto", "Bs 9.500,00"],
       ["Concepto", "Pase Libre TrazoGraph"]
     ],
     zelle: [
@@ -562,7 +619,6 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     ]
   };
 
-  var $ = function(id){ return document.getElementById(id); };
   var modal = $("pase-modal");
   var pasoPago = $("pase-paso-pago");
   var pasoListo = $("pase-paso-listo");
@@ -585,29 +641,60 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     return "TG-" + grupo() + "-" + grupo() + "-" + grupo();
   }
   function generarPase(metodo){
-    var emitido = Date.now(), expira = emitido + DIAS*24*60*60*1000;
+    var plan = planActual();
+    var emitido = Date.now(), expira = emitido + plan.dias*24*60*60*1000;
     var code = codigoPase();
     var uid = usuarioAnonimo();
-    var token = btoa(JSON.stringify({ c: code, e: expira, u: uid }));
-    var pase = { code: code, emitido: emitido, expira: expira, uid: uid, token: token, metodo: metodo || "pago_movil" };
+    var token = btoa(JSON.stringify({ c: code, e: expira, u: uid, p: plan.id }));
+    var pase = {
+      code: code, emitido: emitido, expira: expira, uid: uid, token: token,
+      metodo: metodo || "pago_movil", plan: plan.id, bs: plan.bs, dias: plan.dias,
+    };
     guardarPase(pase);
     return pase;
   }
 
   function pintarDetalle(metodo){
+    var plan = planActual();
     var filas = (DATOS[metodo] || []).map(function(f){
       return '<div class="dato"><span>' + f[0] + '</span><b>' + f[1] + '</b></div>';
     }).join("");
-    $("detalle-metodo").innerHTML = filas;
+    var monto = metodo === "pago_movil"
+      ? T.bs(plan.bs) + ",00"
+      : T.usd(plan.bs / T.tasaBsPorUsd) + " (≈ " + T.bs(plan.bs) + ")";
+    $("detalle-metodo").innerHTML = filas +
+      '<div class="dato"><span>Monto</span><b>' + monto + "</b></div>";
   }
   function metodoActual(){
     var el = document.querySelector('input[name="metodo"]:checked');
     return el ? el.value : "pago_movil";
   }
+  function pintarPlanes(){
+    var sel = $("pase-plan");
+    if(!sel) return;
+    sel.innerHTML = T.planes.map(function(p){
+      return '<option value="' + p.id + '">' + p.nombre + " · " + T.bs(p.bs) +
+        " / " + p.dias + " días" + (p.descuento ? " (–" + p.descuento + "%)" : "") +
+        "</option>";
+    }).join("");
+    sel.value = (leerPase() || {}).plan || T.planes[0].id;
+    actualizarPlan();
+  }
+  function actualizarPlan(){
+    var plan = planActual();
+    txt("modal-dias", String(plan.dias));
+    txt("modal-nota-dias", String(plan.dias));
+    txt("pase-plan-elegido", plan.nombre + " · " + T.bs(plan.bs));
+    pintarDetalle(metodoActual());
+  }
   function dosDig(n){ return (n<10?"0":"") + n; }
 
   function pintarResultado(pase){
     $("pase-codigo").textContent = pase.code;
+    var plan = T.planPorId(pase.plan);
+    txt("pase-plan-elegido", plan
+      ? plan.nombre + " · " + T.bs(plan.bs) + " · " + plan.dias + " días"
+      : "Pase Libre");
     var d = new Date(pase.expira);
     $("pase-vence").textContent = d.toLocaleString("es-VE", { day:"2-digit", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
@@ -670,6 +757,8 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
   document.querySelectorAll('input[name="metodo"]').forEach(function(r){
     r.addEventListener("change", function(){ pintarDetalle(metodoActual()); });
   });
+  var selPlan = $("pase-plan");
+  if(selPlan) selPlan.addEventListener("change", actualizarPlan);
 
   $("btn-confirmar-pago").addEventListener("click", function(){
     var ref = $("ref-pago").value.trim();
@@ -678,9 +767,14 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     var pase = generarPase(metodoActual());
     mostrarPaso("listo");
     pintarResultado(pase);
+    if(btnVer) btnVer.hidden = false;
   });
 
   $("btn-nuevo-pase").addEventListener("click", function(){ mostrarPaso("pago"); pintarDetalle(metodoActual()); });
+
+  // Los planes del modal se generan desde config.js, igual que los precios
+  // visibles y los de cuenta.js / app.js.
+  pintarPlanes();
 
   // Si ya hay un pase activo guardado, muestra el botón "Ver mi pase".
   if(leerPase()){ if(btnVer) btnVer.hidden = false; }

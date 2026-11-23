@@ -1,0 +1,179 @@
+"""
+tests/test_tarifas_y_cuenta.py
+
+Pruebas estáticas de los archivos que se publican tal cual (sin build):
+config.js (precios y planes), app.html (login + cuenta) y la ausencia del
+registro de actividad descargable. Complementan las pruebas HTTP de /login.
+"""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ESTATICO = ROOT / "gui" / "static"
+
+
+def test_config_publica_la_tarifa_legal_y_los_planes() -> None:
+    config = (ESTATICO / "config.js").read_text(encoding="utf-8")
+    assert "pasajeUsd: 0.5" in config
+    assert "tasaBsPorUsd: 400" in config
+    assert '{ id: "mensual", nombre: "Mensual", dias: 30, bs: 9500' in config
+    assert '{ id: "trimestral", nombre: "Trimestral", dias: 90, bs: 25650' in config
+    assert '{ id: "anual", nombre: "Anual", dias: 365, bs: 91200' in config
+
+
+def test_gui_exige_login_y_ofrece_cuenta_con_boleto() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    assert 'id="login-overlay"' in html
+    assert 'id="modal-cuenta"' in html
+    assert 'id="btn-cuenta"' in html
+    assert 'id="boleto-viaje"' in html
+    assert "qrcode.min.js" in html
+    assert "cuenta.js" in html
+
+
+def test_no_queda_registro_de_actividad_descargable() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    assert "Registro de actividad" not in html
+    assert "logger.js" not in html
+    assert "btn-log" not in html
+    assert not (ESTATICO / "logger.js").exists()
+
+
+def test_cuenta_valida_palabra_y_guarda_datos_personales() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    js = (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
+    for campo in ("nombres", "apellidos", "cedula", "telefono", "correo"):
+        assert "cuenta-" + campo in js
+    assert "validarPalabra" in js
+    assert "trazograph_pase" in js  # comparte el boleto con la landing
+    assert "boletoDesbloqueado" in js
+    # Se eliminó el autocompletado; ahora la persona escribe sus datos reales.
+    assert "btn-autocompletar" not in html
+    assert "btn-autocompletar" not in js
+    assert 'id="cuenta-cedula-foto"' in html  # foto opcional de la cédula
+    assert "prepararFotoCedula" in js
+    # Dos vistas: cuenta/estatus y pase con viajes.
+    assert 'id="cuenta-seccion-cuenta"' in html
+    assert 'id="cuenta-seccion-boleto"' in html
+    assert 'id="cuenta-seccion-viajes"' not in html
+    assert 'id="cuenta-seccion-plan"' not in html
+    # El QR se muestra directo: no hay textos de "respaldo" ni desbloqueo por clave.
+    assert "Desbloquear QR" not in js
+    assert "respaldo" not in js.lower()
+    assert "aplicarMenu" in js  # el menú refleja el pase sin recargar
+
+
+def test_menu_usuario_vs_menu_consulta() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    assert 'id="menu-identidad"' in html       # cabecera del usuario
+    assert 'id="menu-invitado"' in html        # modo consulta
+    assert 'id="btn-crear-cuenta"' in html
+    assert 'id="btn-ingresar"' in html
+    assert 'id="btn-cuenta"' in html           # único acceso a cuenta/boleto/viajes
+    assert 'id="btn-boleto"' not in html       # sin accesos duplicados
+    assert 'id="btn-viajes"' not in html
+    assert 'id="btn-perfil"' not in html       # "Mi reputación" se eliminó
+    assert 'id="chip-usuario-top"' in html
+    assert "Modo consulta" in html
+
+
+def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    assert 'id="registro-form"' in html
+    assert 'id="registro-cedula-foto"' in html
+    assert 'id="login-demo"' in html            # entrada directa, sin "Rellenar"
+    assert 'id="login-invitado"' in html
+    assert 'id="registro-usuario"' not in html  # no hay campo "Usuario"
+    assert 'id="login-usuario"' not in html
+    assert 'id="registro-ejemplo"' not in html
+    assert 'id="login-rellenar-demo"' not in html
+    login = (ESTATICO / "login.js").read_text(encoding="utf-8")
+    assert "trazographUsuario" in login
+    assert "iniciarInvitado" in login
+    assert "/login" in login
+
+    usuario_js = (ESTATICO / "usuario.js").read_text(encoding="utf-8")
+    assert "identificador" in usuario_js       # derivado de nombre + apellido
+    assert "nombreVisible" in usuario_js
+    assert "datosEjemplo" not in usuario_js
+
+
+def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    js = (ESTATICO / "app.js").read_text(encoding="utf-8")
+    css = (ESTATICO / "style.css").read_text(encoding="utf-8")
+    for id_html in (
+        "mira-reticula", "mira-panel", "mira-zona", "mira-coords", "mira-parada",
+        "btn-mira-confirmar", "btn-mira-paradas", "btn-mira-limpiar",
+        "btn-mira-top", "btn-mira-centro", "btn-mira-origen", "btn-mira-destino",
+    ):
+        assert 'id="' + id_html + '"' in html
+    for funcion in (
+        "posicionMira", "puntoBajoMira", "zonaBajoMira", "actualizarMira",
+        "activarMira", "confirmarMira", "verParadasMira", "abrirParadasCerca",
+    ):
+        assert funcion in js
+    assert 'mapa.on("move"' in js          # zona y coords en tiempo real
+    assert 'mapa.on("moveend"' in js       # consulta final al soltar
+    assert "sin GPS" in html
+    assert ".mira-reticula" in css
+    assert "pointer-events: none" in css   # la retícula no estorba el arrastre
+
+
+def test_asistente_usa_tarifas_de_config_y_avatar_png() -> None:
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    js = (ESTATICO / "app.js").read_text(encoding="utf-8")
+    css = (ESTATICO / "style.css").read_text(encoding="utf-8")
+    bloque_chat = html.split('id="chat"', 1)[1].split("</section>", 1)[0]
+
+    assert "asistente_avatar.png" in html
+    assert (ESTATICO / "asistente_avatar.png").is_file()
+    assert "🤖" not in bloque_chat          # ya no hay emoji genérico
+    assert "chat-avatar" in bloque_chat
+    assert "respuestaTarifaDesdeConfig" in js
+    assert "TRAZAGRAPH_TARIFAS" in js
+    assert "chat-burbuja-avatar" in js
+    assert "chat-burbuja-avatar" in css
+    assert "transbordo" in js
+
+
+def test_landing_toma_precios_y_planes_de_config() -> None:
+    html = (ESTATICO / "index.html").read_text(encoding="utf-8")
+    for id_html in (
+        "precio-mensual", "periodo-mensual", "precio-diario",
+        "precio-pase-mensual", "precio-ahorro", "precio-nota-planes",
+        "precio-pasaje", "pase-plan", "modal-dias",
+    ):
+        assert 'id="' + id_html + '"' in html
+    assert "config.js" in html
+
+    # El bloque del modal ya no define precios: los lee de la configuración.
+    bloque = html.split("/* Estado del servicio", 1)[1]
+    assert "var T = window.TRAZAGRAPH_TARIFAS" in bloque
+    assert "var DIAS" not in bloque
+    assert "PRECIO_BS" not in bloque
+    assert "plan: plan.id" in bloque
+
+    config = (ESTATICO / "config.js").read_text(encoding="utf-8")
+    assert "T.bs = function" in config
+    assert "T.usd = function" in config
+    assert "T.planPorId = function" in config
+
+    landing = (ESTATICO / "landing.js").read_text(encoding="utf-8")
+    assert "TRAZAGRAPH_TARIFAS" in landing
+    assert "pintarPrecios" in landing
+    assert "pasajeBs" in landing
+    assert "planPorId" in landing
+
+
+def test_landing_muestra_estado_de_usuario_en_la_barra() -> None:
+    html = (ESTATICO / "index.html").read_text(encoding="utf-8")
+    assert 'id="nav-invitado"' in html
+    assert 'id="nav-guardada"' in html
+    assert 'id="nav-logueado"' in html
+    assert 'id="nav-user-menu"' in html
+    assert "Crear usuario" in html
+    assert "landing.js" in html
+    landing = (ESTATICO / "landing.js").read_text(encoding="utf-8")
+    assert "tieneCuentaGuardada" in landing
+    assert "esUsuario" in landing

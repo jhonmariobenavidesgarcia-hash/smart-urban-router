@@ -9,7 +9,7 @@
 # relativo a la base -> publica gui/static.
 #
 # La URL del backend se resuelve en runtime desde gui/static/config.js: usa el
-# backend de Railway cuando la GUI NO se sirve desde local/LAN (ver config.js).
+# backend de Render cuando la GUI NO se sirve desde local/LAN (ver config.js).
 # ============================================================================
 
 [build]

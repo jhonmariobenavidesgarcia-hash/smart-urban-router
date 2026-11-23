@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261119v4" />
+  <link rel="stylesheet" href="style.css?v=20261124e" />
+  <link rel="stylesheet" href="login.css?v=20261124a" />
+  <link rel="stylesheet" href="cuenta.css?v=20261124a" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -20,44 +22,89 @@
         <span class="logo-texto"><b>Trazo</b>Graph</span>
       </a>
       <div class="top-acciones">
+        <!-- Un único disparador de opciones: con cuenta es el chip con nombre y
+             sección activa; como invitado es el botón "Opciones". Nunca los dos. -->
+        <button id="btn-menu" class="btn-icono" type="button" title="Opciones" aria-label="Opciones" aria-expanded="false" aria-controls="menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button id="chip-usuario-top" class="chip-usuario-top oculto" type="button" title="Abrir mi menú" aria-label="Abrir mi menú">
+          <span class="menu-avatar" id="chip-usuario-avatar" aria-hidden="true"></span>
+          <span class="chip-usuario-nombre" id="chip-usuario-nombre"></span>
+          <span class="chip-usuario-seccion" id="chip-usuario-seccion"></span>
+        </button>
+        <button id="btn-mira-top" class="btn-icono" type="button" title="Ubicar con mira central" aria-label="Ubicar con mira central" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+        </button>
         <button id="btn-ubicacion-top" class="btn-icono" type="button" title="Centrar en mi ubicación" aria-label="Centrar en mi ubicación">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/></svg>
         </button>
         <button id="btn-buscar" class="btn-icono" type="button" title="Buscar parada" aria-label="Buscar parada">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
-        <button id="btn-menu" class="btn-icono" type="button" title="Menú" aria-label="Menú" aria-expanded="false" aria-controls="menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
       </div>
     </header>
 
     <!-- ========================= Menú desplegable ======================== -->
     <nav id="menu" class="menu oculto" aria-label="Menú principal">
-      <div class="menu-grupo" role="group" aria-label="Vistas">
-        <button class="menu-item tab activo" data-tab="mapa" type="button"><span class="mi-ico">🗺️</span> Planear viaje</button>
-        <button class="menu-item tab" data-tab="rutas" type="button"><span class="mi-ico">🧭</span> Mi ruta</button>
-        <button class="menu-item tab" data-tab="feed" type="button"><span class="mi-ico">📣</span> Qué pasa cerca</button>
-        <button class="menu-item tab" data-tab="alertas" type="button"><span class="mi-ico">⚠️</span> Alertas</button>
+      <!-- Cabecera de usuario: solo aparece con cuenta iniciada. -->
+      <div id="menu-identidad" class="menu-identidad oculto"></div>
+
+      <!-- Modo consulta: nadie ha iniciado cuenta en este teléfono/PC. -->
+      <div id="menu-invitado" class="menu-grupo" role="group" aria-label="Modo consulta">
+        <p class="menu-pista">Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú de usuario.</p>
+        <button id="btn-crear-cuenta" class="menu-item" type="button"><span class="mi-ico">✨</span> Crear usuario</button>
+        <button id="btn-ingresar" class="menu-item" type="button"><span class="mi-ico">🔑</span> Ingresar</button>
+      </div>
+
+      <!-- Las vistas se cambian SOLO en la barra de pestañas del panel. Aquí no
+           se duplican: este menú concentra cuenta, acciones y preferencias. -->
+      <div class="menu-grupo" role="group" aria-label="Mi cuenta">
+        <!-- Un solo acceso: cuenta, pase, QR y viajes viven en el mismo sitio. -->
+        <button id="btn-cuenta" class="menu-item oculto" type="button"><span class="mi-ico">🎫</span> Mi cuenta, boleto y viajes</button>
       </div>
       <div class="menu-grupo" role="group" aria-label="Acciones">
-        <button id="btn-asistente" class="menu-item" type="button"><span class="mi-ico">💬</span> Asistente</button>
+        <button id="btn-asistente" class="menu-item" type="button"><img class="mi-avatar" src="asistente_avatar.png?v=20261124e" alt="" /> Asistente</button>
         <button id="btn-reportar" class="menu-item" type="button"><span class="mi-ico">➕</span> Reportar</button>
-        <button id="btn-log" class="menu-item" type="button"><span class="mi-ico">📄</span> Registro de actividad</button>
       </div>
-      <div class="menu-grupo" role="group" aria-label="Cuenta">
-        <button id="btn-perfil" class="menu-item" type="button"><span class="mi-ico">👤</span> Mi reputación</button>
+      <div class="menu-grupo" role="group" aria-label="Preferencias">
         <button id="btn-tema" class="menu-item" type="button"><span class="mi-ico">🌓</span> Modo claro / oscuro</button>
+        <button id="btn-salir" class="menu-item oculto" type="button"><span class="mi-ico">🚪</span> Cerrar sesión</button>
       </div>
     </nav>
 
     <!-- ============================== Mapa ============================== -->
     <div id="mapa" aria-label="Mapa de transporte de Maracaibo"></div>
 
+    <!-- Mira central: punto fijo bajo el cual se arrastra el mapa. No intercepta
+         toques: el dedo siempre mueve el mapa, nunca la retícula. -->
+    <div id="mira-reticula" class="mira-reticula oculto" aria-hidden="true">
+      <span class="mira-anillo"></span><span class="mira-punto"></span>
+    </div>
+
+    <!-- Resultado en vivo de la mira: zona, coordenadas y parada cercana. -->
+    <div id="mira-panel" class="mira-panel oculto" role="status" aria-live="polite">
+      <div class="mira-cab">
+        <span class="mira-titulo">⊕ Mira central</span>
+        <div class="mira-para" role="group" aria-label="Confirmar como">
+          <button id="btn-mira-origen" class="btn-mini activo" type="button" aria-pressed="true">Origen</button>
+          <button id="btn-mira-destino" class="btn-mini" type="button" aria-pressed="false">Destino</button>
+        </div>
+      </div>
+      <p id="mira-zona" class="mira-zona">Mueve el mapa bajo la mira…</p>
+      <p id="mira-coords" class="mira-coords">Coordenadas: —</p>
+      <p id="mira-parada" class="mira-parada">Buscando la parada más cercana…</p>
+      <div class="mira-acciones">
+        <button id="btn-mira-confirmar" class="btn primario" type="button" disabled>✅ Confirmar origen</button>
+        <button id="btn-mira-paradas" class="btn secundario" type="button">🚏 Ver paradas</button>
+        <button id="btn-mira-limpiar" class="btn secundario" type="button">✕ Limpiar</button>
+      </div>
+      <p class="mira-pista">Arrastra el mapa: la mira se queda quieta.</p>
+    </div>
+
     <!-- ========================= Chips de estado ======================== -->
     <div id="chips" class="chips">
-      <span id="chip-demo" class="chip chip-demo" title="TrazoGraph es una simulación universitaria: grafo, tarifas y tiempos son datos demo de Maracaibo.">🧪 Modo demo · datos simulados</span>
-      <span id="chip-nodos" class="chip">…</span>
+      <span id="chip-demo" class="chip chip-demo" title="TrazoGraph es una simulación universitaria: grafo, tarifas y tiempos son datos demo de Maracaibo.">🧪 Demo</span>
+      <span id="chip-nodos" class="chip"></span>
       <span id="chip-ubicacion" class="chip oculto">📍 Ubicación lista</span>
       <span id="chip-pico" class="chip oculto">🔥 Hora pico</span>
       <span id="chip-reportes" class="chip oculto">📣 0 reportes</span>
@@ -113,8 +160,25 @@
     </div>
 
     <!-- ============== Panel inferior (móvil) / lateral (escritorio) ===== -->
-    <section id="hoja" class="hoja compacta" aria-label="Panel de planificación">
+    <section id="hoja" class="hoja compacta inicio" aria-label="Panel de planificación">
       <div class="asa" id="asa-hoja" role="button" tabindex="0" aria-label="Expandir o contraer el panel"></div>
+
+      <!-- Estado inicial: el mapa manda. Una sola acción para empezar. -->
+      <div id="barra-inicio" class="barra-inicio">
+        <div class="bi-texto">
+          <strong>¿A dónde vas?</strong>
+          <span>Elige tu parada de salida y tu destino</span>
+        </div>
+        <button id="btn-iniciar-plan" class="btn primario" type="button">Planear viaje →</button>
+      </div>
+
+      <!-- Pestañas visibles: antes solo vivían dentro del menú ☰. -->
+      <div class="tab-bar" role="tablist" aria-label="Vistas de TrazoGraph">
+        <button class="menu-item tab activo" data-tab="mapa" type="button" role="tab" aria-selected="true" aria-controls="panel-mapa" aria-keyshortcuts="ArrowLeft ArrowRight">🗺️ Planear</button>
+        <button class="menu-item tab" data-tab="rutas" type="button" role="tab" aria-selected="false" aria-controls="panel-rutas" aria-keyshortcuts="ArrowLeft ArrowRight">🧭 Mi ruta</button>
+        <button class="menu-item tab" data-tab="feed" type="button" role="tab" aria-selected="false" aria-controls="panel-feed" aria-keyshortcuts="ArrowLeft ArrowRight">📣 Cerca</button>
+        <button class="menu-item tab" data-tab="alertas" type="button" role="tab" aria-selected="false" aria-controls="panel-alertas" aria-keyshortcuts="ArrowLeft ArrowRight">⚠️ Alertas</button>
+      </div>
 
       <!-- ---- Panel: Planear viaje ---- -->
       <div id="panel-mapa" class="panel">
@@ -132,7 +196,7 @@
             <span class="hero-ico" aria-hidden="true">📍</span>
             <span><b>Usar mi ubicación</b><small>Ver la parada más cercana</small></span>
           </button>
-          <button id="btn-hero-parada" class="btn-hero-sec" type="button">🚏 Elegir una parada en el mapa</button>
+          <button id="btn-hero-parada" class="btn-hero-sec" type="button">⊕ Ubicar con mira central (sin GPS)</button>
         </div>
 
         <ol class="pasos-plan" aria-label="Pasos para planear el viaje">
@@ -156,6 +220,7 @@
           <div class="campo-acciones">
             <button id="btn-mi-ubicacion" class="btn-mini" type="button">🎯 Usar mi ubicación</button>
             <button id="btn-colocar-origen" class="btn-mini" type="button" title="Toca el mapa para fijar tu punto exacto de partida">📌 Fijar origen en el mapa</button>
+            <button id="btn-mira-centro" class="btn-mini" type="button" title="Arrastra el mapa bajo la mira para elegir zona y parada" aria-pressed="false">⊕ Mira central</button>
             <button id="btn-intercambiar" class="btn-mini" type="button" title="Intercambiar origen y destino" aria-label="Intercambiar origen y destino">⇅</button>
           </div>
         </div>
@@ -210,6 +275,14 @@
         <div id="ruta-vacio" class="vacio">Elige origen y destino para ver tu ruta.</div>
         <div id="ruta-contenido" class="oculto">
           <div id="ruta-resumen" class="tarjeta-resumen"></div>
+          <!-- Pasaje de contado vs. Pase Libre: se pinta desde cuenta.js -->
+          <div id="boleto-viaje" class="boleto-viaje" aria-live="polite"></div>
+          <!-- Elección explícita: aunque exista un pase, pagar de contado sigue
+               disponible y es el valor por defecto para probar el cobro. -->
+          <div id="forma-pago" class="forma-pago" role="radiogroup" aria-label="Cómo pagar este viaje">
+            <button id="pago-contado" class="forma-opcion activo" data-forma="contado" type="button" role="radio" aria-checked="true">💵 Pagar al subir</button>
+            <button id="pago-pase" class="forma-opcion" data-forma="pase" type="button" role="radio" aria-checked="false">🎫 Usar mi pase</button>
+          </div>
           <!-- Estimación rápida: elige modo antes de arrancar. -->
           <div id="selector-modos" class="selector-modos" role="group" aria-label="Elige cómo viajar">
             <button id="modo-bus" class="modo-opcion activo" data-modo="bus" type="button">
@@ -353,10 +426,77 @@
       </div>
     </div>
 
+    <!-- ============ Cuenta, plan, boleto e historial de viajes ===== -->
+    <div id="modal-cuenta" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="cuenta-titulo">
+      <div class="modal-contenido cuenta-contenido">
+        <div class="fila-titulo">
+          <h2 id="cuenta-titulo">🎫 Mi cuenta y boleto</h2>
+          <button id="btn-cerrar-cuenta" class="btn-mini" type="button">Cerrar</button>
+        </div>
+        <p class="pista">Cuenta de demostración. Tus datos y tu boleto se guardan solo en este navegador; no se realiza ningún cobro real.</p>
+
+        <div id="cuenta-resumen" class="cuenta-resumen"></div>
+
+        <!-- Solo dos vistas: tu identidad/estatus y tu pase con sus viajes. -->
+        <div class="cuenta-tabs" role="tablist" aria-label="Secciones de la cuenta">
+          <button class="cuenta-tab activo" data-seccion="cuenta" type="button" role="tab" aria-selected="true" aria-controls="cuenta-seccion-cuenta" id="cuenta-tab-cuenta">👤 Mi cuenta</button>
+          <button class="cuenta-tab" data-seccion="boleto" type="button" role="tab" aria-selected="false" aria-controls="cuenta-seccion-boleto" id="cuenta-tab-boleto">🎫 Boleto y viajes</button>
+        </div>
+
+        <section id="cuenta-seccion-cuenta" class="cuenta-seccion" role="tabpanel" aria-labelledby="cuenta-tab-cuenta" aria-hidden="false">
+          <h3 class="subtitulo">Tus datos y el estado de tu pase</h3>
+          <form id="form-datos" class="cuenta-form">
+            <label>Nombres<input id="cuenta-nombres" class="entrada" type="text" maxlength="80" autocomplete="given-name" placeholder="Ej. Ana María" /></label>
+            <label>Apellidos<input id="cuenta-apellidos" class="entrada" type="text" maxlength="80" autocomplete="family-name" placeholder="Ej. González Pérez" /></label>
+            <label>Cédula<input id="cuenta-cedula" class="entrada" type="text" maxlength="20" placeholder="V-00.000.000" /></label>
+            <label>Teléfono<input id="cuenta-telefono" class="entrada" type="tel" maxlength="20" placeholder="0412-000-0000" /></label>
+            <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.com" /></label>
+            <label class="cuenta-archivo">Foto de tu cédula <small>(opcional)</small>
+              <input id="cuenta-cedula-foto" type="file" accept="image/*" capture="environment" />
+            </label>
+            <div id="foto-cedula-vista" class="foto-cedula-vista"></div>
+            <button class="btn primario" type="submit">Guardar datos</button>
+          </form>
+
+          <h3 class="subtitulo">Tu plan</h3>
+          <p class="pista">Sin plan pagas <b id="precio-contado">Bs 200 (US$ 0,50)</b> en cada abordaje. El transporte público sigue disponible: nadie se queda sin viajar.</p>
+          <div id="lista-planes" class="lista-planes"></div>
+          <p id="estado-plan" class="estado-plan"></p>
+          <div id="confirmar-plan" class="confirmar-plan oculto" role="group" aria-label="Confirmar plan" aria-hidden="true">
+            <p id="confirmar-plan-resumen"></p>
+            <div class="confirmar-acciones">
+              <button id="btn-confirmar-plan" class="btn primario" type="button">Sí, activar boleto</button>
+              <button id="btn-cancelar-plan" class="btn secundario" type="button">Volver y elegir otro</button>
+            </div>
+          </div>
+
+          <h3 class="subtitulo">Palabra para activar planes</h3>
+          <p class="pista">No hace falta para mostrar el QR: solo protege la activación del Pase Libre. Evita tu nombre, cédula, teléfono, correo o fechas.</p>
+          <form id="form-clave" class="cuenta-form">
+            <label>Palabra de seguridad<input id="cuenta-palabra" class="entrada" type="password" maxlength="60" autocomplete="new-password" placeholder="Una palabra inventada, ej. girasol" /></label>
+            <button class="btn secundario" type="submit">Guardar palabra</button>
+          </form>
+          <p id="cuenta-mensaje" class="cuenta-mensaje" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="cuenta-seccion-boleto" class="cuenta-seccion oculto" role="tabpanel" aria-labelledby="cuenta-tab-boleto" aria-hidden="true">
+          <h3 class="subtitulo">Tu pase para abordar</h3>
+          <div id="boleto-contenido" class="boleto-contenido"></div>
+          <div id="boleto-qr" class="boleto-qr"></div>
+          <button id="btn-registrar-abordaje" class="btn secundario ancho oculto" type="button">✅ Registrar este viaje con mi pase (Bs 0 en efectivo)</button>
+
+          <h3 class="subtitulo">Viajes guardados</h3>
+          <div id="lista-viajes" class="lista-viajes"></div>
+          <button id="btn-borrar-viajes" class="btn secundario" type="button">Borrar historial</button>
+          <p id="boleto-mensaje" class="cuenta-mensaje" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </div>
+
     <!-- ============ Asistente conversacional (chat web) ========= -->
     <section id="chat" class="chat oculto" aria-label="Asistente TrazoGraph">
       <div class="chat-cabecera">
-        <span class="chat-titulo">🤖 Asistente TrazoGraph</span>
+        <span class="chat-titulo"><img class="chat-avatar" src="asistente_avatar.png?v=20261124e" alt="Avatar del asistente TrazoGraph" /> Asistente TrazoGraph</span>
         <button id="btn-cerrar-chat" class="btn-mini" type="button" aria-label="Cerrar asistente">✕</button>
       </div>
       <div id="chat-mensajes" class="chat-mensajes" aria-live="polite"></div>
@@ -370,10 +510,83 @@
     </section>
   </div>
 
+  <!-- ===================== Acceso / creación de usuario ================= -->
+  <div id="login-overlay" class="login-overlay" role="dialog" aria-modal="true" aria-labelledby="login-titulo">
+    <div class="login-tarjeta">
+      <img class="login-logo" src="logo-mark.png" alt="" width="44" height="44" />
+      <h1 id="login-titulo">Bienvenido a TrazoGraph</h1>
+      <div class="login-tabs" role="tablist" aria-label="Formas de acceso">
+        <button id="login-tab-ingresar" class="login-tab activo" type="button" role="tab" aria-selected="true" aria-controls="login-form">🔑 Ingresar</button>
+        <button id="login-tab-crear" class="login-tab" type="button" role="tab" aria-selected="false" aria-controls="registro-form">✨ Crear usuario</button>
+      </div>
+
+      <form id="login-form" class="login-formulario" role="tabpanel" aria-labelledby="login-tab-ingresar">
+        <p class="login-nota">Escribe tus nombres y apellidos como los pusiste al crear tu cuenta.</p>
+        <label class="login-campo">
+          <span>Nombres y apellidos</span>
+          <input id="login-nombre" type="text" autocomplete="name" maxlength="160" placeholder="Ej. Ana González" required autofocus />
+        </label>
+        <label class="login-campo">
+          <span>Contraseña</span>
+          <input id="login-contrasena" type="password" autocomplete="current-password" placeholder="Tu contraseña" required />
+        </label>
+        <button id="login-entrar" class="btn primario" type="submit">Entrar</button>
+        <button id="login-demo" class="btn secundario ancho" type="button">🚀 Entrar con la cuenta de demostración</button>
+        <p class="login-clave">Sin formularios de ejemplo: la cuenta demo entra directo y no pide ningún nombre de usuario.</p>
+      </form>
+
+      <form id="registro-form" class="login-formulario oculto" role="tabpanel" aria-labelledby="login-tab-crear">
+        <p class="login-nota">Solo nombres y apellidos reales. Tu cuenta se identifica sola con tu primer nombre y primer apellido.</p>
+        <label class="login-campo">
+          <span>Nombres</span>
+          <input id="registro-nombres" type="text" autocomplete="given-name" maxlength="80" placeholder="Ej. Ana María" required />
+        </label>
+        <label class="login-campo">
+          <span>Apellidos</span>
+          <input id="registro-apellidos" type="text" autocomplete="family-name" maxlength="80" placeholder="Ej. González Pérez" required />
+        </label>
+        <label class="login-campo">
+          <span>Contraseña</span>
+          <input id="registro-contrasena" type="password" autocomplete="new-password" maxlength="60" placeholder="Al menos 4 caracteres" required />
+        </label>
+        <label class="login-campo">
+          <span>Cédula</span>
+          <input id="registro-cedula" type="text" maxlength="20" placeholder="V-00.000.000" required />
+        </label>
+        <label class="login-campo">
+          <span>Foto de la cédula <small>(opcional)</small></span>
+          <input id="registro-cedula-foto" type="file" accept="image/*" capture="environment" />
+        </label>
+        <label class="login-campo">
+          <span>Teléfono</span>
+          <input id="registro-telefono" type="tel" maxlength="20" placeholder="0412-000-0000" />
+        </label>
+        <label class="login-campo">
+          <span>Correo de verificación</span>
+          <input id="registro-correo" type="email" autocomplete="email" maxlength="120" required />
+        </label>
+        <label class="login-campo">
+          <span>Palabra para activar planes</span>
+          <input id="registro-palabra" type="password" maxlength="60" placeholder="Una palabra inventada, ej. girasol" required />
+        </label>
+        <button id="registro-crear" class="btn primario" type="submit">Crear cuenta y entrar</button>
+      </form>
+
+      <div class="login-invitado">
+        <button id="login-invitado" class="btn secundario ancho" type="button">👀 Probar como invitado (solo consultas)</button>
+        <p class="login-pista-invitado">Sin cuenta: consulta paradas y rutas sin guardar nada.</p>
+      </div>
+      <p id="login-aviso" class="login-aviso" role="status" aria-live="polite"></p>
+      <p id="login-error" class="login-error" role="alert" aria-live="polite"></p>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <script src="config.js?v=20261120"></script>
-  <script src="logger.js?v=20261108"></script>
-  <script src="app.js?v=20261119v4"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="config.js?v=20261122e"></script>
+  <script src="usuario.js?v=20261124f"></script>
+  <script src="cuenta.js?v=20261124e"></script>
+  <script src="login.js?v=20261124a"></script>
 </body>
 </html>

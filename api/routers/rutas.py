@@ -16,7 +16,12 @@ import time
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.enrich import advertencias_seguridad, construir_tramos_ruta
+from api.enrich import (
+    TARIFA_PASAJE_USD,
+    advertencias_seguridad,
+    construir_tramos_ruta,
+    contar_abordajes,
+)
 from api.schemas import CalcularRutaRequest, CalcularRutaResponse, TramoRutaOut
 from api.state import graph_cache
 from core.solver import DesopoPapeSolver
@@ -114,6 +119,9 @@ async def calcular_ruta(
     respuesta["tiempo_respuesta_ms"] = tiempo_respuesta_ms
     respuesta["tramos_ruta"] = [TramoRutaOut(**tramo) for tramo in tramos_ruta]
     respuesta["tarifa_total_bolivares"] = tarifa_total
+    abordajes = contar_abordajes(tramos_ruta)
+    respuesta["abordajes"] = abordajes
+    respuesta["tarifa_total_usd"] = round(abordajes * TARIFA_PASAJE_USD, 2)
     respuesta["perfil"] = "segura" if payload.preferencia_seguridad else "rapida"
     respuesta["nivel_riesgo_max"] = resultado.nivel_riesgo_max
     respuesta["advertencias"] = advertencias_seguridad(resultado.aristas_ruta)

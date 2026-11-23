@@ -82,12 +82,13 @@ ON CONFLICT (id) DO NOTHING;
 
 SELECT setval('nodos_id_seq', (SELECT MAX(id) FROM nodos));
 
--- Líneas de bus por puesto (tarifa de demostración en bolívares)
+-- Líneas de bus por puesto. Tarifa pública de Maracaibo: US$ 0,50 por
+-- persona y abordaje = Bs 200 a la tasa de referencia usada en la GUI.
 INSERT INTO lineas (id, nombre, tipo, tarifa_bolivares) VALUES
-    (1, 'MAÑONGO',   'BUS_POR_PUESTO', 0.60),
-    (2, 'LA COROMOTO','BUS_POR_PUESTO', 0.60),
-    (3, 'CHINITA',   'BUS_POR_PUESTO', 0.80),
-    (4, 'SABANETA',  'BUS_POR_PUESTO', 0.75)
+    (1, 'MAÑONGO',   'BUS_POR_PUESTO', 200.0),
+    (2, 'LA COROMOTO','BUS_POR_PUESTO', 200.0),
+    (3, 'CHINITA',   'BUS_POR_PUESTO', 200.0),
+    (4, 'SABANETA',  'BUS_POR_PUESTO', 200.0)
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval('lineas_id_seq', (SELECT MAX(id) FROM lineas));

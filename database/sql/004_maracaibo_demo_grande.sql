@@ -17,17 +17,18 @@ TRUNCATE TABLE nodos RESTART IDENTITY CASCADE;
 TRUNCATE TABLE lineas RESTART IDENTITY CASCADE;
 TRUNCATE TABLE nodos_flexibles RESTART IDENTITY CASCADE;
 
+-- Tarifa pública de Maracaibo: US$ 0,50 por persona y abordaje = Bs 200.
 INSERT INTO lineas (id, nombre, tipo, tarifa_bolivares) VALUES
-    (1, 'MAÑONGO', 'BUS_POR_PUESTO', 0.6),
-    (2, 'LA COROMOTO', 'BUS_POR_PUESTO', 0.6),
-    (3, 'CHINITA', 'BUS_POR_PUESTO', 0.8),
-    (4, 'SABANETA', 'BUS_POR_PUESTO', 0.75),
-    (5, 'BELLA VISTA', 'BUS_POR_PUESTO', 0.6),
-    (6, 'LA LIMPIA', 'BUS_POR_PUESTO', 0.6),
-    (7, 'ZULIA', 'BUS_POR_PUESTO', 0.65),
-    (8, 'LAS PULGAS', 'BUS_POR_PUESTO', 0.55),
-    (9, 'VIRGEN', 'BUS_POR_PUESTO', 0.55),
-    (10, 'SAN FRANCISCO', 'BUS_POR_PUESTO', 0.7);
+    (1, 'MAÑONGO', 'BUS_POR_PUESTO', 200.0),
+    (2, 'LA COROMOTO', 'BUS_POR_PUESTO', 200.0),
+    (3, 'CHINITA', 'BUS_POR_PUESTO', 200.0),
+    (4, 'SABANETA', 'BUS_POR_PUESTO', 200.0),
+    (5, 'BELLA VISTA', 'BUS_POR_PUESTO', 200.0),
+    (6, 'LA LIMPIA', 'BUS_POR_PUESTO', 200.0),
+    (7, 'ZULIA', 'BUS_POR_PUESTO', 200.0),
+    (8, 'LAS PULGAS', 'BUS_POR_PUESTO', 200.0),
+    (9, 'VIRGEN', 'BUS_POR_PUESTO', 200.0),
+    (10, 'SAN FRANCISCO', 'BUS_POR_PUESTO', 200.0);
 
 INSERT INTO nodos (id, nombre, tipo, geom) VALUES
     (1, 'Centro (Plaza Bolívar) (parada)', 'PARADA_AUTOBUS', ST_SetSRID(ST_MakePoint(-71.6065, 10.641), 4326)),

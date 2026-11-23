@@ -36,6 +36,7 @@ async def _grafo_de_prueba():
     [
         ("Hola, buenas tardes", "saludo"),
         ("¿Cuánto cuesta el pasaje?", "tarifa"),
+        ("¿Cómo se cobra el transbordo?", "transbordo"),
         ("Quiero ir por una zona segura", "seguridad"),
         ("¿A qué hora hay más tranca?", "hora_pico"),
         ("Cómo llego a La Chinita", "plan_viaje"),
@@ -83,6 +84,32 @@ async def test_pregunta_tarifa_usa_la_faq() -> None:
     cuerpo = respuesta.json()
     assert cuerpo["intencion"] == "tarifa"
     assert "pasaje" in cuerpo["respuesta"].lower()
+
+
+@pytest.mark.asyncio
+async def test_tarifa_y_transbordo_muestran_montos_de_la_fuente_central() -> None:
+    from api.enrich import TARIFA_PASAJE_BS, TARIFA_PASAJE_USD
+
+    usd = f"{TARIFA_PASAJE_USD:.2f}".replace(".", ",")
+    usd2 = f"{TARIFA_PASAJE_USD * 2:.2f}".replace(".", ",")
+    bs = f"{TARIFA_PASAJE_BS:.0f}"
+    bs2 = f"{TARIFA_PASAJE_BS * 2:.0f}"
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        for texto in ("¿Cuánto cuesta el pasaje?", "¿Cómo se cobra el transbordo?"):
+            respuesta = await client.post("/asistente", json={"texto": texto})
+            assert respuesta.status_code == 200
+            cuerpo = respuesta.json()
+            texto_respuesta = cuerpo["respuesta"]
+            assert "abordaje" in texto_respuesta.lower()
+            assert f"US$ {usd}" in texto_respuesta
+            assert f"Bs {bs}" in texto_respuesta
+            assert "2 abordajes" in texto_respuesta
+            assert f"US$ {usd2}" in texto_respuesta
+            assert f"Bs {bs2}" in texto_respuesta
+            assert "caminar" in texto_respuesta.lower()
+            assert "mapa" in texto_respuesta.lower()
 
 
 @pytest.mark.asyncio

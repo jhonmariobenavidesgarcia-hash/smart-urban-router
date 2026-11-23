@@ -46,6 +46,25 @@ debe presentar y evaluar como una demo funcional de un MVP.
   palo de agua, etc.) vuelve a su valor base cuando el reporte expira; votos y
   apoyos usan incrementos atómicos y deduplicación en memoria por votante
   identificado (sin migraciones; en producción requiere tablas con `UNIQUE`).
+- **Acceso de demostración.** La GUI pide login antes de cargar la app:
+  usuario `demo`, contraseña `trazograph2026` (visibles en el formulario).
+  Es un login simulado, no seguridad de producción; se retiró el registro de
+  actividad descargable que había en el menú.
+- **Menú de usuario o de consulta.** Si no hay cuenta en el equipo se entra
+  como **invitado** (solo paradas, rutas y alertas). También se puede **crear
+  usuario** desde la portada o desde el login. Con sesión iniciada, la navbar
+  muestra avatar/nombre y el menú de la app muestra cuenta, boleto QR, viajes y
+  reputación.
+- **Cuenta, pase y boleto.** Dentro de la app, **☰ → 🎫 Mi cuenta y boleto**
+  guarda nombres, apellidos y plan; el QR se muestra directamente, sin palabra
+  de desbloqueo. Planes: Bs 9.500/30 días, Bs 25.650/90 días (–10 %) y
+  Bs 91.200/365 días (–20 %).
+- **Precios conectados.** `config.js` es la única fuente de tarifas y planes:
+  portada, app, cuenta y boleto leen los mismos valores. El Pase Libre se elige
+  desde la landing y ese plan llega al boleto QR de la app.
+- **Pasaje a precio legal.** US$ 0,50 (Bs 200 a la tasa demo) por persona y
+  abordaje, en cada tramo de bus y en el resumen de la ruta. Sin pase se paga
+  al contado; con pase se muestra el QR y cuesta Bs 0.
 
 Para los detalles del diagnóstico (qué funciona, qué no y qué queda pendiente
 para producción), ver `INFORME_SEGURIDAD.md` y el acta de auditoría de BD.
@@ -59,9 +78,9 @@ smart-urban-router/
 ├── pytest.ini                  # Configuración de pytest (asyncio_mode=auto)
 ├── .env.example                # Variables de entorno de ejemplo (copiar a .env)
 ├── netlify.toml                # Despliegue del frontend (Netlify)
-├── railway.json                # Despliegue del backend (Railway)
-├── Procfile                    # Comando de arranque (Railway/Nixpacks)
-├── .python-version             # Versión de Python para el build en Railway
+├── render.yaml                 # Despliegue del backend (Render)
+├── railway.json / Procfile     # Legado (Railway descartado)
+├── .python-version             # Versión de Python del backend
 ├── .gitignore                  # Protege .env y .venv de subirse al repo
 ├── abrir_trazograph.bat            # Lanzador local (levanta API + abre navegador)
 ├── abrir_trazograph_red.*          # Lanzador para verla desde el teléfono (WiFi)
@@ -104,14 +123,14 @@ smart-urban-router/
 ├── gui/static/                 # CAPA 5 — Frontend (HTML+CSS+JS, Leaflet)
 │   ├── index.html              #   portada (landing; CTA → app.html)
 │   ├── app.html · style.css · app.js   #   aplicación: mapa + asistente
-│   └── config.js               #   base de la API (mismo origen o la de Railway)
+│   └── config.js               #   base de la API (mismo origen o la de Render)
 │
 ├── scripts/
 │   ├── aplicar_migraciones.py  #   aplica database/sql/*.sql (local o nube)
 │   ├── benchmark_solver.py     #   micro-benchmark del solver
 │   └── generar_demo_maracaibo.py
 │
-└── tests/                      # 108 pruebas (unitarias + integración sin BD real)
+└── tests/                      # 176 pruebas (unitarias + integración sin BD real)
 ```
 
 ## Convención de responsabilidades (para que nada se mezcle)
@@ -220,34 +239,34 @@ documenta los hallazgos de la auditoría (escrituras sin autenticación, Pase
 Libre solo en cliente, credenciales, CORS, *rate limiting*, privacidad) y el
 plan de remediación priorizado. El despliegue actual debe tratarse como demo.
 
-## Despliegue en la nube (Supabase + Railway + Netlify)
+## Despliegue en la nube (Supabase + Render + Netlify)
 
 1. **Base de datos — Supabase (Postgres + PostGIS)**
    - Crea el proyecto y habilita PostGIS: SQL Editor →
      `CREATE EXTENSION IF NOT EXISTS postgis;`
-   - Copia la *Connection string* (Project Settings → Database). Para Railway
-     usa el **Session pooler** (puerto 5432) y añade `?ssl=require`.
+   - Copia la *Connection string* (Project Settings → Database). Usa el
+     **Session pooler** (puerto 5432) y añade `?ssl=require`.
    - Aplica el esquema desde tu máquina (el runner fuerza TLS y desactiva el
      statement cache si el puerto es el 6543 del transaction pooler):
      ```powershell
      $env:DATABASE_URL = "postgresql+asyncpg://postgres.REF:PASS@aws-0-xx.pooler.supabase.com:5432/postgres?ssl=require"
      .\.venv\Scripts\python.exe scripts\aplicar_migraciones.py
      ```
-2. **Backend — Railway**
-   - Nuevo proyecto → *Deploy from GitHub repo* (o `railway up` con la CLI).
-   - Railway detecta Python con `Procfile`, `.python-version` y `railway.json`.
+2. **Backend — Render**
+   - Instala la GitHub App de Render en el repo y crea un *Web Service* desde
+     `main`; `render.yaml` fija build, start y health check `/health`.
    - Variables de entorno del servicio:
      - `DATABASE_URL` = la cadena de Supabase (con `?ssl=require`).
      - `CORS_ORIGINS` = `https://TU-SITIO.netlify.app`
-     - `CORS_ALLOW_CREDENTIALS` = `false`
-     - `NODO_CERCANO_RADIO_METROS` = `500.0`
-   - Anota la URL pública del servicio (p. ej. `https://trazograph-api.up.railway.app`).
+     - `LOG_LEVEL` = `INFO`
+   - La URL pública es `https://trazograph-api.onrender.com` (plan free: duerme
+     tras ~15 min sin tráfico y el primer arranque tarda 30-60 s).
 3. **Frontend — Netlify**
    - Nuevo sitio → conecta el mismo repo. `netlify.toml` usa `base = "gui"` y
      `publish = "static"` **sin comando de build** (Netlify no ve el
      `requirements.txt` de la raíz, así no intenta instalar Python/Rust).
    - **No requiere variables de entorno**: `gui/static/config.js` resuelve el
-     backend en runtime (Railway cuando no se sirve desde local/LAN). Para
+     backend en runtime (Render cuando no se sirve desde local/LAN). Para
      apuntar a otro backend, edita ese archivo.
 
 ### ⚠️ Nota sobre `CREATE EXTENSION postgis`

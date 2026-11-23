@@ -11,7 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from api.enrich import construir_tramos_ruta, resumir_camino_en_humano
+from api.enrich import (
+    TARIFA_PASAJE_BS,
+    TARIFA_PASAJE_USD,
+    construir_tramos_ruta,
+    contar_abordajes,
+    resumir_camino_en_humano,
+)
 from core.models import Arista, ModoTransporte
 
 
@@ -87,7 +93,7 @@ def test_transbordo_paga_de_nuevo() -> None:
         ],
         _detalles_base(),
     )
-    assert tarifa == pytest.approx(1.2)
+    assert tarifa == pytest.approx(2 * TARIFA_PASAJE_BS)  # 2 abordajes × Bs 200
     assert [t["linea_nombre"] for t in tramos if t["modo"] == "AUTOBUS"] == [
         "MAÑONGO",
         "LA COROMOTO",
@@ -116,7 +122,7 @@ def test_misma_linea_continua_cobra_una_sola_vez() -> None:
         [_arista(2, ModoTransporte.AUTOBUS), _arista(5, ModoTransporte.AUTOBUS)],
         detalles,
     )
-    assert tarifa == pytest.approx(0.6)
+    assert tarifa == pytest.approx(TARIFA_PASAJE_BS)
 
 
 def test_bajarse_y_volver_a_subir_misma_linea_cobra_de_nuevo() -> None:
@@ -138,7 +144,7 @@ def test_bajarse_y_volver_a_subir_misma_linea_cobra_de_nuevo() -> None:
         ],
         detalles,
     )
-    assert tarifa == pytest.approx(1.2)
+    assert tarifa == pytest.approx(2 * TARIFA_PASAJE_BS)
 
 
 def test_detalle_faltante_no_rompe() -> None:
@@ -179,3 +185,38 @@ def test_resumir_camino_en_humano() -> None:
 def test_resumir_camino_vacio_devuelve_punto_unico() -> None:
     pasos = resumir_camino_en_humano([])
     assert pasos == ["📍 Partida y llegada en el mismo punto"]
+
+
+def test_tarifa_legal_es_medio_dolar_por_abordaje() -> None:
+    """La tarifa pública de Maracaibo no depende del valor demo de la BD."""
+    assert TARIFA_PASAJE_USD == 0.5
+    assert TARIFA_PASAJE_BS == 200.0
+
+
+def test_tramos_bus_reportan_tarifa_en_ambas_monedas() -> None:
+    """La GUI necesita Bs y USD para cada abordaje."""
+    tramos, _ = construir_tramos_ruta(
+        [_arista(2, ModoTransporte.AUTOBUS)], _detalles_base()
+    )
+    assert tramos[0]["tarifa_bolivares"] == pytest.approx(TARIFA_PASAJE_BS)
+    assert tramos[0]["tarifa_usd"] == pytest.approx(TARIFA_PASAJE_USD)
+
+    tramos_pie, _ = construir_tramos_ruta(
+        [_arista(1, ModoTransporte.PIE)], _detalles_base()
+    )
+    assert tramos_pie[0]["tarifa_usd"] == 0.0
+    assert tramos_pie[0]["tarifa_bolivares"] is None
+
+
+def test_contar_abordajes_ignora_los_tramos_a_pie() -> None:
+    tramos, total = construir_tramos_ruta(
+        [
+            _arista(1, ModoTransporte.PIE),
+            _arista(2, ModoTransporte.AUTOBUS),
+            _arista(3, ModoTransporte.AUTOBUS),
+            _arista(4, ModoTransporte.PIE),
+        ],
+        _detalles_base(),
+    )
+    assert contar_abordajes(tramos) == 2
+    assert total == pytest.approx(contar_abordajes(tramos) * TARIFA_PASAJE_BS)

@@ -55,7 +55,15 @@ class CalcularRutaResponse(BaseModel):
     )
     tarifa_total_bolivares: Optional[float] = Field(
         default=None,
-        description="Suma de tarifas de bus por puesto usados (los transbordos pagan de nuevo).",
+        description="Total en Bs: US$ 0,50 por abordaje de transporte público.",
+    )
+    tarifa_total_usd: float = Field(
+        default=0.0,
+        description="Total en USD: US$ 0,50 por abordaje (tarifa legal de Maracaibo).",
+    )
+    abordajes: int = Field(
+        default=0,
+        description="Cantidad de abordajes de bus; con Pase Libre el coste es Bs 0.",
     )
     # --- Seguridad vial ---
     perfil: str = Field(default="rapida", description="'rapida' | 'segura'.")
@@ -76,6 +84,7 @@ class TramoRutaOut(BaseModel):
     linea_id: Optional[int] = None
     linea_nombre: Optional[str] = None
     tarifa_bolivares: Optional[float] = None
+    tarifa_usd: float = 0.0
     nivel_riesgo_peatonal: int = 1
     nivel_peligro_zona: int = 0
     pavimentado: bool = True
@@ -497,5 +506,20 @@ class AsistenteResponse(BaseModel):
         default_factory=dict,
         description="Datos estructurados opcionales (p. ej. la ruta calculada).",
     )
+
+
+# ---------------------------------------------------------------------------
+# POST /login (acceso de demostración)
+# ---------------------------------------------------------------------------
+
+class LoginRequest(BaseModel):
+    usuario: str = Field(..., min_length=1, max_length=50)
+    contrasena: str = Field(..., min_length=1, max_length=100)
+
+
+class LoginResponse(BaseModel):
+    token: str
+    usuario: str
+    rol: str
 
 
