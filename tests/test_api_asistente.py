@@ -127,6 +127,23 @@ async def test_ruta_sin_coordenadas_pide_origen_destino() -> None:
 
 
 @pytest.mark.asyncio
+async def test_plan_viaje_reconoce_ujgh_y_pide_ubicacion() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        respuesta = await client.post(
+            "/asistente",
+            json={"texto": "como llego a la UJGH desde Sabaneta"},
+        )
+
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 200
+    assert cuerpo["intencion"] == "plan_viaje"
+    assert cuerpo["datos"]["necesita_ubicacion"] is True
+    assert cuerpo["datos"]["destino_lugar"]["id"] == "ujgh"
+    assert "UJGH" in cuerpo["respuesta"] or "José Gregorio Hernández" in cuerpo["respuesta"]
+
+
+@pytest.mark.asyncio
 async def test_ruta_con_nodos_calcula_y_resume() -> None:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:

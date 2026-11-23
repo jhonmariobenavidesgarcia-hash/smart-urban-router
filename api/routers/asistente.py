@@ -13,6 +13,7 @@ completo para planificar un viaje por lenguaje natural.
 from __future__ import annotations
 
 import math
+import re
 import unicodedata
 from datetime import datetime
 from typing import Dict, List, Optional, Sequence, Set
@@ -403,7 +404,19 @@ async def _responder_plan_viaje(payload: AsistenteRequest) -> AsistenteResponse:
     if not destino_texto:
         destino_texto = texto
 
-    lugares = buscar_lugares(destino_texto, limite=3)
+    # Si incluye origen ("desde X"), priorizar el tramo del destino.
+    destino_busqueda = destino_texto
+    m_desde = re.search(r"\bdesde\b", _normalizar(destino_busqueda))
+    if m_desde:
+        posible = destino_busqueda[: m_desde.start()].strip(" ,.;:-")
+        if posible:
+            destino_busqueda = posible
+
+    lugares = buscar_lugares(destino_busqueda, limite=5)
+    if not lugares and destino_busqueda != destino_texto:
+        lugares = buscar_lugares(destino_texto, limite=5)
+    if not lugares:
+        lugares = buscar_lugares(texto, limite=5)
     destino_lugar = lugares[0] if lugares else None
 
     if payload.lat is None or payload.lon is None:

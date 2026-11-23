@@ -143,6 +143,21 @@ async def test_lugares_catalogo_filtra_por_categoria_y_alias() -> None:
     } <= ids_uni
 
 
+def test_buscar_lugares_reconoce_ujgh_y_alias() -> None:
+    esperado = "ujgh"
+    for texto in (
+        "UJGH",
+        "la UJGH",
+        "universidad ujgh",
+        "Universidad Dr. José Gregorio Hernández",
+        "universidad jose gregorio hernandez",
+        "como llego a la ujgh",
+    ):
+        resultados = buscar_lugares(texto, limite=5)
+        assert resultados, f"no se encontró nada para {texto!r}"
+        assert resultados[0]["id"] == esperado
+
+
 # ---------------------------------------------------------------------------
 # GET /lugares
 # ---------------------------------------------------------------------------

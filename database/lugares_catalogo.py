@@ -747,6 +747,13 @@ def _campos_busqueda(lugar: LugarRow) -> list[str]:
     return [normalizar(lugar["nombre"]), *[normalizar(a) for a in lugar["alias"]]]
 
 
+_STOPWORDS_LUGAR = {
+    "a", "al", "de", "del", "el", "la", "las", "los", "un", "una", "unos", "unas",
+    "en", "hacia", "para", "por", "ir", "voy", "llegar", "llego", "llega", "llegue",
+    "como", "quiero", "vamos", "vaya", "desde", "hasta",
+}
+
+
 def buscar_lugares(
     texto: str,
     limite: int = 6,
@@ -759,7 +766,8 @@ def buscar_lugares(
       1. Coincidencia exacta con el nombre o un alias.
       2. El nombre/alias empieza por lo escrito.
       3. El nombre/alias contiene lo escrito.
-      4. Todas las palabras escritas aparecen en el nombre/alias.
+      4. Todas las palabras significativas aparecen en el nombre/alias.
+      5. Algún token significativo coincide exactamente con un alias/campo.
 
     Sin texto devuelve los lugares "destacados" (prioridad más baja) para que
     la interfaz pueda sugerir destinos sin obligar a escribir. Si se indica
@@ -778,11 +786,13 @@ def buscar_lugares(
         return sorted(catalogo, key=lambda l: (l["prioridad"], l["nombre"]))[:limite]
 
     tokens = [t for t in consulta.split() if t]
+    tokens_sig = [t for t in tokens if t not in _STOPWORDS_LUGAR]
+    if not tokens_sig:
+        tokens_sig = tokens
     puntuados: list[tuple[int, int, str, LugarRow]] = []
 
     for lugar in catalogo:
         campos = _campos_busqueda(lugar)
-        texto_completo = " ".join(campos)
 
         if consulta in campos:
             puntaje = 100
@@ -790,8 +800,10 @@ def buscar_lugares(
             puntaje = 80
         elif any(consulta in campo for campo in campos):
             puntaje = 60
-        elif tokens and all(any(token in campo for campo in campos) for token in tokens):
-            puntaje = 40
+        elif tokens_sig and all(any(token in campo for campo in campos) for token in tokens_sig):
+            puntaje = 45
+        elif any(token in campos for token in tokens_sig):
+            puntaje = 35
         else:
             continue
 
