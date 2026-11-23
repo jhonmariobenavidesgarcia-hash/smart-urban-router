@@ -5700,14 +5700,20 @@ $("btn-cuenta").addEventListener("click", () => {
   cerrarMenu();
   if (window.trazographCuenta) window.trazographCuenta.abrir("cuenta");
 });
-// En modo consulta estos botones devuelven a la pantalla de acceso para crear
-// usuario o entrar con una cuenta guardada en este equipo.
-[$("btn-crear-cuenta"), $("btn-ingresar")].forEach((b) => {
-  if (b) b.addEventListener("click", () => {
+  // En modo consulta estos botones devuelven a la pantalla de acceso para crear
+  // usuario o entrar con una cuenta guardada en este equipo.
+  const btnCrearCuenta = $("btn-crear-cuenta");
+  if (btnCrearCuenta) btnCrearCuenta.addEventListener("click", () => {
     cerrarMenu();
-    if (window.trazographCerrarSesion) window.trazographCerrarSesion();
+    if (window.trazographUsuario) window.trazographUsuario.cerrarSesion();
+    window.location.href = "app.html?crear=1";
   });
-});
+  const btnIngresarMenu = $("btn-ingresar");
+  if (btnIngresarMenu) btnIngresarMenu.addEventListener("click", () => {
+    cerrarMenu();
+    if (window.trazographUsuario) window.trazographUsuario.cerrarSesion();
+    window.location.href = "app.html";
+  });
 
 $("btn-hero-ubicacion").addEventListener("click", activarMiUbicacion);
 // Sin GPS (o cuando el mapa abrió en otro punto): ubicar con la mira central.

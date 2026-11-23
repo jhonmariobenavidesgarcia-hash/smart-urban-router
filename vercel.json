@@ -1,8 +1,14 @@
 {
   "version": 2,
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
   "outputDirectory": "gui/static",
-  "cleanUrls": true,
+  "cleanUrls": false,
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/app", "destination": "/app.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
