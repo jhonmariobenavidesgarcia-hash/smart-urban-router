@@ -59,6 +59,7 @@ def test_cuenta_valida_palabra_y_guarda_datos_personales() -> None:
     assert "btn-autocompletar" not in html
     assert "btn-autocompletar" not in js
     assert 'id="cuenta-cedula-foto"' in html  # foto opcional de la cédula
+    assert 'data-target="cuenta-cedula" data-prefijo="V"' in html
     assert "prepararFotoCedula" in js
     # Dos vistas: cuenta/estatus y pase con viajes.
     assert 'id="cuenta-seccion-cuenta"' in html
@@ -99,7 +100,9 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'id="registro-apellidos"' in html
     assert 'title="Solo letras y espacios simples."' in html
     assert 'id="registro-cedula"' in html
-    assert 'title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)."' in html
+    assert 'data-target="registro-cedula" data-prefijo="V"' in html
+    assert 'data-target="registro-cedula" data-prefijo="E"' in html
+    assert 'title="Cédula: 7 u 8 dígitos (desde 1.000.000)."' in html
     assert 'id="registro-tipo-telefono"' in html
     assert 'id="registro-telefono"' in html
     assert 'title="Teléfono venezolano: 11 dígitos exactos (ej. 04121234567)."' in html
@@ -119,6 +122,9 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert "normalizarCedula" in usuario_js
     assert "normalizarTelefono" in usuario_js
     assert "limpiarNombre" in usuario_js
+    assert "cedulaPrefijo" in login
+    assert "cuenta-cedula-prefijo" in (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
+    assert "registro-cedula-prefijo" in html
 
 
 def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:

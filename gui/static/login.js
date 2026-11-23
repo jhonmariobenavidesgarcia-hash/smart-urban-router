@@ -96,25 +96,30 @@
     return String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ").slice(0, 50);
   }
   function filtrarCorreo(valor) {
-    return String(valor == null ? "" : valor).replace(/[\s,;:¡!¿?'"´`<>()[\]{}\\|\/=*$%#&]+/g, "").slice(0, 120);
+    return String(valor == null ? "" : valor).toLowerCase().replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "").slice(0, 120);
   }
-  function configurarCedula(id) {
-    var el = document.getElementById(id);
+  function configurarCedula(inputId, prefijoId) {
+    var el = document.getElementById(inputId);
+    var prefijoInput = document.getElementById(prefijoId);
     if (!el) return;
-    function aplicar() {
-      var raw = String(el.value || "").toUpperCase();
-      var prefijo = raw.charAt(0) === "E" ? "E" : "V";
-      var dig = raw.replace(/[^0-9]/g, "").slice(0, 8);
-      el.value = prefijo + "-" + dig;
+    function prefijoActual() { return prefijoInput && prefijoInput.value === "E" ? "E" : "V"; }
+    function syncBotones(p) {
+      if (prefijoInput) prefijoInput.value = p;
+      document.querySelectorAll('.cedula-prefijo-btn[data-target="' + inputId + '"]').forEach(function (btn) {
+        var activo = btn.getAttribute("data-prefijo") === p;
+        btn.classList.toggle("activo", activo);
+        btn.setAttribute("aria-pressed", activo ? "true" : "false");
+      });
     }
-    if (!/^[VE]-/.test(el.value || "")) el.value = "V-";
-    el.addEventListener("focus", function () { if (!/^[VE]-/.test(el.value || "")) el.value = "V-"; aplicar(); });
-    el.addEventListener("input", aplicar);
-    el.addEventListener("keydown", function (e) {
-      var inicio = el.selectionStart || 0;
-      var fin = el.selectionEnd || 0;
-      if ((e.key === "Backspace" && inicio <= 2 && fin <= 2) || (e.key === "Delete" && inicio < 2)) e.preventDefault();
+    function aplicar() {
+      el.value = String(el.value || "").replace(/[^0-9]/g, "").slice(0, 8);
+    }
+    document.querySelectorAll('.cedula-prefijo-btn[data-target="' + inputId + '"]').forEach(function (btn) {
+      btn.addEventListener("click", function () { syncBotones(btn.getAttribute("data-prefijo") === "E" ? "E" : "V"); el.focus(); });
     });
+    el.addEventListener("input", aplicar);
+    syncBotones(prefijoActual());
+    aplicar();
   }
   function configurarTelefono(inputId, tipoId) {
     var input = document.getElementById(inputId);
@@ -159,7 +164,7 @@
     });
     var correo = document.getElementById("registro-correo");
     if (correo) correo.addEventListener("input", function () { correo.value = filtrarCorreo(correo.value); });
-    configurarCedula("registro-cedula");
+    configurarCedula("registro-cedula", "registro-cedula-prefijo");
     configurarTelefono("registro-telefono", "registro-tipo-telefono");
   }
 
@@ -248,6 +253,7 @@
       apellidos: valor("registro-apellidos"),
       contrasena: clave("registro-contrasena"),
       cedula: valor("registro-cedula"),
+      cedulaPrefijo: valor("registro-cedula-prefijo") || "V",
       tipoTelefono: valor("registro-tipo-telefono") || "ve",
       telefono: valor("registro-telefono"),
       correo: valor("registro-correo"),

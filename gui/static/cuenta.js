@@ -68,15 +68,16 @@
     return null;
   }
 
-  function normalizarCedula(valor) {
-    var v = String(valor == null ? "" : valor).toUpperCase().replace(/[^VE0-9]/g, "");
-    var prefijo = v.charAt(0) === "E" ? "E" : "V";
-    var d = v.replace(/[^0-9]/g, "").slice(0, 8);
-    return prefijo + "-" + d;
+  function normalizarCedula(valor, prefijoIn) {
+    var raw = String(valor == null ? "" : valor).toUpperCase();
+    var p = String(prefijoIn || "").toUpperCase();
+    if (p !== "V" && p !== "E") p = raw.charAt(0) === "E" ? "E" : "V";
+    var d = raw.replace(/[^0-9]/g, "").slice(0, 8);
+    return p + "-" + d;
   }
 
-  function validarCedula(valor, obligatorio) {
-    var v = normalizarCedula(valor);
+  function validarCedula(valor, obligatorio, prefijoIn) {
+    var v = normalizarCedula(valor, prefijoIn);
     if (!v || v === "V-" || v === "E-") return obligatorio ? "Escribe tu cédula." : null;
     if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V- o E- y 7 u 8 dígitos (desde 1.000.000).";
     var n = Number(v.slice(2));
@@ -110,7 +111,11 @@
     return null;
   }
 
-  function normalizarCorreo(valor) { return String(valor == null ? "" : valor).trim().toLowerCase().slice(0, 120); }
+  function normalizarCorreo(valor) {
+    var v = String(valor == null ? "" : valor).toLowerCase();
+    v = v.replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "");
+    return v.slice(0, 120);
+  }
 
   function validarCorreo(valor, obligatorio) {
     var v = normalizarCorreo(valor);
@@ -267,7 +272,11 @@
       if (input) input.value = c[campo] || "";
     });
     var cedula = $("cuenta-cedula");
-    if (cedula) cedula.value = c.cedula ? normalizarCedula(c.cedula) : "V-";
+    var cedulaPref = $("cuenta-cedula-prefijo");
+    var cedulaCompleta = c.cedula ? normalizarCedula(c.cedula) : "V-";
+    var pCed = cedulaCompleta.charAt(0) === "E" ? "E" : "V";
+    if (cedulaPref) cedulaPref.value = pCed;
+    if (cedula) cedula.value = cedulaCompleta.slice(2);
     var tipo = $("cuenta-tipo-telefono");
     if (tipo) tipo.value = c.tipoTelefono === "extranjero" ? "extranjero" : "ve";
     var tel = $("cuenta-telefono");
@@ -809,22 +818,26 @@
     bindNombre("cuenta-apellidos");
 
     var cedula = $("cuenta-cedula");
-    if (cedula) {
-      var aplicarCedula = function () {
-        var raw = String(cedula.value || "").toUpperCase();
-        var prefijo = raw.charAt(0) === "E" ? "E" : "V";
-        var dig = raw.replace(/[^0-9]/g, "").slice(0, 8);
-        cedula.value = prefijo + "-" + dig;
-      };
-      if (!/^[VE]-/.test(cedula.value || "")) cedula.value = "V-";
-      cedula.addEventListener("focus", function () { if (!/^[VE]-/.test(cedula.value || "")) cedula.value = "V-"; aplicarCedula(); });
-      cedula.addEventListener("input", aplicarCedula);
-      cedula.addEventListener("keydown", function (e) {
-        var inicio = cedula.selectionStart || 0;
-        var fin = cedula.selectionEnd || 0;
-        if ((e.key === "Backspace" && inicio <= 2 && fin <= 2) || (e.key === "Delete" && inicio < 2)) e.preventDefault();
+    var cedulaPref = $("cuenta-cedula-prefijo");
+    function syncPrefijoCedulaUI(prefijo) {
+      var p = prefijo === "E" ? "E" : "V";
+      if (cedulaPref) cedulaPref.value = p;
+      document.querySelectorAll('.cedula-prefijo-btn[data-target="cuenta-cedula"]').forEach(function (btn) {
+        var activo = btn.getAttribute("data-prefijo") === p;
+        btn.classList.toggle("activo", activo);
+        btn.setAttribute("aria-pressed", activo ? "true" : "false");
       });
     }
+    if (cedula) {
+      var aplicarCedula = function () {
+        cedula.value = String(cedula.value || "").replace(/[^0-9]/g, "").slice(0, 8);
+      };
+      cedula.addEventListener("input", aplicarCedula);
+      syncPrefijoCedulaUI(cedulaPref ? cedulaPref.value : "V");
+    }
+    document.querySelectorAll('.cedula-prefijo-btn[data-target="cuenta-cedula"]').forEach(function (btn) {
+      btn.addEventListener("click", function () { syncPrefijoCedulaUI(btn.getAttribute("data-prefijo")); if (cedula) cedula.focus(); });
+    });
 
     var tipoTel = $("cuenta-tipo-telefono");
     var tel = $("cuenta-telefono");
@@ -858,7 +871,7 @@
 
     var correo = $("cuenta-correo");
     if (correo) correo.addEventListener("input", function () {
-      correo.value = String(correo.value || "").replace(/[\s,;:¡!¿?'"´`<>()[\]{}\\|\/=*$%#&]+/g, "").slice(0, 120);
+      correo.value = String(correo.value || "").toLowerCase().replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "").slice(0, 120);
     });
   }
 
@@ -931,13 +944,14 @@
       var c = leerCuenta();
       var nombres = limpiarNombre($("cuenta-nombres").value).trim().replace(/\s+/g, " ");
       var apellidos = limpiarNombre($("cuenta-apellidos").value).trim().replace(/\s+/g, " ");
-      var cedula = normalizarCedula($("cuenta-cedula").value);
+      var cedulaPrefijo = ($("cuenta-cedula-prefijo") && $("cuenta-cedula-prefijo").value) || "V";
+      var cedula = normalizarCedula($("cuenta-cedula").value, cedulaPrefijo);
       var tipoTelefono = ($("cuenta-tipo-telefono") && $("cuenta-tipo-telefono").value) || c.tipoTelefono || "ve";
       var telefono = normalizarTelefono($("cuenta-telefono").value, tipoTelefono);
       var correo = normalizarCorreo($("cuenta-correo").value);
       var err = validarNombrePersona(nombres, "nombres") ||
         validarNombrePersona(apellidos, "apellidos") ||
-        validarCedula(cedula, false) ||
+        validarCedula(cedula, false, cedulaPrefijo) ||
         validarTelefono(telefono, false, tipoTelefono) ||
         validarCorreo(correo, false);
       if (err) { decir(err, true); return; }

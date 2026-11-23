@@ -449,7 +449,16 @@
           <form id="form-datos" class="cuenta-form">
             <label>Nombres<input id="cuenta-nombres" class="entrada" type="text" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." autocomplete="given-name" placeholder="Ej. Ana María" /></label>
             <label>Apellidos<input id="cuenta-apellidos" class="entrada" type="text" minlength="2" maxlength="50" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras y espacios simples." autocomplete="family-name" placeholder="Ej. González Pérez" /></label>
-            <label>Cédula<input id="cuenta-cedula" class="entrada" type="text" inputmode="numeric" minlength="9" maxlength="10" pattern="[VE]-[1-9][0-9]{6,7}" title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)." placeholder="V-12345678" /></label>
+            <label class="campo-cedula-wrap">Cédula
+              <div class="cedula-control">
+                <div class="cedula-prefijo" role="group" aria-label="Tipo de cédula">
+                  <button type="button" class="cedula-prefijo-btn activo" data-target="cuenta-cedula" data-prefijo="V">V-</button>
+                  <button type="button" class="cedula-prefijo-btn" data-target="cuenta-cedula" data-prefijo="E">E-</button>
+                </div>
+                <input id="cuenta-cedula" class="entrada cedula-numero" type="text" inputmode="numeric" minlength="7" maxlength="8" pattern="[1-9][0-9]{6,7}" title="Cédula: 7 u 8 dígitos (desde 1.000.000)." placeholder="12345678" autocomplete="off" />
+              </div>
+              <input id="cuenta-cedula-prefijo" type="hidden" value="V" />
+            </label>
             <label>Tipo de teléfono
               <select id="cuenta-tipo-telefono" class="entrada">
                 <option value="ve">Venezolano (11 dígitos)</option>
@@ -557,10 +566,17 @@
           <span>Contraseña</span>
           <input id="registro-contrasena" type="password" autocomplete="new-password" minlength="4" maxlength="60" placeholder="Al menos 4 caracteres" required />
         </label>
-        <label class="login-campo">
+        <div class="login-campo">
           <span>Cédula</span>
-          <input id="registro-cedula" type="text" inputmode="numeric" minlength="9" maxlength="10" pattern="[VE]-[1-9][0-9]{6,7}" title="Cédula: V- o E- seguido de 7 u 8 dígitos (desde 1.000.000)." placeholder="V-12345678" required />
-        </label>
+          <div class="cedula-control">
+            <div class="cedula-prefijo" role="group" aria-label="Tipo de cédula">
+              <button type="button" class="cedula-prefijo-btn activo" data-target="registro-cedula" data-prefijo="V">V-</button>
+              <button type="button" class="cedula-prefijo-btn" data-target="registro-cedula" data-prefijo="E">E-</button>
+            </div>
+            <input id="registro-cedula" type="text" inputmode="numeric" minlength="7" maxlength="8" pattern="[1-9][0-9]{6,7}" title="Cédula: 7 u 8 dígitos (desde 1.000.000)." placeholder="12345678" autocomplete="off" required />
+          </div>
+          <input id="registro-cedula-prefijo" type="hidden" value="V" />
+        </div>
         <label class="login-campo">
           <span>Foto de la cédula <small>(opcional)</small></span>
           <input id="registro-cedula-foto" type="file" accept="image/*" capture="environment" />

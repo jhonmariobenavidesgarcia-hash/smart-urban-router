@@ -60,15 +60,16 @@
     return null;
   }
 
-  function normalizarCedula(valor) {
-    var v = String(valor == null ? "" : valor).toUpperCase().replace(/[^VE0-9]/g, "");
-    var prefijo = v.charAt(0) === "E" ? "E" : "V";
-    var d = v.replace(/[^0-9]/g, "").slice(0, 8);
-    return prefijo + "-" + d;
+  function normalizarCedula(valor, prefijoIn) {
+    var raw = String(valor == null ? "" : valor).toUpperCase();
+    var p = String(prefijoIn || "").toUpperCase();
+    if (p !== "V" && p !== "E") p = raw.charAt(0) === "E" ? "E" : "V";
+    var d = raw.replace(/[^0-9]/g, "").slice(0, 8);
+    return p + "-" + d;
   }
 
-  function validarCedula(valor, obligatorio) {
-    var v = normalizarCedula(valor);
+  function validarCedula(valor, obligatorio, prefijoIn) {
+    var v = normalizarCedula(valor, prefijoIn);
     if (!v || v === "V-" || v === "E-") return obligatorio ? "Escribe tu cédula." : null;
     if (!RE_CEDULA_VE.test(v)) return "Cédula inválida. Usa V- o E- y 7 u 8 dígitos (desde 1.000.000).";
     var n = Number(v.slice(2));
@@ -102,7 +103,12 @@
     return null;
   }
 
-  function normalizarCorreo(valor) { return String(valor == null ? "" : valor).trim().toLowerCase().slice(0, 120); }
+  function normalizarCorreo(valor) {
+    var v = String(valor == null ? "" : valor).toLowerCase();
+    // Solo caracteres razonables para correo; evita acentos/ñ/símbolos raros y espacios.
+    v = v.replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "");
+    return v.slice(0, 120);
+  }
 
   function validarCorreo(valor, obligatorio) {
     var v = normalizarCorreo(valor);
@@ -302,7 +308,7 @@
     datos = datos || {};
     var nombres = limpiarNombre(datos.nombres).trim().replace(/\s+/g, " ");
     var apellidos = limpiarNombre(datos.apellidos).trim().replace(/\s+/g, " ");
-    var cedula = normalizarCedula(datos.cedula);
+    var cedula = normalizarCedula(datos.cedula, datos.cedulaPrefijo || datos.prefijoCedula);
     var tipoTelefono = String(datos.tipoTelefono || "ve");
     var telefono = normalizarTelefono(datos.telefono, tipoTelefono);
     var correo = normalizarCorreo(datos.correo);
