@@ -95,8 +95,11 @@
   function soloLetrasEspacios(valor) {
     return String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ").slice(0, 50);
   }
+  var RE_EMOJI_CORREO=/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D/gu;
+  function limpiarEmojiCorreo(valor){var t=String(valor==null?"":valor); try{RE_EMOJI_CORREO.lastIndex=0; return t.replace(RE_EMOJI_CORREO,"");}catch(_){return t.replace(/[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF\uFE0F\u200D]/g,"");}}
   function filtrarCorreo(valor) {
-    return String(valor == null ? "" : valor).toLowerCase().replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "").slice(0, 120);
+    return limpiarEmojiCorreo(valor).toLowerCase().replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "").slice(0, 120);
+  }~@-]/g, "").slice(0, 120);
   }
   function configurarCedula(inputId, prefijoId) {
     var el = document.getElementById(inputId);
@@ -245,7 +248,11 @@
       });
     });
     var correo = document.getElementById("registro-correo");
-    if (correo) correo.addEventListener("input", function () { correo.value = filtrarCorreo(correo.value); });
+    if (correo) {
+      var limpiar = function(){ correo.value = filtrarCorreo(correo.value); };
+      correo.addEventListener("input", limpiar);
+      correo.addEventListener("paste", function(){ setTimeout(limpiar, 0); });
+    }
     configurarCedula("registro-cedula", "registro-cedula-prefijo");
     configurarTelefono("registro-telefono", "registro-tipo-telefono");
     ["login-contrasena", "registro-contrasena", "registro-palabra", "cuenta-palabra"].forEach(configurarCampoClave);

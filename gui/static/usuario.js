@@ -112,9 +112,10 @@
     return n;
   }
 
+  var RE_EMOJI_CORREO=/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D/gu;
+  function limpiarEmojiCorreo(valor){var t=String(valor==null?"":valor); try{RE_EMOJI_CORREO.lastIndex=0; return t.replace(RE_EMOJI_CORREO,"");}catch(_){return t.replace(/[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF\uFE0F\u200D]/g,"");}}
   function normalizarCorreo(valor) {
-    var v = String(valor == null ? "" : valor).toLowerCase();
-    // Solo caracteres razonables para correo; evita acentos/ñ/símbolos raros y espacios.
+    var v = limpiarEmojiCorreo(valor).toLowerCase();
     v = v.replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "");
     return v.slice(0, 120);
   }
