@@ -65,6 +65,17 @@
   outline-offset: 2px;
 }
 
+#modal-cuenta .clave-wrap { position: relative; display: block; }
+#modal-cuenta .clave-wrap .entrada { padding-right: 2.7rem; width: 100%; }
+#modal-cuenta .clave-wrap .btn-ojo {
+  position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);
+  width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave);
+  cursor: pointer; padding: 0; font-size: 1rem; line-height: 1;
+}
+#modal-cuenta .clave-wrap .btn-ojo:hover,
+#modal-cuenta .clave-wrap .btn-ojo:focus-visible { color: var(--primario); background: color-mix(in srgb, var(--primario) 12%, transparent); }
+
 .cuenta-seccion h3 { margin: .9rem 0 .5rem; }
 .cuenta-form { display: grid; gap: .55rem; margin: .5rem 0 .9rem; }
 .cuenta-form label {

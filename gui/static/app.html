@@ -494,7 +494,7 @@
           <h3 class="subtitulo">Palabra para activar planes</h3>
           <p class="pista">No hace falta para mostrar el QR: solo protege la activación del Pase Libre. Evita tu nombre, cédula, teléfono, correo o fechas.</p>
           <form id="form-clave" class="cuenta-form">
-            <label>Palabra de seguridad<input id="cuenta-palabra" class="entrada" type="password" minlength="4" maxlength="60" autocomplete="new-password" placeholder="Una palabra inventada, ej. girasol" /></label>
+            <label>Palabra de seguridad<div class="clave-wrap"><input id="cuenta-palabra" class="entrada" type="password" minlength="4" maxlength="60" autocomplete="new-password" placeholder="Una palabra inventada, ej. girasol" /><button type="button" class="btn-ojo" data-toggle-password="cuenta-palabra" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button></div></label>
             <button class="btn secundario" type="submit">Guardar palabra</button>
           </form>
           <p id="cuenta-mensaje" class="cuenta-mensaje" role="status" aria-live="polite"></p>
@@ -550,7 +550,10 @@
         </label>
         <label class="login-campo">
           <span>Contraseña</span>
-          <input id="login-contrasena" type="password" autocomplete="current-password" minlength="4" maxlength="60" placeholder="Tu contraseña" required />
+          <div class="clave-wrap">
+            <input id="login-contrasena" type="password" autocomplete="current-password" minlength="4" maxlength="60" placeholder="Tu contraseña" required />
+            <button type="button" class="btn-ojo" data-toggle-password="login-contrasena" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+          </div>
         </label>
         <button id="login-entrar" class="btn primario" type="submit">Entrar</button>
         <button id="login-demo" class="btn secundario ancho" type="button">🚀 Entrar con la cuenta de demostración</button>
@@ -569,7 +572,10 @@
         </label>
         <label class="login-campo">
           <span>Contraseña</span>
-          <input id="registro-contrasena" type="password" autocomplete="new-password" minlength="4" maxlength="60" placeholder="Al menos 4 caracteres" required />
+          <div class="clave-wrap">
+            <input id="registro-contrasena" type="password" autocomplete="new-password" minlength="4" maxlength="60" placeholder="Al menos 4 caracteres" required />
+            <button type="button" class="btn-ojo" data-toggle-password="registro-contrasena" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+          </div>
         </label>
         <div class="login-campo">
           <span>Cédula</span>
@@ -603,7 +609,10 @@
         </label>
         <label class="login-campo">
           <span>Palabra para activar planes</span>
-          <input id="registro-palabra" type="password" minlength="4" maxlength="60" placeholder="Una palabra inventada, ej. girasol" required />
+          <div class="clave-wrap">
+            <input id="registro-palabra" type="password" minlength="4" maxlength="60" placeholder="Una palabra inventada, ej. girasol" required />
+            <button type="button" class="btn-ojo" data-toggle-password="registro-palabra" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+          </div>
         </label>
         <button id="registro-crear" class="btn primario" type="submit">Crear cuenta y entrar</button>
       </form>

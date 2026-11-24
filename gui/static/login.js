@@ -170,6 +170,69 @@
     syncBotones(tipo.value === "extranjero" ? "extranjero" : "ve");
     aplicar();
   }
+  var RE_EMOJI = null;
+  try { RE_EMOJI = new RegExp("\\p{Extended_Pictographic}", "gu"); } catch (_) { RE_EMOJI = /[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF]/g; }
+
+  function limpiarEmojiClave(valor) {
+    var texto = String(valor || "");
+    if (!RE_EMOJI) return { valor: texto, cambio: false };
+    RE_EMOJI.lastIndex = 0;
+    var limpio = texto.replace(RE_EMOJI, "");
+    return { valor: limpio, cambio: limpio !== texto };
+  }
+
+  function avisarEmojiClave(el) {
+    var msg = el && el.closest(".login-formulario, #form-clave, .cuenta-form");
+    var aviso = document.getElementById("login-error");
+    if (aviso) {
+      aviso.textContent = "Los emojis no están permitidos en la contraseña.";
+      aviso.className = "login-aviso";
+      clearTimeout(el.__emojiTimer);
+      el.__emojiTimer = setTimeout(function () {
+        if (aviso.textContent === "Los emojis no están permitidos en la contraseña.") {
+          aviso.textContent = "";
+          aviso.className = "login-error";
+        }
+      }, 2200);
+    }
+  }
+
+  function configurarCampoClave(id) {
+    var el = document.getElementById(id);
+    if (!el || el.__claveConfigurada) return;
+    el.__claveConfigurada = true;
+    function limpiar(mostrarAviso) {
+      var r = limpiarEmojiClave(el.value);
+      if (r.cambio) {
+        var pos = el.selectionStart;
+        el.value = r.valor;
+        if (typeof pos === "number") el.setSelectionRange(Math.max(0, pos - 1), Math.max(0, pos - 1));
+        if (mostrarAviso !== false) avisarEmojiClave(el);
+      }
+    }
+    el.addEventListener("input", function () { limpiar(true); });
+    el.addEventListener("paste", function () { setTimeout(function () { limpiar(true); }, 0); });
+  }
+
+  function configurarTogglesClave(raiz) {
+    (raiz || document).querySelectorAll(".btn-ojo[data-toggle-password]").forEach(function (btn) {
+      if (btn.__configurado) return;
+      btn.__configurado = true;
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-toggle-password");
+        var input = id ? document.getElementById(id) : null;
+        if (!input) return;
+        var mostrar = input.type === "password";
+        input.type = mostrar ? "text" : "password";
+        btn.setAttribute("aria-pressed", mostrar ? "true" : "false");
+        btn.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+        var icono = btn.querySelector("i");
+        if (icono) icono.className = mostrar ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+        input.focus({ preventScroll: true });
+      });
+    });
+  }
+
   function configurarCamposCuenta() {
     ["registro-nombres", "registro-apellidos", "login-nombre"].forEach(function (id) {
       var el = document.getElementById(id);
@@ -185,6 +248,8 @@
     if (correo) correo.addEventListener("input", function () { correo.value = filtrarCorreo(correo.value); });
     configurarCedula("registro-cedula", "registro-cedula-prefijo");
     configurarTelefono("registro-telefono", "registro-tipo-telefono");
+    ["login-contrasena", "registro-contrasena", "registro-palabra", "cuenta-palabra"].forEach(configurarCampoClave);
+    configurarTogglesClave(document);
   }
 
   var tabIngresar = document.getElementById("login-tab-ingresar");

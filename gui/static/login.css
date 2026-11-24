@@ -58,6 +58,17 @@
   font-size: 1rem;
 }
 
+.clave-wrap { position: relative; display: block; margin-top: .3rem; }
+.clave-wrap input { margin-top: 0; padding-right: 2.7rem; }
+.btn-ojo {
+  position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);
+  width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave, #94A3B8);
+  cursor: pointer; padding: 0; font-size: 1rem; line-height: 1;
+}
+.btn-ojo:hover, .btn-ojo:focus-visible { color: var(--primario, #00E676); background: color-mix(in srgb, var(--primario, #00E676) 12%, transparent); }
+.btn-ojo:focus-visible { outline: 2px solid var(--primario, #00E676); outline-offset: 1px; }
+
 .login-campo input[type="file"] {
   padding: .45rem .5rem;
   font-size: .82rem;
