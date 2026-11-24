@@ -620,6 +620,16 @@ async def conversar(payload: AsistenteRequest) -> AsistenteResponse:
                 sugerencias=_SUGERENCIAS_DEFECTO,
             )
 
+        if intencion == "desconocida":
+            return AsistenteResponse(
+                intencion="desconocida",
+                respuesta=(
+                    "Lo siento, no cuento con esa información en este momento. "
+                    "Puedo ayudarte con rutas, paradas, tarifas, transbordos o alertas en Maracaibo."
+                ),
+                sugerencias=_SUGERENCIAS_DEFECTO,
+            )
+
         return await _responder_plan_viaje(payload)
     except Exception as e:
         print(f"[asistente] Error general: {e}")
