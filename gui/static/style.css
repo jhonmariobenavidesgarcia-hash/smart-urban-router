@@ -150,7 +150,8 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
   border-color: var(--primario); background: var(--primario);
   color: #062b18; font-weight: 900;
 }
-.mi-ico { width: 1.2rem; text-align: center; flex: 0 0 auto; }
+.mi-ico { width: 1.2rem; display: inline-flex; align-items: center; justify-content: center; text-align: center; flex: 0 0 auto; color: var(--texto-suave); }
+.mi-ico i { font-size: .98rem; line-height: 1; }
 /* Avatar del asistente en el menú: circular, con borde visible sobre el fondo. */
 .mi-avatar {
   width: 1.35rem; height: 1.35rem; flex: 0 0 auto; border-radius: 50%;
@@ -300,6 +301,8 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
   padding: 8px 6px; border-radius: 9px; font-size: .82rem;
   line-height: 1.15; text-align: center;
 }
+.tab-bar .menu-item .mi-ico { width: 1rem; color: inherit; }
+.tab-bar .menu-item .mi-ico i { font-size: .9rem; }
 .tab-bar .menu-item.activo {
   border-bottom: 3px solid var(--primario);
   background: var(--tarjeta); color: var(--primario-texto); font-weight: 800;
@@ -372,6 +375,7 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 .btn.peligro { background: var(--peligro); border-color: var(--peligro); color: var(--sobre-peligro); }
 .btn.secundario { background: color-mix(in srgb, var(--tarjeta-2) 82%, transparent); }
 .btn.ancho { width: 100%; margin-top: 8px; }
+.btn-mini i{font-size:.82rem;line-height:1;}
 .btn-mini {
   border: 1px solid var(--borde);
   background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
@@ -1197,7 +1201,8 @@ body.nav-activa .tarjeta-ruta, body.nav-activa .chips { display: none !important
   transition: transform .08s, background .15s;
 }
 .btn-hero:active { transform: scale(.985); }
-.btn-hero .hero-ico { font-size: 1.8rem; line-height: 1; flex: 0 0 auto; }
+.btn-hero .hero-ico { width: 2rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; line-height: 1; flex: 0 0 auto; color: var(--primario-texto); }
+.btn-hero .hero-ico i { line-height: 1; }
 .btn-hero b { display: block; font-size: 1.03rem; line-height: 1.25; }
 .btn-hero small { display: block; margin-top: 2px; font-size: .76rem; color: var(--texto-suave); }
 .btn-hero-sec {

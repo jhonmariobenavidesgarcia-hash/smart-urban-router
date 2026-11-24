@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0F172A" />
   <title>TrazoGraph · Movilidad inteligente y comunitaria</title>
   <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
@@ -53,23 +54,23 @@
       <!-- Modo consulta: nadie ha iniciado cuenta en este teléfono/PC. -->
       <div id="menu-invitado" class="menu-grupo" role="group" aria-label="Modo consulta">
         <p class="menu-pista">Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú.</p>
-        <button id="btn-crear-cuenta" class="menu-item" type="button"><span class="mi-ico">✨</span> Crear cuenta</button>
-        <button id="btn-ingresar" class="menu-item" type="button"><span class="mi-ico">🔑</span> Ingresar</button>
+        <button id="btn-crear-cuenta" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-user"></i></span> Crear cuenta</button>
+        <button id="btn-ingresar" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-right-to-bracket"></i></span> Ingresar</button>
       </div>
 
       <!-- Las vistas se cambian SOLO en la barra de pestañas del panel. Aquí no
            se duplican: este menú concentra cuenta, acciones y preferencias. -->
       <div class="menu-grupo" role="group" aria-label="Mi cuenta">
         <!-- Un solo acceso: cuenta, pase, QR y viajes viven en el mismo sitio. -->
-        <button id="btn-cuenta" class="menu-item oculto" type="button"><span class="mi-ico">🎫</span> Mi cuenta, boleto y viajes</button>
+        <button id="btn-cuenta" class="menu-item oculto" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-id-badge"></i></span> Mi cuenta, boleto y viajes</button>
       </div>
       <div class="menu-grupo" role="group" aria-label="Acciones">
         <button id="btn-asistente" class="menu-item" type="button"><img class="mi-avatar" src="asistente_avatar.png?v=20261124e" alt="" /> Asistente</button>
-        <button id="btn-reportar" class="menu-item" type="button"><span class="mi-ico">➕</span> Reportar</button>
+        <button id="btn-reportar" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-flag"></i></span> Reportar</button>
       </div>
       <div class="menu-grupo" role="group" aria-label="Preferencias">
-        <button id="btn-tema" class="menu-item" type="button"><span class="mi-ico">🌓</span> Modo claro / oscuro</button>
-        <button id="btn-salir" class="menu-item oculto" type="button"><span class="mi-ico">🚪</span> Cerrar sesión</button>
+        <button id="btn-tema" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-moon"></i></span> Modo claro / oscuro</button>
+        <button id="btn-salir" class="menu-item oculto" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-arrow-right-from-bracket"></i></span> Cerrar sesión</button>
       </div>
     </nav>
 
@@ -85,7 +86,7 @@
     <!-- Resultado en vivo de la mira: zona, dirección legible y parada cercana. -->
     <div id="mira-panel" class="mira-panel oculto" role="status" aria-live="polite">
       <div class="mira-cab">
-        <span class="mira-titulo">⊕ Mira central</span>
+        <span class="mira-titulo"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Mira central</span>
         <div class="mira-para" role="group" aria-label="Confirmar como">
           <button id="btn-mira-origen" class="btn-mini activo" type="button" aria-pressed="true">Origen</button>
           <button id="btn-mira-destino" class="btn-mini" type="button" aria-pressed="false">Destino</button>
@@ -95,9 +96,9 @@
       <p id="mira-direccion" class="mira-direccion">Dirección: —</p>
       <p id="mira-parada" class="mira-parada">Buscando la parada más cercana…</p>
       <div class="mira-acciones">
-        <button id="btn-mira-confirmar" class="btn primario" type="button" disabled>✅ Confirmar origen</button>
-        <button id="btn-mira-paradas" class="btn secundario" type="button">🚏 Ver paradas</button>
-        <button id="btn-mira-limpiar" class="btn secundario" type="button">✕ Limpiar</button>
+        <button id="btn-mira-confirmar" class="btn primario" type="button" disabled><i class="fa-solid fa-check" aria-hidden="true"></i> Confirmar origen</button>
+        <button id="btn-mira-paradas" class="btn secundario" type="button"><i class="fa-solid fa-bus" aria-hidden="true"></i> Ver paradas</button>
+        <button id="btn-mira-limpiar" class="btn secundario" type="button"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Limpiar</button>
       </div>
       <p class="mira-pista">Arrastra el mapa: la mira se queda quieta.</p>
     </div>
@@ -175,10 +176,10 @@
 
       <!-- Pestañas visibles: antes solo vivían dentro del menú ☰. -->
       <div class="tab-bar" role="tablist" aria-label="Vistas de TrazoGraph">
-        <button class="menu-item tab activo" data-tab="mapa" type="button" role="tab" aria-selected="true" aria-controls="panel-mapa" aria-keyshortcuts="ArrowLeft ArrowRight">🗺️ Planear</button>
-        <button class="menu-item tab" data-tab="rutas" type="button" role="tab" aria-selected="false" aria-controls="panel-rutas" aria-keyshortcuts="ArrowLeft ArrowRight">🧭 Mi ruta</button>
-        <button class="menu-item tab" data-tab="feed" type="button" role="tab" aria-selected="false" aria-controls="panel-feed" aria-keyshortcuts="ArrowLeft ArrowRight">📣 Cerca</button>
-        <button class="menu-item tab" data-tab="alertas" type="button" role="tab" aria-selected="false" aria-controls="panel-alertas" aria-keyshortcuts="ArrowLeft ArrowRight">⚠️ Alertas</button>
+        <button class="menu-item tab activo" data-tab="mapa" type="button" role="tab" aria-selected="true" aria-controls="panel-mapa" aria-keyshortcuts="ArrowLeft ArrowRight"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-map-location-dot"></i></span> Planear</button>
+        <button class="menu-item tab" data-tab="rutas" type="button" role="tab" aria-selected="false" aria-controls="panel-rutas" aria-keyshortcuts="ArrowLeft ArrowRight"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-route"></i></span> Mi ruta</button>
+        <button class="menu-item tab" data-tab="feed" type="button" role="tab" aria-selected="false" aria-controls="panel-feed" aria-keyshortcuts="ArrowLeft ArrowRight"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-location-dot"></i></span> Cerca</button>
+        <button class="menu-item tab" data-tab="alertas" type="button" role="tab" aria-selected="false" aria-controls="panel-alertas" aria-keyshortcuts="ArrowLeft ArrowRight"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span> Alertas</button>
       </div>
 
       <!-- ---- Panel: Planear viaje ---- -->
@@ -194,10 +195,10 @@
         <div id="inicio-hero" class="inicio-hero">
           <p class="hero-eyebrow">Paso 1 · Tu punto de partida</p>
           <button id="btn-hero-ubicacion" class="btn-hero" type="button">
-            <span class="hero-ico" aria-hidden="true">📍</span>
+            <span class="hero-ico" aria-hidden="true"><i class="fa-solid fa-location-crosshairs"></i></span>
             <span><b>Usar mi ubicación</b><small>Ver la parada más cercana</small></span>
           </button>
-          <button id="btn-hero-parada" class="btn-hero-sec" type="button">⊕ Ubicar con mira central (sin GPS)</button>
+          <button id="btn-hero-parada" class="btn-hero-sec" type="button"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Ubicar con mira central (sin GPS)</button>
         </div>
 
         <ol class="pasos-plan" aria-label="Pasos para planear el viaje">
@@ -219,9 +220,9 @@
             <button id="btn-limpiar-origen" class="btn-icono btn-limpiar-campo" type="button" title="Quitar origen" aria-label="Quitar origen">✕</button>
           </div>
           <div class="campo-acciones">
-            <button id="btn-mi-ubicacion" class="btn-mini" type="button">🎯 Usar mi ubicación</button>
-            <button id="btn-colocar-origen" class="btn-mini" type="button" title="Toca el mapa para fijar tu punto exacto de partida">📌 Fijar origen en el mapa</button>
-            <button id="btn-mira-centro" class="btn-mini" type="button" title="Arrastra el mapa bajo la mira para elegir zona y parada" aria-pressed="false">⊕ Mira central</button>
+            <button id="btn-mi-ubicacion" class="btn-mini" type="button"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Usar mi ubicación</button>
+            <button id="btn-colocar-origen" class="btn-mini" type="button" title="Toca el mapa para fijar tu punto exacto de partida"><i class="fa-solid fa-map-pin" aria-hidden="true"></i> Fijar origen en el mapa</button>
+            <button id="btn-mira-centro" class="btn-mini" type="button" title="Arrastra el mapa bajo la mira para elegir zona y parada" aria-pressed="false"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Mira central</button>
             <button id="btn-intercambiar" class="btn-mini" type="button" title="Intercambiar origen y destino" aria-label="Intercambiar origen y destino">⇅</button>
           </div>
         </div>
@@ -320,11 +321,11 @@
 
       <!-- ---- Panel: Alertas / seguridad ---- -->
       <div id="panel-alertas" class="panel oculto">
-        <h2>⚠️ Alertas y zonas de cuidado</h2>
+        <h2><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span> Alertas y zonas de cuidado</h2>
         <div class="acciones acciones-wrap">
-          <button id="btn-reportar-evento" class="btn peligro" type="button">+ Reportar evento</button>
+          <button id="btn-reportar-evento" class="btn peligro" type="button"><i class="fa-regular fa-flag" aria-hidden="true"></i> Reportar evento</button>
           <button id="btn-parada-flexible" class="btn secundario" type="button">📍 Parada “a la voz”</button>
-          <button id="btn-solicitar-parada" class="btn secundario" type="button">📝 Solicitar parada</button>
+          <button id="btn-solicitar-parada" class="btn secundario" type="button"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Solicitar parada</button>
         </div>
         <h3 class="subtitulo">Zonas de precaución</h3>
         <label class="opcion-check">
