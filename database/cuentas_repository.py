@@ -103,6 +103,31 @@ async def renovar_token(
     return _como_dict(resultado.mappings().first())
 
 
+async def registrar_inicio_sesion(
+    session: AsyncSession,
+    *,
+    usuario: str,
+    cuenta_id: Optional[int],
+    ip: Optional[str],
+    exito: bool,
+    motivo: Optional[str] = None,
+) -> None:
+    """Escribe un intento de ingreso (correcto o fallido) en la bitácora."""
+    await session.execute(
+        text("""
+            INSERT INTO inicio_sesion (cuenta_id, usuario, ip, exito, motivo)
+            VALUES (:cuenta_id, :usuario, :ip, :exito, :motivo)
+        """),
+        {
+            "cuenta_id": cuenta_id,
+            "usuario": usuario[:120],
+            "ip": (ip or "")[:64] or None,
+            "exito": exito,
+            "motivo": motivo,
+        },
+    )
+
+
 async def actualizar_perfil(
     session: AsyncSession,
     *,

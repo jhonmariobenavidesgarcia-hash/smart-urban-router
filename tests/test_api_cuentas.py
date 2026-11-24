@@ -19,12 +19,14 @@ from database.connection import get_db
 
 
 async def _falso_db():
-    yield object()
+    yield AsyncMock()
 
 
 @pytest.fixture(autouse=True)
-def _inyectar_db():
+def _inyectar_db(monkeypatch):
     app.dependency_overrides[get_db] = _falso_db
+    # Aisla la bitácora: las pruebas que no la verifican no tocan la BD.
+    monkeypatch.setattr(cuentas_router, "registrar_inicio_sesion", AsyncMock())
     yield
     app.dependency_overrides.clear()
 
@@ -151,6 +153,74 @@ async def test_login_contrasena_incorrecta_es_401(monkeypatch) -> None:
         )
     assert respuesta.status_code == 401
     assert "contraseña" in respuesta.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_login_correcto_se_registra_en_bitacora(monkeypatch) -> None:
+    registrar = AsyncMock()
+    monkeypatch.setattr(cuentas_router, "registrar_inicio_sesion", registrar)
+    fila = _fila(contrasena_hash=hash_clave("girasol123"))
+    monkeypatch.setattr(cuentas_router, "buscar_por_usuario", AsyncMock(return_value=fila))
+    monkeypatch.setattr(cuentas_router, "renovar_token", AsyncMock(return_value=fila))
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={"usuario": "Ana González", "contrasena": "girasol123"},
+            headers={"x-forwarded-for": "201.1.2.3, 10.0.0.1"},
+        )
+
+    assert respuesta.status_code == 200
+    kwargs = registrar.await_args.kwargs
+    assert kwargs["exito"] is True
+    assert kwargs["cuenta_id"] == 42
+    assert kwargs["usuario"] == "ana.gonzalez"
+    assert kwargs["ip"] == "201.1.2.3"
+    assert kwargs["motivo"] is None
+
+
+@pytest.mark.asyncio
+async def test_login_cuenta_inexistente_se_registra_como_fallido(monkeypatch) -> None:
+    registrar = AsyncMock()
+    monkeypatch.setattr(cuentas_router, "registrar_inicio_sesion", registrar)
+    monkeypatch.setattr(
+        cuentas_router, "buscar_por_usuario", AsyncMock(return_value=None)
+    )
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={"usuario": "nadie.ninguno", "contrasena": "girasol123"},
+        )
+
+    assert respuesta.status_code == 401
+    kwargs = registrar.await_args.kwargs
+    assert kwargs["exito"] is False
+    assert kwargs["motivo"] == "cuenta_no_encontrada"
+    assert kwargs["cuenta_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_login_clave_incorrecta_se_registra_como_fallido(monkeypatch) -> None:
+    registrar = AsyncMock()
+    monkeypatch.setattr(cuentas_router, "registrar_inicio_sesion", registrar)
+    monkeypatch.setattr(
+        cuentas_router,
+        "buscar_por_usuario",
+        AsyncMock(return_value=_fila(contrasena_hash=hash_clave("otra_clave"))),
+    )
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={"usuario": "ana.gonzalez", "contrasena": "girasol123"},
+        )
+
+    assert respuesta.status_code == 401
+    kwargs = registrar.await_args.kwargs
+    assert kwargs["exito"] is False
+    assert kwargs["motivo"] == "contrasena_incorrecta"
+    assert kwargs["cuenta_id"] == 42
 
 
 @pytest.mark.asyncio

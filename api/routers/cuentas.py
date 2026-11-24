@@ -8,10 +8,11 @@ cuentas se guardan en PostgreSQL y la contraseña viaja como hash PBKDF2 con sal
 
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import (
@@ -39,9 +40,11 @@ from database.cuentas_repository import (
     buscar_por_usuario,
     crear_cuenta,
     renovar_token,
+    registrar_inicio_sesion,
 )
 
 router = APIRouter(prefix="/cuentas", tags=["cuentas"])
+logger = logging.getLogger("trazograph.cuentas")
 
 
 def _datos_validados(payload: Any, *, requiere_palabra: bool) -> dict:
@@ -100,6 +103,42 @@ def _respuesta(fila: dict, token: str) -> CuentaResponse:
     )
 
 
+def _ip_cliente(request: Request) -> Optional[str]:
+    """IP detrás del proxy de Render, o la IP directa si no hay proxy."""
+    reenviada = request.headers.get("x-forwarded-for", "")
+    if reenviada:
+        return reenviada.split(",")[0].strip() or None
+    return request.client.host if request.client else None
+
+
+async def _bitacora(
+    session: AsyncSession,
+    *,
+    usuario: str,
+    cuenta_id: Optional[int],
+    ip: Optional[str],
+    exito: bool,
+    motivo: Optional[str] = None,
+    confirmar: bool = False,
+) -> None:
+    """Registra el intento sin romper el login si la bitácora falla."""
+    try:
+        await registrar_inicio_sesion(
+            session,
+            usuario=usuario,
+            cuenta_id=cuenta_id,
+            ip=ip,
+            exito=exito,
+            motivo=motivo,
+        )
+        # En los intentos fallidos se cierra la transacción antes del 401:
+        # la dependencia de BD haría rollback al propagarse HTTPException.
+        if confirmar:
+            await session.commit()
+    except Exception:
+        logger.exception("no_se_pudo_registrar_inicio_sesion usuario=%s", usuario)
+
+
 @router.post(
     "/registro",
     response_model=CuentaResponse,
@@ -143,16 +182,34 @@ async def registrar_cuenta(
 
 @router.post("/login", response_model=CuentaResponse)
 async def ingresar_cuenta(
-    payload: CuentaLoginRequest, session: AsyncSession = Depends(get_db)
+    payload: CuentaLoginRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
 ) -> CuentaResponse:
-    """Autentica contra la BD. Acepta nombres con tildes, mayúsculas o 'usuario'."""
+    """Autentica contra la BD y deja constancia del intento en `inicio_sesion`."""
     try:
         usuario = derivar_de_login(payload.usuario)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     fila = await buscar_por_usuario(session, usuario)
-    if fila is None or not verificar_clave(payload.contrasena, fila["contrasena_hash"]):
+    ip = _ip_cliente(request)
+
+    if fila is None:
+        await _bitacora(
+            session, usuario=usuario, cuenta_id=None, ip=ip, exito=False,
+            motivo="cuenta_no_encontrada", confirmar=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No encontramos esa cuenta o la contraseña es incorrecta.",
+        )
+
+    if not verificar_clave(payload.contrasena, fila["contrasena_hash"]):
+        await _bitacora(
+            session, usuario=fila["usuario"], cuenta_id=int(fila["id"]), ip=ip,
+            exito=False, motivo="contrasena_incorrecta", confirmar=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="No encontramos esa cuenta o la contraseña es incorrecta.",
@@ -160,6 +217,9 @@ async def ingresar_cuenta(
 
     token = secrets.token_urlsafe(32)
     fila = await renovar_token(session, usuario, hash_token(token))
+    await _bitacora(
+        session, usuario=fila["usuario"], cuenta_id=int(fila["id"]), ip=ip, exito=True
+    )
     return _respuesta(fila, token)
 
 
