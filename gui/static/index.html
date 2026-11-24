@@ -25,7 +25,9 @@
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth;scroll-padding-top:68px}
+:root{--nav-h:60px}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 16px)}
+section[id],header[id]{scroll-margin-top:calc(var(--nav-h) + 16px)}
 body{font:16px/1.6 var(--font);color:var(--txt);background:var(--paper);-webkit-text-size-adjust:100%}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px;border-radius:6px}
@@ -39,7 +41,7 @@ body[data-tema]{}
 
 /* Navbar */
 nav{position:fixed;inset:0 0 auto 0;z-index:20;background:rgba(15,23,42,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:1.25rem;height:60px}
+nav .wrap{display:flex;align-items:center;gap:1.25rem;height:var(--nav-h)}
 .brand{font-weight:800;font-size:1.2rem;color:#fff;text-decoration:none;display:flex;align-items:center;gap:.5rem;margin-right:auto}
 .brand img{width:30px;height:auto}
 .brand b{color:var(--neon)}
