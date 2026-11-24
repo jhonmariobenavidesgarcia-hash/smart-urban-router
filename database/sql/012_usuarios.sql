@@ -2,8 +2,8 @@
 -- 012_usuarios.sql
 --
 -- Tabla canónica `usuarios` del backend. Sustituye a `cuentas_web` como fuente
--- de verdad para registro, ingreso y edición de perfil. La tabla antigua se
--- conserva intacta como respaldo (y para las FK de inicio_sesion).
+-- de verdad para registro, ingreso y edición de perfil. La copia histórica se
+-- hizo una sola vez; `014_normalizar_usuarios.sql` elimina la tabla antigua.
 --
 -- `nombre_completo_norm` permite buscar al iniciar sesión con mayúsculas,
 -- tildes, espacios extra, apellidos añadidos o cambios de nombre en Mi cuenta.
@@ -35,27 +35,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_nombre_norm
 CREATE INDEX IF NOT EXISTS ix_usuarios_correo
     ON usuarios (lower(correo));
 
--- Copia de las cuentas ya existentes, sin sobrescribir nada.
-INSERT INTO usuarios (
-    id, usuario, nombres, apellidos, nombre_completo_norm, cedula,
-    tipo_telefono, telefono, correo, password_hash, palabra_activacion,
-    cedula_foto, cedula_foto_nombre, pase, sesion_token_hash,
-    creado_en, actualizado_en
-)
-SELECT
-    id, usuario, nombres, apellidos,
-    regexp_replace(
-        translate(lower(nombres || ' ' || apellidos),
-                  'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun'),
-        '\s+', ' ', 'g'
-    ),
-    cedula, tipo_telefono, telefono, correo, contrasena_hash, palabra_hash,
-    cedula_foto, cedula_foto_nombre, pase, sesion_token_hash,
-    creado_en, actualizado_en
-FROM cuentas_web
-ON CONFLICT (id) DO NOTHING;
+-- La tabla canónica ya contiene las cuentas migradas. No se vuelve a copiar
+-- desde `cuentas_web` para no reintroducir cuentas de prueba al reaplicar.
 
--- La copia insertó IDs explícitos: hay que alinear la secuencia con ellos.
+-- Alinea la secuencia con los IDs existentes (idempotente).
 SELECT setval(
     pg_get_serial_sequence('usuarios', 'id'),
     GREATEST(COALESCE((SELECT MAX(id) FROM usuarios), 1), 1)

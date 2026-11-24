@@ -134,6 +134,26 @@ async def test_registro_rechaza_correo_institucional(monkeypatch) -> None:
     crear.assert_not_awaited()
 
 
+def test_modelo_normalizado_no_duplica_cuentas() -> None:
+    sql_012 = (RAIZ / "database" / "sql" / "012_usuarios.sql").read_text(
+        encoding="utf-8"
+    )
+    sql_014 = (RAIZ / "database" / "sql" / "014_normalizar_usuarios.sql").read_text(
+        encoding="utf-8"
+    )
+    repositorio = (RAIZ / "database" / "cuentas_repository.py").read_text(
+        encoding="utf-8"
+    )
+    assert "FROM cuentas_web" not in sql_012
+    assert "ADD COLUMN IF NOT EXISTS usuario_id BIGINT" in sql_014
+    assert "ALTER TABLE usuarios_sociales ALTER COLUMN usuario_id DROP NOT NULL" in sql_014
+    assert "SET NOT NULL" not in sql_014
+    assert "FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE" in sql_014
+    assert "FOREIGN KEY (cuenta_id) REFERENCES usuarios(id) ON DELETE CASCADE" in sql_014
+    assert "DROP TABLE IF EXISTS cuentas_web;" in sql_014
+    assert "queda solo como respaldo" not in repositorio.lower()
+
+
 def test_dominios_de_correo_coinciden_entre_config_js_y_backend() -> None:
     config = (RAIZ / "gui" / "static" / "config.js").read_text(encoding="utf-8")
     lista = config.split("dominios:", 1)[1].split("]", 1)[0]
