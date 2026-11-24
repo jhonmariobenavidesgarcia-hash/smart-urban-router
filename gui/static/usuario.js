@@ -42,7 +42,7 @@
   var RE_CEDULA_VE = /^[VE]-[1-9]\d{6,7}$/;
   var RE_TELEFONO_VE = /^(?:412|414|424|416|426|2\d\d)\d{7}$/;
   var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
-  var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)$/i;
+  var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/i;
 
   function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
 

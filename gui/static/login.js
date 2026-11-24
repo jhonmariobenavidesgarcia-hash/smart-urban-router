@@ -99,7 +99,6 @@
   function limpiarEmojiCorreo(valor){var t=String(valor==null?"":valor); try{RE_EMOJI_CORREO.lastIndex=0; return t.replace(RE_EMOJI_CORREO,"");}catch(_){return t.replace(/[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF\uFE0F\u200D]/g,"");}}
   function filtrarCorreo(valor) {
     return limpiarEmojiCorreo(valor).toLowerCase().replace(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "").slice(0, 120);
-  }~@-]/g, "").slice(0, 120);
   }
   function configurarCedula(inputId, prefijoId) {
     var el = document.getElementById(inputId);
