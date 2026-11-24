@@ -5512,12 +5512,12 @@ async function ejecutarFlujoGuiaAsistente(pregunta, token) {
 
   const origenSug = nodoDesdeDato(datos.origen_sugerido);
   const paradaDestino = nodoDesdeDato(datos.parada_destino || datos.destino_sugerido);
-  if (origenSug) { estado.origen = origenSug; pintarSelector(); avisoSuperior("Origen: " + nombreBase(origenSug), "exito", 3000); }
+  if (origenSug) { estado.origen = origenSug; if (typeof pintarSelector==="function") pintarSelector(); avisoSuperior("Origen: " + nombreBase(origenSug), "exito", 3000); }
   const nombreDestino = chatDestinoPendiente?.nombre || datos.destino_lugar?.nombre || paradaDestino?.nombre || estado.destino?.nombre || "tu destino";
   if (!await decirPasoChat(`Paso 1: Te ubico cerca de ${origenSug ? nombreBase(origenSug) : "tu zona actual"}. Tu parada de salida más cercana es ${origenSug ? nombreBase(origenSug) : "la parada sugerida"} y vamos hacia ${nombreDestino}.`, token, 2600)) return;
 
-  if (paradaDestino) { estado.destino = paradaDestino; pintarSelector(); avisoSuperior("Seleccionando destino: " + nombreDestino, "info", 2800); }
-  actualizarBotonCalcular();
+  if (paradaDestino) { estado.destino = paradaDestino; if (typeof pintarSelector==="function") pintarSelector(); avisoSuperior("Seleccionando destino: " + nombreDestino, "info", 2800); }
+  if (typeof actualizarBotonCalcular==="function") actualizarBotonCalcular(); else { const b=$("btn-calcular"); if (b) b.disabled=!(estado.origen&&estado.destino); }
   if (!await decirPasoChat(`Paso 2: Estoy ajustando origen, destino y buscando la mejor ruta/bus hacia ${nombreDestino}...`, token, 2800)) return;
 
   if (!(estado.origen && estado.destino)) {
@@ -5527,7 +5527,7 @@ async function ejecutarFlujoGuiaAsistente(pregunta, token) {
   }
 
   let ruta;
-  try { mostrarTypingChat(); ruta = await buscarRuta(); } catch (e) { quitarTypingChat(); if (token === chatSecuencia) agregarMensajeChat("No pude trazar la ruta: " + e.message, "bot"); return; }
+  try { mostrarTypingChat(); ruta = await buscarRuta(); } catch (e) { quitarTypingChat(); if (token === chatSecuencia) agregarMensajeChat("No pude trazar la ruta: " + (e && e.message ? e.message : "intenta de nuevo"), "bot"); return; }
   quitarTypingChat();
   if (token !== chatSecuencia) return;
   pintarRuta(ruta); mostrarResultados(ruta); mostrarTarjetaRuta(ruta); cambiarTab("rutas");
@@ -5570,7 +5570,9 @@ async function enviarChat(texto) {
     if (d.sugerencias?.length) pintarSugerenciasChat(d.sugerencias);
   } catch (error) {
     quitarTypingChat();
-    if (token === chatSecuencia) agregarMensajeChat("Ups, no pude responder ahora (" + error.message + ").", "bot");
+    const msg = error && error.message ? error.message : "ocurrió un problema temporal";
+    console.error("TrazoGraph chat error:", error);
+    if (token === chatSecuencia) agregarMensajeChat("Ups, no pude responder ahora (" + msg + "). Puedes intentar de nuevo.", "bot");
   }
 }
 
