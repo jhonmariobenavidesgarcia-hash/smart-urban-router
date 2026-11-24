@@ -297,3 +297,8 @@ def test_cuentas_viven_en_el_backend_y_respaldan_el_pase() -> None:
 
     cuenta = (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
     assert "sincronizarPerfilRemoto" in cuenta
+
+    html = (ESTATICO / "app.html").read_text(encoding="utf-8")
+    # El patrón permite espacios sobrantes: el backend los normaliza al entrar.
+    assert 'id="login-nombre"' in html
+    assert 'pattern="\\s*' in html

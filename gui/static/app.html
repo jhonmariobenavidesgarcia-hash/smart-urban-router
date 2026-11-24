@@ -546,7 +546,7 @@
         <p class="login-nota">Escribe tus nombres y apellidos como los pusiste al crear tu cuenta.</p>
         <label class="login-campo">
           <span>Nombres y apellidos</span>
-          <input id="login-nombre" type="text" autocomplete="name" maxlength="160" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüÑ]+)*" title="Solo letras, espacios, apóstrofes o guiones." placeholder="Ej. Ana González" required autofocus />
+          <input id="login-nombre" type="text" autocomplete="name" maxlength="160" pattern="\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '\-]+[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*\s*" title="Escribe nombres y apellidos; mayúsculas, tildes y espacios extra se normalizan al entrar." placeholder="Ej. Ana González" required autofocus />
         </label>
         <label class="login-campo">
           <span>Contraseña</span>
