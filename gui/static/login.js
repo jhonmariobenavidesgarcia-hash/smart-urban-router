@@ -217,22 +217,36 @@
     el.addEventListener("paste", function () { setTimeout(function () { limpiar(true); }, 0); });
   }
 
+  function alternarVisibilidadClave(btn) {
+    if (!btn) return;
+    var id = btn.getAttribute("data-toggle-password");
+    var input = id ? document.getElementById(id) : null;
+    if (!input) return;
+    var mostrar = input.type === "password";
+    input.type = mostrar ? "text" : "password";
+    btn.setAttribute("aria-pressed", mostrar ? "true" : "false");
+    btn.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+    var icono = btn.querySelector("i");
+    if (icono) icono.className = mostrar ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+    try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
+  }
+
   function configurarTogglesClave(raiz) {
     (raiz || document).querySelectorAll(".btn-ojo[data-toggle-password]").forEach(function (btn) {
       if (btn.__configurado) return;
       btn.__configurado = true;
-      btn.addEventListener("click", function () {
-        var id = btn.getAttribute("data-toggle-password");
-        var input = id ? document.getElementById(id) : null;
-        if (!input) return;
-        var mostrar = input.type === "password";
-        input.type = mostrar ? "text" : "password";
-        btn.setAttribute("aria-pressed", mostrar ? "true" : "false");
-        btn.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
-        var icono = btn.querySelector("i");
-        if (icono) icono.className = mostrar ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
-        input.focus({ preventScroll: true });
-      });
+      btn.setAttribute("type", "button");
+      btn.addEventListener("click", function (e) { e.preventDefault(); alternarVisibilidadClave(btn); });
+    });
+  }
+
+  if (!document.__tgToggleClaveDelegado) {
+    document.__tgToggleClaveDelegado = true;
+    document.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest(".btn-ojo[data-toggle-password]") : null;
+      if (!btn) return;
+      e.preventDefault();
+      alternarVisibilidadClave(btn);
     });
   }
 
