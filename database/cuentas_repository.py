@@ -1,11 +1,10 @@
 """
 database/cuentas_repository.py
 
-Persistencia de las cuentas creadas desde la interfaz web. La tabla canónica y
-ÚNICA de datos de cuenta es `usuarios` (ver database/sql/012_usuarios.sql y
-014_normalizar_usuarios.sql); la antigua `cuentas_web` fue eliminada. Usa la
-misma sesión asíncrona que el resto de la API y SQL parametrizado (sin
-concatenar datos del usuario en las consultas).
+Persistencia de las cuentas creadas desde la interfaz web. La tabla canónica es
+`usuarios` (ver database/sql/012_usuarios.sql); `cuentas_web` queda solo como
+respaldo histórico. Usa la misma sesión asíncrona que el resto de la API y SQL
+parametrizado (sin concatenar datos del usuario en las consultas).
 """
 
 from __future__ import annotations

@@ -159,9 +159,6 @@ class UsuarioSocial(Base):
     creado_en: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    actualizado_en: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
 
 
 class SolicitudParada(Base):
