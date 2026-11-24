@@ -1435,6 +1435,21 @@ function esRutable(nodo) {
   return Boolean(nodo && TIPOS_RUTABLES.has(nodo.tipo));
 }
 
+function actualizarBotonCalcular() {
+  try {
+    const btn = $("btn-calcular");
+    if (btn) btn.disabled = !(estado.origen && estado.destino);
+  } catch (_) {}
+}
+
+function pintarSelector() {
+  try {
+    if (typeof pintarMarcadores === "function") pintarMarcadores();
+  } catch (error) {
+    console.warn("TrazoGraph pintarSelector fallback:", error);
+  }
+}
+
 async function buscarParadasCerca(lat, lon, limiteOrRadio = 8, radioMetros = RADIO_PARADAS_CERCANAS) {
   const la = Number(lat), lo = Number(lon);
   let limite = Number(limiteOrRadio);
@@ -2444,7 +2459,8 @@ function actualizarEstadoPlan() {
   $("pp-2").classList.toggle("hecho", tieneDestino);
   $("pp-3").classList.toggle("activo", tieneOrigen && tieneDestino);
   $("pp-3").classList.toggle("hecho", Boolean(estado.ruta));
-  $("btn-calcular").disabled = !(tieneOrigen && tieneDestino);
+  const btnCalcular = $("btn-calcular");
+  if (btnCalcular) btnCalcular.disabled = !(tieneOrigen && tieneDestino);
 
   const pista = $("pista-plan");
   if (!tieneOrigen) {
