@@ -65,6 +65,7 @@
   width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave, #94A3B8);
   cursor: pointer; padding: 0; font-size: 1rem; line-height: 1;
+  z-index: 5; pointer-events: auto; touch-action: manipulation;
 }
 .btn-ojo:hover, .btn-ojo:focus-visible { color: var(--primario, #00E676); background: color-mix(in srgb, var(--primario, #00E676) 12%, transparent); }
 .btn-ojo:focus-visible { outline: 2px solid var(--primario, #00E676); outline-offset: 1px; }

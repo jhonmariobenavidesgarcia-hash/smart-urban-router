@@ -217,13 +217,23 @@
     el.addEventListener("paste", function () { setTimeout(function () { limpiar(true); }, 0); });
   }
 
-  function alternarVisibilidadClave(btn) {
-    if (!btn) return;
+  function inputClaveDesdeBoton(btn) {
+    if (!btn) return null;
     var id = btn.getAttribute("data-toggle-password");
     var input = id ? document.getElementById(id) : null;
+    if (input) return input;
+    var wrap = btn.closest ? btn.closest(".clave-wrap, .login-campo, label, .cuenta-form") : null;
+    if (wrap) input = wrap.querySelector('input[type="password"], input[type="text"][autocomplete*="password"], input[type="text"][data-clave-visible="1"]');
+    return input;
+  }
+
+  function alternarVisibilidadClave(btn) {
+    if (!btn) return;
+    var input = inputClaveDesdeBoton(btn);
     if (!input) return;
     var mostrar = input.type === "password";
     input.type = mostrar ? "text" : "password";
+    if (mostrar) input.setAttribute("data-clave-visible", "1"); else input.removeAttribute("data-clave-visible");
     btn.setAttribute("aria-pressed", mostrar ? "true" : "false");
     btn.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
     var icono = btn.querySelector("i");
@@ -242,12 +252,23 @@
 
   if (!document.__tgToggleClaveDelegado) {
     document.__tgToggleClaveDelegado = true;
-    document.addEventListener("click", function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest(".btn-ojo[data-toggle-password]") : null;
+    var handler = function (e) {
+      var t = e.target;
+      var btn = t && t.closest ? t.closest('.btn-ojo, [data-toggle-password], .clave-wrap button, button[aria-label*="contrase"]') : null;
       if (!btn) return;
+      if (!btn.classList.contains("btn-ojo") && !btn.hasAttribute("data-toggle-password")) {
+        var enWrap = btn.closest ? btn.closest(".clave-wrap") : null;
+        if (!enWrap) return;
+      }
       e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
       alternarVisibilidadClave(btn);
-    });
+    };
+    document.addEventListener("click", handler, true);
+    document.addEventListener("pointerdown", function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('.btn-ojo[data-toggle-password]') : null;
+      if (btn) e.preventDefault();
+    }, true);
   }
 
   function configurarCamposCuenta() {
