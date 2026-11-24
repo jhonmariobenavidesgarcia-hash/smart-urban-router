@@ -1519,9 +1519,10 @@ function centroReferencia() {
 
 // --------------------------------------------------------------------- mapa
 const MAPA_CONFIG = {
-  centro: [10.64, -71.6],
-  zoomInicial: 12,
-  minZoom: 11,
+  // Casco urbano Maracaibo / San Francisco, donde se concentran las paradas.
+  centro: [10.665, -71.645],
+  zoomInicial: 13,
+  minZoom: 12,
   maxZoom: 20,
   // Margen de holgura alrededor del bbox real de paradas (grados ~2-3 km).
   margenBounds: 0.03,
@@ -1577,8 +1578,17 @@ function aplicarLimitesMapa() {
   mapa.setMaxBounds(bounds);
   mapa.setMinZoom(MAPA_CONFIG.minZoom);
   mapa.options.maxBoundsViscosity = MAPA_CONFIG.maxBoundsViscosity;
-  if (!bounds.contains(mapa.getCenter())) {
-    mapa.fitBounds(bounds, { animate: false, padding: [20, 20] });
+  const centro = mapa.getCenter();
+  const zoom = mapa.getZoom();
+  // Reencuadre inicial: si carga muy alejado/fuera o con zoom bajo, enfocar
+  // el casco urbano manteniendo padding para el panel lateral izquierdo.
+  if (!bounds.contains(centro) || zoom < MAPA_CONFIG.zoomInicial) {
+    mapa.fitBounds(bounds, {
+      animate: false,
+      paddingTopLeft: [360, 24],
+      paddingBottomRight: [24, 24],
+      maxZoom: MAPA_CONFIG.zoomInicial,
+    });
   }
 }
 
