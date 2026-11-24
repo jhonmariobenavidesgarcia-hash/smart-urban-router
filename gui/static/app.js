@@ -1435,6 +1435,26 @@ function esRutable(nodo) {
   return Boolean(nodo && TIPOS_RUTABLES.has(nodo.tipo));
 }
 
+async function buscarParadasCerca(lat, lon, limiteOrRadio = 8, radioMetros = RADIO_PARADAS_CERCANAS) {
+  const la = Number(lat), lo = Number(lon);
+  let limite = Number(limiteOrRadio);
+  let radio = Number(radioMetros);
+  if (!Number.isFinite(limite) || limite <= 0) limite = 8;
+  // Compat: algunos llamados pasan radio como 3er argumento.
+  if (limite > 25) { radio = limite; limite = 12; }
+  if (!Number.isFinite(radio) || radio <= 0) radio = RADIO_PARADAS_CERCANAS;
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return { nodos: [], radio };
+  try {
+    const url = `/nodos-cercanos?lat=${encodeURIComponent(la)}&lon=${encodeURIComponent(lo)}&radio_metros=${encodeURIComponent(radio)}&limite=${encodeURIComponent(Math.min(25, Math.max(1, Math.round(limite))))}`;
+    const datos = await pedirJson(url);
+    const nodos = Array.isArray(datos) ? datos : (Array.isArray(datos?.nodos) ? datos.nodos : []);
+    return { nodos: nodos.filter(Boolean), radio };
+  } catch (error) {
+    logAccion("mapa.buscar_paradas_cercanas_error", { lat: la, lon: lo, radio, limite, mensaje: error?.message }, "warn");
+    throw error;
+  }
+}
+
 function rumbo(lat1, lon1, lat2, lon2) {
   const rad = (g) => (g * Math.PI) / 180;
   const y = Math.sin(rad(lon2 - lon1)) * Math.cos(rad(lat2));
