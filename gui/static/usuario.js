@@ -6,9 +6,10 @@
  * guarda un identificador derivado del primer nombre y primer apellido para
  * conservar compatibilidad con cuentas ya creadas en este navegador.
  *
- * Es una SIMULACIÓN: los usuarios se guardan en localStorage de este navegador
- * y las contraseñas se guardan como huella simple, nunca en claro. No es
- * autenticación de producción ni sustituye al /login del backend.
+ * Las cuentas nuevas se crean en el backend (POST /cuentas/registro) y se
+ * autentican contra él (POST /cuentas/login), así sirven en PC y en el celular.
+ * La copia en localStorage es solo el respaldo compatible con trazograph_pase
+ * y con las cuentas antiguas creadas antes de conectar el servidor.
  */
 (function () {
   "use strict";
@@ -18,6 +19,7 @@
   var CLAVE_SESION = "trazograph_sesion_v1";
   var CLAVE_MODO = "trazograph_modo_v1";
   var CLAVE_CUENTA = "trazograph_cuenta_v1";
+  var CLAVE_REMOTA = "trazograph_sesion_remota_v1";
 
   // ------------------------------------------------------------- utilidades
   function leerJSON(clave, respaldo) {
@@ -260,7 +262,155 @@
   function cerrarSesion() {
     sessionStorage.removeItem(CLAVE_SESION);
     sessionStorage.removeItem(CLAVE_MODO);
+    try { localStorage.removeItem(CLAVE_REMOTA); } catch (e) { /* modo privado */ }
     // La cuenta sigue registrada en este equipo: al volver se ofrece "Ingresar".
+  }
+
+  // ------------------------------------------------------------ backend (API)
+  function leerSesionRemota() {
+    try { return leerJSON(CLAVE_REMOTA, null); } catch (e) { return null; }
+  }
+
+  function rutaApi(ruta) {
+    return (window.TRAZAGRAPH_API_BASE || "") + ruta;
+  }
+
+  /** Devuelve {ok, datos} o {ok:false, servidorDisponible, error, status}. */
+  async function pedirApi(ruta, opciones) {
+    var controlador = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var temporizador = controlador
+      ? setTimeout(function () { controlador.abort(); }, 30000)
+      : null;
+    var opcionesCompletas = Object.assign({}, opciones || {}, {
+      headers: Object.assign(
+        { "Content-Type": "application/json" },
+        (opciones && opciones.headers) || {}
+      ),
+      signal: controlador ? controlador.signal : undefined,
+    });
+    try {
+      var respuesta = await fetch(rutaApi(ruta), opcionesCompletas);
+      var texto = await respuesta.text();
+      var cuerpo = {};
+      try { cuerpo = texto ? JSON.parse(texto) : {}; } catch (e) { /* sin JSON */ }
+      if (!respuesta.ok) {
+        return {
+          ok: false,
+          status: respuesta.status,
+          servidorDisponible: true,
+          error: cuerpo.detail || "No se pudo completar la solicitud.",
+        };
+      }
+      return { ok: true, status: respuesta.status, servidorDisponible: true, datos: cuerpo };
+    } catch (fallo) {
+      var abortado = fallo && fallo.name === "AbortError";
+      return {
+        ok: false,
+        status: 0,
+        servidorDisponible: false,
+        error: abortado
+          ? "El servidor tardó en responder (puede estar despertando). Intenta de nuevo en unos segundos."
+          : "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+      };
+    } finally {
+      if (temporizador) clearTimeout(temporizador);
+    }
+  }
+
+  /** Copia local del respuesta del backend: mantiene pase y cuenta alineados. */
+  function aplicarCuentaRemota(respuesta, contrasena) {
+    var u = {
+      id: String(respuesta.id),
+      usuario: respuesta.usuario,
+      contrasenaHash: contrasena ? hash(contrasena) : "remoto",
+      nombres: respuesta.nombres || "",
+      apellidos: respuesta.apellidos || "",
+      cedula: respuesta.cedula || "",
+      telefono: respuesta.telefono || "",
+      tipoTelefono: respuesta.tipo_telefono || "ve",
+      correo: respuesta.correo || "",
+      creado: new Date().toISOString(),
+    };
+    var lista = usuarios().filter(function (x) {
+      return normalizar(x.usuario) !== normalizar(u.usuario);
+    });
+    lista.push(u);
+    guardarUsuarios(lista);
+    localStorage.setItem(CLAVE_ACTIVO, u.id);
+    ponerSesion(respuesta.token, "usuario");
+    guardarJSON(CLAVE_REMOTA, { token: respuesta.token, usuario: respuesta.usuario });
+
+    var cuenta = leerJSON(CLAVE_CUENTA, {}) || {};
+    cuenta.nombres = u.nombres;
+    cuenta.apellidos = u.apellidos;
+    cuenta.cedula = u.cedula;
+    cuenta.telefono = u.telefono;
+    cuenta.tipoTelefono = u.tipoTelefono;
+    cuenta.correo = u.correo;
+    cuenta.usuario = u.usuario;
+    cuenta.nombreVisible = nombreVisible(u);
+    cuenta.actualizado = new Date().toISOString();
+    if (respuesta.tiene_palabra && !cuenta.claveHash) cuenta.claveHash = "remoto";
+    if (!respuesta.tiene_palabra) delete cuenta.claveHash;
+    if (respuesta.cedula_foto) {
+      cuenta.cedulaFoto = respuesta.cedula_foto;
+      cuenta.cedulaFotoNombre = respuesta.cedula_foto_nombre || "foto-cedula";
+    } else {
+      delete cuenta.cedulaFoto;
+      delete cuenta.cedulaFotoNombre;
+    }
+    guardarJSON(CLAVE_CUENTA, cuenta);
+    localStorage.setItem("trazograph_usuario_id", String(respuesta.id));
+
+    var pase = respuesta.pase;
+    if (pase && pase.expira) guardarJSON("trazograph_pase", pase);
+    return u;
+  }
+
+  function esCuentaRemota() {
+    var remota = leerSesionRemota();
+    return Boolean(
+      remota && remota.token && sessionStorage.getItem(CLAVE_SESION) === remota.token
+    );
+  }
+
+  /** Sincroniza perfil, foto y pase con el backend. La UI local ya se guardó. */
+  async function sincronizarPerfilRemoto(cuenta, pase) {
+    var remota = leerSesionRemota();
+    if (!esCuentaRemota()) return { ok: false, omitido: true };
+    var c = cuenta || leerJSON(CLAVE_CUENTA, {}) || {};
+    var foto = c.cedulaFoto && String(c.cedulaFoto).indexOf("data:image/") === 0
+      ? c.cedulaFoto : null;
+    var activoActual = activo();
+    var cuerpo = {
+      token: remota.token,
+      usuario: remota.usuario || (activoActual && activoActual.usuario) || c.usuario || "",
+      nombres: c.nombres || "",
+      apellidos: c.apellidos || "",
+      cedula: c.cedula || "",
+      telefono: c.telefono || "",
+      tipo_telefono: c.tipoTelefono || "ve",
+      correo: c.correo || "",
+      limpiar_palabra: !c.claveHash,
+      cedula_foto: foto,
+      cedula_foto_nombre: c.cedulaFotoNombre || null,
+      pase: pase || leerJSON("trazograph_pase", {}) || {},
+    };
+    var resultado = await pedirApi("/cuentas/perfil", {
+      method: "PUT",
+      body: JSON.stringify(cuerpo),
+    });
+    if (resultado.ok) {
+      guardarJSON(CLAVE_REMOTA, {
+        token: resultado.datos.token,
+        usuario: resultado.datos.usuario,
+      });
+      return { ok: true, datos: resultado.datos };
+    }
+    if (resultado.status === 401) {
+      try { localStorage.removeItem(CLAVE_REMOTA); } catch (e) { /* ignore */ }
+    }
+    return resultado;
   }
 
   function sincronizarCuenta(u, palabra) {
@@ -314,7 +464,8 @@
   }
 
   // ---------------------------------------------------------------- acciones
-  function crear(datos) {
+  /** Valida igual en local y antes de enviar al backend; no guarda nada. */
+  function prepararDatos(datos) {
     datos = datos || {};
     var nombres = limpiarNombre(datos.nombres).trim().replace(/\s+/g, " ");
     var apellidos = limpiarNombre(datos.apellidos).trim().replace(/\s+/g, " ");
@@ -344,7 +495,27 @@
     });
     if (errorPalabra) return { ok: false, error: errorPalabra };
 
-    var base = identificador(nombres, apellidos);
+    return {
+      ok: true,
+      datos: {
+        nombres: nombres,
+        apellidos: apellidos,
+        cedula: cedula,
+        telefono: telefono,
+        tipoTelefono: tipoTelefono,
+        correo: correo,
+        contrasena: contrasena,
+        palabra: String(datos.palabra || ""),
+      },
+    };
+  }
+
+  function crear(datos) {
+    var preparado = prepararDatos(datos);
+    if (!preparado.ok) return preparado;
+    var d = preparado.datos;
+
+    var base = identificador(d.nombres, d.apellidos);
     var usuario = base;
     var sufijo = 2;
     // Si dos personas se llaman igual en este equipo, no se sobrescriben.
@@ -353,13 +524,13 @@
     var u = {
       id: nuevoId(),
       usuario: usuario,                               // derivado, no escrito a mano
-      contrasenaHash: hash(contrasena),
-      nombres: nombres,
-      apellidos: apellidos,
-      cedula: cedula,
-      telefono: telefono,
-      tipoTelefono: tipoTelefono || "ve",
-      correo: correo,
+      contrasenaHash: hash(d.contrasena),
+      nombres: d.nombres,
+      apellidos: d.apellidos,
+      cedula: d.cedula,
+      telefono: d.telefono,
+      tipoTelefono: d.tipoTelefono,
+      correo: d.correo,
       creado: new Date().toISOString(),
     };
     var lista = usuarios();
@@ -367,8 +538,50 @@
     guardarUsuarios(lista);
     localStorage.setItem(CLAVE_ACTIVO, u.id);
     ponerSesion("local:" + u.id + ":" + Date.now(), "usuario");
-    sincronizarCuenta(u, datos.palabra);
+    sincronizarCuenta(u, d.palabra);
     return { ok: true, usuario: u };
+  }
+
+  /** Registro centralizado: la cuenta nace en la BD y luego se guarda el pase. */
+  async function crearRemoto(datos) {
+    var preparado = prepararDatos(datos);
+    if (!preparado.ok) return preparado;
+    var d = preparado.datos;
+    var resultado = await pedirApi("/cuentas/registro", {
+      method: "POST",
+      body: JSON.stringify({
+        nombres: d.nombres,
+        apellidos: d.apellidos,
+        contrasena: d.contrasena,
+        cedula: d.cedula,
+        telefono: d.telefono,
+        tipo_telefono: d.tipoTelefono,
+        correo: d.correo,
+        palabra: d.palabra,
+        cedula_foto: datos.cedulaFoto || null,
+        cedula_foto_nombre: datos.cedulaFotoNombre || null,
+        pase: leerJSON("trazograph_pase", {}) || {},
+      }),
+    });
+    if (!resultado.ok) return resultado;
+    var u = aplicarCuentaRemota(resultado.datos, d.contrasena);
+    return { ok: true, usuario: u, token: resultado.datos.token, datos: resultado.datos };
+  }
+
+  /** Ingreso centralizado: funciona aunque el dispositivo no tenga la cuenta. */
+  async function ingresarRemoto(nombre, contrasena) {
+    var resultado = await pedirApi("/cuentas/login", {
+      method: "POST",
+      body: JSON.stringify({ usuario: nombre, contrasena: contrasena }),
+    });
+    if (!resultado.ok) return resultado;
+    aplicarCuentaRemota(resultado.datos, contrasena);
+    return {
+      ok: true,
+      usuario: activo(),
+      token: resultado.datos.token,
+      datos: resultado.datos,
+    };
   }
 
   function ingresar(nombre, contrasena) {
@@ -509,7 +722,11 @@
 
   window.trazographUsuario = {
     crear: crear,
+    crearRemoto: crearRemoto,
     ingresar: ingresar,
+    ingresarRemoto: ingresarRemoto,
+    esCuentaRemota: esCuentaRemota,
+    sincronizarPerfilRemoto: sincronizarPerfilRemoto,
     sesionDemo: sesionDemo,
     iniciarInvitado: iniciarInvitado,
     cerrarSesion: cerrarSesion,

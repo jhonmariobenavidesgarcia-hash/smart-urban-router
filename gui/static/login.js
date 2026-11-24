@@ -31,7 +31,7 @@
     if (overlay) overlay.classList.add("oculto");
     var script = document.createElement("script");
     script.dataset.trazographApp = "1";
-    script.src = "app.js?v=20261124k";
+    script.src = "app.js?v=20261124m";
     document.body.appendChild(script);
   }
 
@@ -342,16 +342,16 @@
   }
 
   function errorLegible(fallo, errorLocal) {
-    var mensaje = fallo && fallo.message ? fallo.message : "";
+    var mensaje = (fallo && (fallo.message || fallo.error)) || "";
     var abortado = fallo && fallo.name === "AbortError";
     if (errorLocal) {
       return errorLocal + " Para la cuenta de demostración, usa el botón 🚀.";
     }
-    if (abortado) {
-      return "El servidor tardó en responder (puede estar despertando). Intenta de nuevo en unos segundos.";
+    if (fallo && fallo.servidorDisponible === false) {
+      return mensaje || "No pudimos conectar con el servidor. Revisa tu conexión o entra como invitado.";
     }
-    if (!navigator.onLine || /fetch|network|failed|load failed/i.test(mensaje)) {
-      return "No pudimos conectar con el servidor. Revisa tu conexión o entra como invitado.";
+    if (abortado || !navigator.onLine || /fetch|network|failed|load failed/i.test(mensaje)) {
+      return "El servidor no respondió (puede estar despertando). Intenta de nuevo en unos segundos o entra como invitado.";
     }
     if (mensaje === "Credenciales incorrectas") {
       return "No encontramos esa cuenta. Revisa nombres y apellidos o entra como invitado.";
@@ -371,36 +371,49 @@
     function clave(id) { var el = document.getElementById(id); return el ? el.value : ""; }
     if (botonCrear) { botonCrear.disabled = true; botonCrear.textContent = "Creando…"; }
 
-    // El identificador se deriva en usuario.js; aquí solo se envían los datos
-    // que la persona realmente escribió: nombres y apellidos.
-    var resultado = U.crear({
-      nombres: valor("registro-nombres"),
-      apellidos: valor("registro-apellidos"),
-      contrasena: clave("registro-contrasena"),
-      cedula: valor("registro-cedula"),
-      cedulaPrefijo: valor("registro-cedula-prefijo") || "V",
-      tipoTelefono: valor("registro-tipo-telefono") || "ve",
-      telefono: valor("registro-telefono"),
-      correo: valor("registro-correo"),
-      palabra: clave("registro-palabra"),
-    });
+    // La foto se procesa antes de enviar el registro para que la BD y el
+    // localStorage reciban exactamente la misma imagen comprimida.
+    var inputFoto = document.getElementById("registro-cedula-foto");
+    var archivo = inputFoto && inputFoto.files && inputFoto.files[0];
+    var datosFoto = null;
+    var nombreFoto = "";
+    if (archivo && C) {
+      try {
+        datosFoto = await C.prepararFotoCedula(archivo);
+        nombreFoto = archivo.name;
+      } catch (e) {
+        if (inputFoto) inputFoto.value = "";
+        mostrarAviso(e && e.message ? e.message : "No se pudo adjuntar la foto.");
+      }
+    }
+
+    var resultado;
+    try {
+      resultado = await U.crearRemoto({
+        nombres: valor("registro-nombres"),
+        apellidos: valor("registro-apellidos"),
+        contrasena: clave("registro-contrasena"),
+        cedula: valor("registro-cedula"),
+        cedulaPrefijo: valor("registro-cedula-prefijo") || "V",
+        tipoTelefono: valor("registro-tipo-telefono") || "ve",
+        telefono: valor("registro-telefono"),
+        correo: valor("registro-correo"),
+        palabra: clave("registro-palabra"),
+        cedulaFoto: datosFoto,
+        cedulaFotoNombre: nombreFoto,
+      });
+    } catch (fallo) {
+      resultado = { ok: false, error: (fallo && fallo.message) || "No se pudo crear la cuenta." };
+    }
     if (!resultado.ok) {
-      mostrarError(resultado.error);
+      mostrarError(resultado.servidorDisponible === false
+        ? errorLegible(resultado, "")
+        : resultado.error);
       if (botonCrear) { botonCrear.disabled = false; botonCrear.textContent = "Crear cuenta y entrar"; }
       return;
     }
 
-    var inputFoto = document.getElementById("registro-cedula-foto");
-    var archivo = inputFoto && inputFoto.files && inputFoto.files[0];
-    if (archivo && C) {
-      try {
-        var datos = await C.prepararFotoCedula(archivo);
-        C.guardarFotoCedula(datos, archivo.name);
-      } catch (e) {
-        if (inputFoto) inputFoto.value = "";
-        mostrarAviso((e && e.message ? e.message + " " : "") + "Cuenta creada. Puedes adjuntar la foto de la cédula en ?? Mi cuenta.");
-      }
-    }
+    if (datosFoto && C) C.guardarFotoCedula(datosFoto, nombreFoto, true);
     cargarApp();
   });
 
@@ -415,23 +428,29 @@
     var nombre = entrada ? entrada.value.trim() : "";
     var contrasena = document.getElementById("login-contrasena").value;
 
-    // 1) Cuenta creada en este equipo: se busca por nombre visible.
-    var errorLocal = "";
-    if (U) {
-      var local = U.ingresar(nombre, contrasena);
-      if (local.ok) { cargarApp(); return; }
-      errorLocal = local.error || "";
+    if (boton) { boton.disabled = true; boton.textContent = "Entrando…"; }
+    var remoto = U ? await U.ingresarRemoto(nombre, contrasena) : {
+      ok: false, servidorDisponible: false, error: "Falta el módulo de usuario."
+    };
+    if (remoto.ok) {
+      cargarApp();
+      return;
     }
 
-    if (boton) { boton.disabled = true; boton.textContent = "Entrando…"; }
-    try {
-      await iniciarRemoto(nombre, contrasena);
-      if (U) U.sesionDemo();
-      cargarApp();
-    } catch (fallo) {
-      mostrarError(errorLegible(fallo, errorLocal));
-      if (boton) { boton.disabled = false; boton.textContent = "Entrar"; }
+    // Si el backend no responde, se permite la copia local con aviso claro.
+    // Nunca se presenta como "cuenta no encontrada".
+    if (U) {
+      var local = U.ingresar(nombre, contrasena);
+      if (local.ok) {
+        mostrarAviso(remoto.servidorDisponible === false
+          ? "Sin conexión con el servidor: entraste con la copia guardada en este dispositivo."
+          : "Esta cuenta aún no está sincronizada: entraste con la copia de este dispositivo. Créala de nuevo para usarla en el celular.");
+        cargarApp();
+        return;
+      }
     }
+    mostrarError(errorLegible(remoto, ""));
+    if (boton) { boton.disabled = false; boton.textContent = "Entrar"; }
   });
 
   var btnDemo = document.getElementById("login-demo");

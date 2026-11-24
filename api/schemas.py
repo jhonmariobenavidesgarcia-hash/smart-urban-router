@@ -523,3 +523,60 @@ class LoginResponse(BaseModel):
     rol: str
 
 
+# ---------------------------------------------------------------------------
+# Cuentas persistentes de la GUI (POST /cuentas/registro, /cuentas/login,
+# PUT /cuentas/perfil). El token de sesión se guarda solo como huella en la BD.
+# ---------------------------------------------------------------------------
+
+class CuentaRegistroRequest(BaseModel):
+    nombres: str = Field(..., min_length=2, max_length=50)
+    apellidos: str = Field(..., min_length=2, max_length=50)
+    contrasena: str = Field(..., min_length=4, max_length=60)
+    cedula: str = Field(..., min_length=1, max_length=20)
+    telefono: str = Field(default="", max_length=20)
+    tipo_telefono: str = Field(default="ve", max_length=20)
+    correo: str = Field(..., min_length=3, max_length=120)
+    palabra: str = Field(..., min_length=4, max_length=120)
+    cedula_foto: Optional[str] = Field(default=None, max_length=2_000_000)
+    cedula_foto_nombre: Optional[str] = Field(default=None, max_length=255)
+    pase: dict = Field(default_factory=dict)
+
+
+class CuentaLoginRequest(BaseModel):
+    usuario: str = Field(..., min_length=1, max_length=120)
+    contrasena: str = Field(..., min_length=1, max_length=100)
+
+
+class CuentaActualizarRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=200)
+    usuario: str = Field(..., min_length=1, max_length=120)
+    nombres: str = Field(..., min_length=2, max_length=50)
+    apellidos: str = Field(..., min_length=2, max_length=50)
+    cedula: str = Field(..., min_length=1, max_length=20)
+    telefono: str = Field(default="", max_length=20)
+    tipo_telefono: str = Field(default="ve", max_length=20)
+    correo: str = Field(..., min_length=3, max_length=120)
+    palabra: Optional[str] = Field(default=None, max_length=120)
+    limpiar_palabra: bool = False
+    cedula_foto: Optional[str] = Field(default=None, max_length=2_000_000)
+    cedula_foto_nombre: Optional[str] = Field(default=None, max_length=255)
+    pase: dict = Field(default_factory=dict)
+
+
+class CuentaResponse(BaseModel):
+    token: str
+    usuario: str
+    rol: str = "usuario"
+    id: int
+    nombres: str
+    apellidos: str
+    cedula: str
+    telefono: str
+    tipo_telefono: str
+    correo: str
+    tiene_palabra: bool
+    cedula_foto: Optional[str] = None
+    cedula_foto_nombre: Optional[str] = None
+    pase: dict = Field(default_factory=dict)
+
+

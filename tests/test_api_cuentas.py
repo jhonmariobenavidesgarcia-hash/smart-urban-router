@@ -1,0 +1,226 @@
+"""
+tests/test_api_cuentas.py
+
+Contrato HTTP de las cuentas persistentes de la GUI. La base de datos se
+sustituye por mocks para que las pruebas no dependan de PostgreSQL.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+import api.routers.cuentas as cuentas_router
+from api.main import app
+from api.seguridad_cuentas import hash_clave
+from database.connection import get_db
+
+
+async def _falso_db():
+    yield object()
+
+
+@pytest.fixture(autouse=True)
+def _inyectar_db():
+    app.dependency_overrides[get_db] = _falso_db
+    yield
+    app.dependency_overrides.clear()
+
+
+def _cliente() -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+def _fila(**cambios) -> dict:
+    fila = {
+        "id": 42,
+        "usuario": "ana.gonzalez",
+        "contrasena_hash": "hash",
+        "nombres": "Ana María",
+        "apellidos": "González Pérez",
+        "cedula": "V-12345678",
+        "telefono": "4121234567",
+        "tipo_telefono": "ve",
+        "correo": "ana@ujgh.edu.ve",
+        "palabra_hash": "hash",
+        "cedula_foto": None,
+        "cedula_foto_nombre": None,
+        "pase": {"plan": "mensual", "code": "TG-ABCD-EFGH-IJKL"},
+        "sesion_token_hash": "huella",
+        "creado_en": None,
+        "actualizado_en": None,
+    }
+    fila.update(cambios)
+    return fila
+
+
+def _registro(**cambios) -> dict:
+    datos = {
+        "nombres": "Ana María",
+        "apellidos": "González Pérez",
+        "contrasena": "girasol123",
+        "cedula": "V-12345678",
+        "telefono": "412-1234567",
+        "tipo_telefono": "ve",
+        "correo": "ana@ujgh.edu.ve",
+        "palabra": "girasol",
+        "pase": {"plan": "mensual", "code": "TG-ABCD-EFGH-IJKL", "extra": "no"},
+    }
+    datos.update(cambios)
+    return datos
+
+
+@pytest.mark.asyncio
+async def test_registro_guarda_hash_y_devuelve_sesion(monkeypatch) -> None:
+    crear = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", crear)
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post("/cuentas/registro", json=_registro())
+
+    assert respuesta.status_code == 201
+    cuerpo = respuesta.json()
+    assert cuerpo["usuario"] == "ana.gonzalez"
+    assert cuerpo["rol"] == "usuario"
+    assert len(cuerpo["token"]) >= 10
+    assert cuerpo["pase"]["plan"] == "mensual"
+    kwargs = crear.await_args.kwargs
+    assert kwargs["correo"] == "ana@ujgh.edu.ve"
+    assert kwargs["contrasena_hash"].startswith("pbkdf2_sha256$")
+    assert "girasol123" not in kwargs["contrasena_hash"]
+    assert kwargs["palabra_hash"].startswith("pbkdf2_sha256$")
+    assert "extra" not in kwargs["pase"]
+
+
+@pytest.mark.asyncio
+async def test_registro_rechaza_correo_invalido(monkeypatch) -> None:
+    crear = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", crear)
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/registro", json=_registro(correo="ana@dom")
+        )
+    assert respuesta.status_code == 422
+    crear.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_registro_conflicto_es_409(monkeypatch) -> None:
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", AsyncMock(return_value=None))
+    async with _cliente() as cliente:
+        respuesta = await cliente.post("/cuentas/registro", json=_registro())
+    assert respuesta.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_login_normaliza_tildes_mayusculas_y_espacios(monkeypatch) -> None:
+    buscar = AsyncMock(
+        return_value=_fila(contrasena_hash=hash_clave("girasol123"))
+    )
+    renovar = AsyncMock(return_value=_fila(contrasena_hash=hash_clave("girasol123")))
+    monkeypatch.setattr(cuentas_router, "buscar_por_usuario", buscar)
+    monkeypatch.setattr(cuentas_router, "renovar_token", renovar)
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={"usuario": "  ANA   GONZALEZ  ", "contrasena": "girasol123"},
+        )
+
+    assert respuesta.status_code == 200
+    buscar.assert_awaited_once()
+    assert buscar.await_args.args[1] == "ana.gonzalez"
+    cuerpo = respuesta.json()
+    assert cuerpo["nombres"] == "Ana María"
+    assert cuerpo["pase"]["plan"] == "mensual"
+
+
+@pytest.mark.asyncio
+async def test_login_contrasena_incorrecta_es_401(monkeypatch) -> None:
+    monkeypatch.setattr(
+        cuentas_router,
+        "buscar_por_usuario",
+        AsyncMock(return_value=_fila(contrasena_hash=hash_clave("otra_clave"))),
+    )
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={"usuario": "ana.gonzalez", "contrasena": "girasol123"},
+        )
+    assert respuesta.status_code == 401
+    assert "contraseña" in respuesta.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_editar_perfil_sincroniza_datos_y_pase(monkeypatch) -> None:
+    actualizar = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "actualizar_perfil", actualizar)
+    payload = {
+        "token": "token-de-sesion-largo",
+        "usuario": "ana.gonzalez",
+        "nombres": "Ana María",
+        "apellidos": "González Pérez",
+        "cedula": "V-12345678",
+        "telefono": "4121234567",
+        "tipo_telefono": "ve",
+        "correo": "ana@ujgh.edu.ve",
+        "pase": {"plan": "anual", "code": "TG-ABCD-EFGH-IJKL"},
+    }
+    async with _cliente() as cliente:
+        respuesta = await cliente.put("/cuentas/perfil", json=payload)
+
+    assert respuesta.status_code == 200
+    kwargs = actualizar.await_args.kwargs
+    assert kwargs["usuario"] == "ana.gonzalez"
+    assert kwargs["conservar_palabra"] is True
+    assert kwargs["palabra_hash"] is None
+    assert kwargs["pase"]["plan"] == "anual"
+
+
+@pytest.mark.asyncio
+async def test_editar_perfil_puede_limpiar_palabra(monkeypatch) -> None:
+    actualizar = AsyncMock(return_value=_fila(palabra_hash=None))
+    monkeypatch.setattr(cuentas_router, "actualizar_perfil", actualizar)
+    payload = {
+        "token": "token-de-sesion-largo",
+        "usuario": "ana.gonzalez",
+        "nombres": "Ana María",
+        "apellidos": "González Pérez",
+        "cedula": "V-12345678",
+        "telefono": "4121234567",
+        "tipo_telefono": "ve",
+        "correo": "ana@ujgh.edu.ve",
+        "limpiar_palabra": True,
+        "pase": {},
+    }
+    async with _cliente() as cliente:
+        respuesta = await cliente.put("/cuentas/perfil", json=payload)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["tiene_palabra"] is False
+    kwargs = actualizar.await_args.kwargs
+    assert kwargs["conservar_palabra"] is False
+    assert kwargs["palabra_hash"] is None
+
+
+@pytest.mark.asyncio
+async def test_editar_perfil_sesion_vencida_es_401(monkeypatch) -> None:
+    monkeypatch.setattr(
+        cuentas_router, "actualizar_perfil", AsyncMock(return_value=None)
+    )
+    payload = {
+        "token": "token-de-sesion-largo",
+        "usuario": "ana.gonzalez",
+        "nombres": "Ana María",
+        "apellidos": "González Pérez",
+        "cedula": "V-12345678",
+        "telefono": "4121234567",
+        "tipo_telefono": "ve",
+        "correo": "ana@ujgh.edu.ve",
+        "pase": {},
+    }
+    async with _cliente() as cliente:
+        respuesta = await cliente.put("/cuentas/perfil", json=payload)
+    assert respuesta.status_code == 401

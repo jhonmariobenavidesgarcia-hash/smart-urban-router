@@ -19,6 +19,7 @@
   var CLAVE_CUENTA = "trazograph_cuenta_v1";
   var CLAVE_PASE = "trazograph_pase";
   var CLAVE_VIAJES = "trazograph_viajes_v1";
+  var U = window.trazographUsuario;
 
   var modal = document.getElementById("modal-cuenta");
   var mensaje = document.getElementById("cuenta-mensaje");
@@ -172,9 +173,19 @@
     return c && typeof c === "object" ? c : {};
   }
 
-  function guardarCuenta(c) {
+  function guardarCuenta(c, sinSincronizar) {
     c.actualizado = new Date().toISOString();
     guardarJSON(CLAVE_CUENTA, c);
+    if (sinSincronizar || !U || !U.sincronizarPerfilRemoto) return;
+    // El guardado local es inmediato; el backend se actualiza en segundo plano.
+    U.sincronizarPerfilRemoto(c, leerJSON(CLAVE_PASE, {})).then(function (resultado) {
+      if (resultado && !resultado.ok && !resultado.omitido) {
+        decir("Cambios guardados en este equipo, pero no se pudo sincronizar: " +
+          resultado.error, true);
+      }
+    }).catch(function () {
+      decir("Cambios guardados en este equipo, pero no se pudo sincronizar.", true);
+    });
   }
 
   function leerPase() {
@@ -528,12 +539,12 @@
     });
   }
 
-  function guardarFotoCedula(datos, nombre) {
+  function guardarFotoCedula(datos, nombre, sinSincronizar) {
     if (typeof datos !== "string" || datos.indexOf("data:image/") !== 0) return false;
     var c = leerCuenta();
     c.cedulaFoto = datos;
     c.cedulaFotoNombre = String(nombre || "foto-cedula");
-    guardarCuenta(c);
+    guardarCuenta(c, sinSincronizar);
     pintarFotoCedula();
     return true;
   }

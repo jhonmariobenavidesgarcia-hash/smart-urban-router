@@ -31,7 +31,17 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from api.routers import asistente, auth, catastro, ia, nodos, rutas, social, trafico
+from api.routers import (
+    asistente,
+    auth,
+    catastro,
+    cuentas,
+    ia,
+    nodos,
+    rutas,
+    social,
+    trafico,
+)
 from api.state import graph_cache
 from config.settings import get_settings
 from database.connection import (
@@ -111,6 +121,7 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(cuentas.router)
 app.include_router(rutas.router)
 app.include_router(trafico.router)
 app.include_router(nodos.router)

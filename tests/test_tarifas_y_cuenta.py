@@ -280,3 +280,20 @@ def test_scripts_de_acceso_no_tienen_fragmentos_corruptos() -> None:
     for nombre in ("login.js", "cuenta.js", "usuario.js", "app.js"):
         js = (ESTATICO / nombre).read_text(encoding="utf-8")
         assert "\n  }~@-" not in js, nombre
+
+
+def test_cuentas_viven_en_el_backend_y_respaldan_el_pase() -> None:
+    """Registro, ingreso y edición deben usar la API centralizada."""
+    login = (ESTATICO / "login.js").read_text(encoding="utf-8")
+    assert "crearRemoto" in login
+    assert "ingresarRemoto" in login
+    assert "sin conexión con el servidor" in login.lower()
+
+    usuario = (ESTATICO / "usuario.js").read_text(encoding="utf-8")
+    for endpoint in ("/cuentas/registro", "/cuentas/login", "/cuentas/perfil"):
+        assert endpoint in usuario
+    assert "trazograph_sesion_remota_v1" in usuario
+    assert 'guardarJSON("trazograph_pase", pase)' in usuario
+
+    cuenta = (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
+    assert "sincronizarPerfilRemoto" in cuenta
