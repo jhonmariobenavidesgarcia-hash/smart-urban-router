@@ -134,7 +134,7 @@
     var v = normalizarCorreo(valor);
     if (!v) return obligatorio ? "Escribe tu correo de verificación." : null;
     if (v.length > 120) return "Correo inválido: máximo 120 caracteres.";
-    if (!RE_CORREO.test(v)) return "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es.";
+    if (!RE_CORREO.test(v)) return "Correo inválido. Usa un correo válido como nombre@dominio.com o usuario@ujgh.edu.ve.";
     return null;
   }
 

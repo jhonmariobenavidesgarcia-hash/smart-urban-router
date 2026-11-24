@@ -107,7 +107,8 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'data-target="registro-telefono" data-prefijo="ve"' in html
     assert 'id="registro-telefono"' in html
     assert 'title="Teléfono venezolano: +58 y 10 dígitos (ej. 412-1234567)."' in html
-    assert 'pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\\-]{0,62}[A-Za-z0-9])?@(gmail\\.com|yahoo\\.com|yahoo\\.es|outlook\\.com|outlook\\.es)"' in html
+    assert r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" in html
+    assert "usuario@ujgh.edu.ve" in html
     login = (ESTATICO / "login.js").read_text(encoding="utf-8")
     assert "trazographUsuario" in login
     assert "iniciarInvitado" in login

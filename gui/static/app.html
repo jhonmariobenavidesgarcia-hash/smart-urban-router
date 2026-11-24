@@ -471,7 +471,7 @@
               </div>
               <input id="cuenta-tipo-telefono" type="hidden" value="ve" />
             </label>
-            <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)" title="Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es" autocomplete="email" placeholder="nombre@gmail.com" /></label>
+            <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" title="Usa un correo válido, por ejemplo nombre@gmail.com o usuario@ujgh.edu.ve." autocomplete="email" placeholder="nombre@gmail.com" /></label>
             <label class="cuenta-archivo">Foto de tu cédula <small>(opcional)</small>
               <input id="cuenta-cedula-foto" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" />
             </label>
@@ -605,7 +605,7 @@
         </div>
         <label class="login-campo">
           <span>Correo de verificación</span>
-          <input id="registro-correo" type="email" autocomplete="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)" title="Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es" placeholder="nombre@gmail.com" required />
+          <input id="registro-correo" type="email" autocomplete="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" title="Usa un correo válido, por ejemplo nombre@gmail.com o usuario@ujgh.edu.ve." placeholder="nombre@gmail.com" required />
         </label>
         <label class="login-campo">
           <span>Palabra para activar planes</span>
