@@ -1961,12 +1961,11 @@ function pintarZonas() {
   const lista = $("zonas-lista");
   lista.innerHTML = estado.zonas.length
     ? estado.zonas.map((z) => `
-        <div class="tarjeta-feed">
+        <div class="tarjeta-feed" data-tipo-riesgo="${escapar(z.tipo_riesgo || "")}">
           <div class="cabecera">
             <span class="tipo">${escapar(z.nombre)}</span>
             <span class="riesgo-badge n${z.nivel_peligro}">${z.nivel_peligro}/5</span>
           </div>
-          <div class="meta">${escapar(z.tipo_riesgo)}</div>
         </div>`).join("")
     : `<p class="pista">No hay zonas de cuidado registradas.</p>`;
 }
