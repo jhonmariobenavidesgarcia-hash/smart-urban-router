@@ -25,8 +25,11 @@ async def _falso_db():
 @pytest.fixture(autouse=True)
 def _inyectar_db(monkeypatch):
     app.dependency_overrides[get_db] = _falso_db
-    # Aisla la bitácora: las pruebas que no la verifican no tocan la BD.
+    # Aísla la BD: las pruebas que no verifican una consulta no la ejecutan.
     monkeypatch.setattr(cuentas_router, "registrar_inicio_sesion", AsyncMock())
+    monkeypatch.setattr(cuentas_router, "buscar_duplicado", AsyncMock(return_value=None))
+    monkeypatch.setattr(cuentas_router, "buscar_por_nombre", AsyncMock(return_value=None))
+    monkeypatch.setattr(cuentas_router, "buscar_por_id", AsyncMock(return_value=None))
     yield
     app.dependency_overrides.clear()
 
@@ -93,6 +96,7 @@ async def test_registro_guarda_hash_y_devuelve_sesion(monkeypatch) -> None:
     assert kwargs["contrasena_hash"].startswith("pbkdf2_sha256$")
     assert "girasol123" not in kwargs["contrasena_hash"]
     assert kwargs["palabra_hash"].startswith("pbkdf2_sha256$")
+    assert kwargs["nombre_completo_norm"] == "ana maria gonzalez perez"
     assert "extra" not in kwargs["pase"]
 
 
@@ -117,6 +121,20 @@ async def test_registro_conflicto_es_409(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_registro_rechaza_cedula_duplicada(monkeypatch) -> None:
+    monkeypatch.setattr(
+        cuentas_router, "buscar_duplicado", AsyncMock(return_value="cedula")
+    )
+    crear = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", crear)
+    async with _cliente() as cliente:
+        respuesta = await cliente.post("/cuentas/registro", json=_registro())
+    assert respuesta.status_code == 409
+    assert "cédula" in respuesta.json()["detail"]
+    crear.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_login_normaliza_tildes_mayusculas_y_espacios(monkeypatch) -> None:
     buscar = AsyncMock(
         return_value=_fila(contrasena_hash=hash_clave("girasol123"))
@@ -137,6 +155,38 @@ async def test_login_normaliza_tildes_mayusculas_y_espacios(monkeypatch) -> None
     cuerpo = respuesta.json()
     assert cuerpo["nombres"] == "Ana María"
     assert cuerpo["pase"]["plan"] == "mensual"
+
+
+@pytest.mark.asyncio
+async def test_login_busca_por_nombre_completo_normalizado(monkeypatch) -> None:
+    """El nombre puede haber cambiado en Mi cuenta o incluir más apellidos."""
+    fila = _fila(
+        usuario="jhon.benavides",
+        nombres="Jhon Marioo",
+        apellidos="Benavides",
+        contrasena_hash=hash_clave("girasol123"),
+    )
+    monkeypatch.setattr(
+        cuentas_router, "buscar_por_usuario", AsyncMock(return_value=None)
+    )
+    por_nombre = AsyncMock(return_value=fila)
+    monkeypatch.setattr(cuentas_router, "buscar_por_nombre", por_nombre)
+    monkeypatch.setattr(cuentas_router, "renovar_token", AsyncMock(return_value=fila))
+
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/login",
+            json={
+                "usuario": "  JHON   MARIO BENAVIDES GARCÍA  ",
+                "contrasena": "girasol123",
+            },
+        )
+
+    assert respuesta.status_code == 200
+    kwargs = por_nombre.await_args.kwargs
+    assert kwargs["norm"] == "jhon mario benavides garcia"
+    renovar = cuentas_router.renovar_token
+    assert renovar.await_args.args[1] == "jhon.benavides"
 
 
 @pytest.mark.asyncio
@@ -246,6 +296,7 @@ async def test_editar_perfil_sincroniza_datos_y_pase(monkeypatch) -> None:
     assert kwargs["usuario"] == "ana.gonzalez"
     assert kwargs["conservar_palabra"] is True
     assert kwargs["palabra_hash"] is None
+    assert kwargs["nombre_completo_norm"] == "ana maria gonzalez perez"
     assert kwargs["pase"]["plan"] == "anual"
 
 
@@ -294,3 +345,23 @@ async def test_editar_perfil_sesion_vencida_es_401(monkeypatch) -> None:
     async with _cliente() as cliente:
         respuesta = await cliente.put("/cuentas/perfil", json=payload)
     assert respuesta.status_code == 401
+
+
+def test_endpoints_publicos_api_auth_existen() -> None:
+    rutas = set(app.openapi()["paths"])
+    for ruta in (
+        "/api/auth/registro",
+        "/api/auth/login",
+        "/api/auth/usuario/{id}",
+    ):
+        assert ruta in rutas
+
+
+@pytest.mark.asyncio
+async def test_alias_registro_api_auth_guarda_en_usuarios(monkeypatch) -> None:
+    crear = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", crear)
+    async with _cliente() as cliente:
+        respuesta = await cliente.post("/api/auth/registro", json=_registro())
+    assert respuesta.status_code == 201
+    assert crear.await_args.kwargs["nombre_completo_norm"] == "ana maria gonzalez perez"

@@ -48,7 +48,9 @@ from database.connection import (
     AsyncSessionLocal,
     cargar_grafo_desde_bd,
     cerrar_conexiones,
+    engine,
 )
+from database.inicializacion import asegurar_tabla_usuarios
 
 logger = logging.getLogger("trazograph.api")
 
@@ -88,6 +90,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _startup_ok = False
     inicio = time.perf_counter()
     try:
+        # La tabla de cuentas se crea sola si falta, sin tocar las existentes.
+        await asegurar_tabla_usuarios(engine)
         grafo_inicial = await cargar_grafo_desde_bd()
         await graph_cache.set(grafo_inicial)
         _startup_ok = True
@@ -122,6 +126,7 @@ app = FastAPI(
 
 app.include_router(auth.router)
 app.include_router(cuentas.router)
+app.include_router(cuentas.auth_router)
 app.include_router(rutas.router)
 app.include_router(trafico.router)
 app.include_router(nodos.router)

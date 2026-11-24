@@ -31,6 +31,14 @@ def normalizar(texto: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", sin_tildes.lower())
 
 
+def normalizar_nombre_completo(*partes: Any) -> str:
+    """Clave de búsqueda: sin tildes, minúsculas y espacios colapsados."""
+    texto = " ".join(str(p or "") for p in partes)
+    descompuesto = unicodedata.normalize("NFKD", texto)
+    sin_tildes = "".join(c for c in descompuesto if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", sin_tildes).strip().lower()[:240]
+
+
 def primer_token(texto: Any) -> str:
     limpio = str(texto if texto is not None else "").strip()
     palabras = limpio.split()

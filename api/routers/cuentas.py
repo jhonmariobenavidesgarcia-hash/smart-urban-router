@@ -26,6 +26,7 @@ from api.validacion_cuentas import (
     derivar_de_login,
     derivar_usuario,
     limpiar_nombre,
+    normalizar_nombre_completo,
     sanitizar_pase,
     validar_cedula,
     validar_correo,
@@ -37,6 +38,9 @@ from api.validacion_cuentas import (
 from database.connection import get_db
 from database.cuentas_repository import (
     actualizar_perfil,
+    buscar_duplicado,
+    buscar_por_id,
+    buscar_por_nombre,
     buscar_por_usuario,
     crear_cuenta,
     renovar_token,
@@ -154,6 +158,22 @@ async def registrar_cuenta(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     usuario = derivar_usuario(datos["nombres"], datos["apellidos"])
+    norm = normalizar_nombre_completo(datos["nombres"], datos["apellidos"])
+    duplicado = await buscar_duplicado(
+        session, cedula=datos["cedula"], nombre_completo_norm=norm
+    )
+    if duplicado == "cedula":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe una cuenta con esa cédula. Entra con tus datos o "
+            "recupera tu cuenta desde Mi cuenta.",
+        )
+    if duplicado == "nombre":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe una cuenta con esos nombres y apellidos. "
+            "Prueba con otros datos o entra con tu contraseña.",
+        )
     token = secrets.token_urlsafe(32)
     fila = await crear_cuenta(
         session,
@@ -161,6 +181,7 @@ async def registrar_cuenta(
         contrasena_hash=hash_clave(datos["contrasena"]),
         nombres=datos["nombres"],
         apellidos=datos["apellidos"],
+        nombre_completo_norm=norm,
         cedula=datos["cedula"],
         telefono=datos["telefono"],
         tipo_telefono=datos["tipo_telefono"],
@@ -193,6 +214,15 @@ async def ingresar_cuenta(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     fila = await buscar_por_usuario(session, usuario)
+    if fila is None:
+        # El usuario se deriva de los nombres originales; si la persona cambió
+        # su nombre en Mi cuenta o escribió apellidos distintos, se localiza
+        # por la clave normalizada guardada en la tabla `usuarios`.
+        norm = normalizar_nombre_completo(payload.usuario)
+        usuario_norm = normalizar_nombre_completo(str(payload.usuario).replace(".", " "))
+        fila = await buscar_por_nombre(
+            session, norm=norm, usuario_norm=usuario_norm
+        )
     ip = _ip_cliente(request)
 
     if fila is None:
@@ -216,7 +246,7 @@ async def ingresar_cuenta(
         )
 
     token = secrets.token_urlsafe(32)
-    fila = await renovar_token(session, usuario, hash_token(token))
+    fila = await renovar_token(session, fila["usuario"], hash_token(token))
     await _bitacora(
         session, usuario=fila["usuario"], cuenta_id=int(fila["id"]), ip=ip, exito=True
     )
@@ -243,6 +273,9 @@ async def editar_perfil(
         token_hash=hash_token(payload.token),
         nombres=datos["nombres"],
         apellidos=datos["apellidos"],
+        nombre_completo_norm=normalizar_nombre_completo(
+            datos["nombres"], datos["apellidos"]
+        ),
         cedula=datos["cedula"],
         telefono=datos["telefono"],
         tipo_telefono=datos["tipo_telefono"],
@@ -259,3 +292,48 @@ async def editar_perfil(
             detail="Tu sesión venció. Entra de nuevo para sincronizar tus cambios.",
         )
     return _respuesta(fila, payload.token)
+
+
+# ---------------------------------------------------------------------------
+# Aliases públicos `/api/auth/*` sobre la MISMA tabla `usuarios`.
+# Se mantienen las rutas `/cuentas/*` para no romper clientes ni pruebas.
+# ---------------------------------------------------------------------------
+auth_router = APIRouter(prefix="/api/auth", tags=["auth-usuarios"])
+
+auth_router.add_api_route(
+    "/registro",
+    registrar_cuenta,
+    methods=["POST"],
+    response_model=CuentaResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+auth_router.add_api_route(
+    "/login",
+    ingresar_cuenta,
+    methods=["POST"],
+    response_model=CuentaResponse,
+)
+
+
+async def actualizar_usuario_por_id(
+    id: int,
+    payload: CuentaActualizarRequest,
+    session: AsyncSession = Depends(get_db),
+) -> CuentaResponse:
+    """PUT /api/auth/usuario/{id}: edición por ID con el token de sesión."""
+    fila = await buscar_por_id(session, id)
+    if fila is None or fila["sesion_token_hash"] != hash_token(payload.token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tu sesión venció. Entra de nuevo para sincronizar tus cambios.",
+        )
+    seguro = payload.model_copy(update={"usuario": fila["usuario"]})
+    return await editar_perfil(seguro, session)
+
+
+auth_router.add_api_route(
+    "/usuario/{id}",
+    actualizar_usuario_por_id,
+    methods=["PUT"],
+    response_model=CuentaResponse,
+)
