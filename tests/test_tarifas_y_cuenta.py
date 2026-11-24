@@ -107,7 +107,7 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'data-target="registro-telefono" data-prefijo="ve"' in html
     assert 'id="registro-telefono"' in html
     assert 'title="Teléfono venezolano: +58 y 10 dígitos (ej. 412-1234567)."' in html
-    assert r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" in html
+    assert r"@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" in html
     assert "usuario@ujgh.edu.ve" in html
     login = (ESTATICO / "login.js").read_text(encoding="utf-8")
     assert "trazographUsuario" in login
@@ -273,3 +273,10 @@ def test_landing_muestra_estado_de_usuario_en_la_barra() -> None:
     landing = (ESTATICO / "landing.js").read_text(encoding="utf-8")
     assert "tieneCuentaGuardada" in landing
     assert "esUsuario" in landing
+
+
+def test_scripts_de_acceso_no_tienen_fragmentos_corruptos() -> None:
+    """Regresion: un reemplazo incompleto dejo `}~@-]...` y rompio el registro."""
+    for nombre in ("login.js", "cuenta.js", "usuario.js", "app.js"):
+        js = (ESTATICO / nombre).read_text(encoding="utf-8")
+        assert "\n  }~@-" not in js, nombre
