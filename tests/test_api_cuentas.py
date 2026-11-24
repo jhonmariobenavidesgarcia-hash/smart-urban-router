@@ -7,6 +7,8 @@ sustituye por mocks para que las pruebas no dependan de PostgreSQL.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -15,7 +17,14 @@ from httpx import ASGITransport, AsyncClient
 import api.routers.cuentas as cuentas_router
 from api.main import app
 from api.seguridad_cuentas import hash_clave
+from api.validacion_cuentas import (
+    DOMINIOS_CORREO_PERMITIDOS,
+    MENSAJE_CORREO_INVALIDO,
+    validar_correo,
+)
 from database.connection import get_db
+
+RAIZ = Path(__file__).resolve().parents[1]
 
 
 async def _falso_db():
@@ -48,7 +57,7 @@ def _fila(**cambios) -> dict:
         "cedula": "V-12345678",
         "telefono": "4121234567",
         "tipo_telefono": "ve",
-        "correo": "ana@ujgh.edu.ve",
+        "correo": "ana.perez@gmail.com",
         "palabra_hash": "hash",
         "cedula_foto": None,
         "cedula_foto_nombre": None,
@@ -69,7 +78,7 @@ def _registro(**cambios) -> dict:
         "cedula": "V-12345678",
         "telefono": "412-1234567",
         "tipo_telefono": "ve",
-        "correo": "ana@ujgh.edu.ve",
+        "correo": "ana.perez@gmail.com",
         "palabra": "girasol",
         "pase": {"plan": "mensual", "code": "TG-ABCD-EFGH-IJKL", "extra": "no"},
     }
@@ -92,7 +101,7 @@ async def test_registro_guarda_hash_y_devuelve_sesion(monkeypatch) -> None:
     assert len(cuerpo["token"]) >= 10
     assert cuerpo["pase"]["plan"] == "mensual"
     kwargs = crear.await_args.kwargs
-    assert kwargs["correo"] == "ana@ujgh.edu.ve"
+    assert kwargs["correo"] == "ana.perez@gmail.com"
     assert kwargs["contrasena_hash"].startswith("pbkdf2_sha256$")
     assert "girasol123" not in kwargs["contrasena_hash"]
     assert kwargs["palabra_hash"].startswith("pbkdf2_sha256$")
@@ -110,6 +119,51 @@ async def test_registro_rechaza_correo_invalido(monkeypatch) -> None:
         )
     assert respuesta.status_code == 422
     crear.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_registro_rechaza_correo_institucional(monkeypatch) -> None:
+    crear = AsyncMock(return_value=_fila())
+    monkeypatch.setattr(cuentas_router, "crear_cuenta", crear)
+    async with _cliente() as cliente:
+        respuesta = await cliente.post(
+            "/cuentas/registro", json=_registro(correo="ana@ujgh.edu.ve")
+        )
+    assert respuesta.status_code == 422
+    assert MENSAJE_CORREO_INVALIDO in respuesta.json()["detail"]
+    crear.assert_not_awaited()
+
+
+def test_dominios_de_correo_coinciden_entre_config_js_y_backend() -> None:
+    config = (RAIZ / "gui" / "static" / "config.js").read_text(encoding="utf-8")
+    lista = config.split("dominios:", 1)[1].split("]", 1)[0]
+    dominios_js = set(re.findall(r'"([^"]+)"', lista))
+    assert dominios_js == DOMINIOS_CORREO_PERMITIDOS
+    assert "institucional" not in MENSAJE_CORREO_INVALIDO.lower()
+
+
+@pytest.mark.parametrize(
+    "correo",
+    [
+        "ana@gmail.com",
+        "ana@yahoo.com",
+        "ana@yahoo.es",
+        "ana@outlook.com",
+        "ana@outlook.es",
+    ],
+)
+def test_validar_correo_acepta_los_cinco_dominios(correo: str) -> None:
+    assert validar_correo(correo) == correo
+
+
+@pytest.mark.parametrize(
+    "correo",
+    ["ana@ujgh.edu.ve", "ana@hotmail.com", "ana@yahoo.com.mx", "ana@gmail.es"],
+)
+def test_validar_correo_rechaza_otros_dominios(correo: str) -> None:
+    with pytest.raises(ValueError) as info:
+        validar_correo(correo)
+    assert str(info.value) == MENSAJE_CORREO_INVALIDO
 
 
 @pytest.mark.asyncio
@@ -285,7 +339,7 @@ async def test_editar_perfil_sincroniza_datos_y_pase(monkeypatch) -> None:
         "cedula": "V-12345678",
         "telefono": "4121234567",
         "tipo_telefono": "ve",
-        "correo": "ana@ujgh.edu.ve",
+        "correo": "ana.perez@gmail.com",
         "pase": {"plan": "anual", "code": "TG-ABCD-EFGH-IJKL"},
     }
     async with _cliente() as cliente:
@@ -312,7 +366,7 @@ async def test_editar_perfil_puede_limpiar_palabra(monkeypatch) -> None:
         "cedula": "V-12345678",
         "telefono": "4121234567",
         "tipo_telefono": "ve",
-        "correo": "ana@ujgh.edu.ve",
+        "correo": "ana.perez@gmail.com",
         "limpiar_palabra": True,
         "pase": {},
     }
@@ -339,7 +393,7 @@ async def test_editar_perfil_sesion_vencida_es_401(monkeypatch) -> None:
         "cedula": "V-12345678",
         "telefono": "4121234567",
         "tipo_telefono": "ve",
-        "correo": "ana@ujgh.edu.ve",
+        "correo": "ana.perez@gmail.com",
         "pase": {},
     }
     async with _cliente() as cliente:

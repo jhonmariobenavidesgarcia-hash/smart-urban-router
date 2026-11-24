@@ -45,6 +45,15 @@
   var RE_TELEFONO_VE = /^(?:412|414|424|416|426|2\d\d)\d{7}$/;
   var RE_TELEFONO_EXT = /^\+\d{8,15}$/;
   var RE_CORREO = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/i;
+  var CORREO = window.TRAZAGRAPH_CORREO || {
+    dominios: ["gmail.com", "yahoo.com", "yahoo.es", "outlook.com", "outlook.es"],
+    mensaje: "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com o @outlook.es.",
+    permitido: function (valor) {
+      var v = String(valor == null ? "" : valor).toLowerCase();
+      var arroba = v.lastIndexOf("@");
+      return arroba > 0 && this.dominios.indexOf(v.slice(arroba + 1)) !== -1;
+    },
+  };
 
   function digitos(texto) { return String(texto == null ? "" : texto).replace(/\D/g, ""); }
 
@@ -126,7 +135,7 @@
     var v = normalizarCorreo(valor);
     if (!v) return obligatorio ? "Escribe tu correo de verificación." : null;
     if (v.length > 120) return "Correo inválido: máximo 120 caracteres.";
-    if (!RE_CORREO.test(v)) return "Correo inválido. Usa un correo válido como nombre@dominio.com o usuario@ujgh.edu.ve.";
+    if (!RE_CORREO.test(v) || !CORREO.permitido(v)) return CORREO.mensaje;
     return null;
   }
 

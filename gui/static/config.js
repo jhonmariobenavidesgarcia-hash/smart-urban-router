@@ -51,6 +51,21 @@
     return T.planes[0] || null;
   };
 
+  // Dominios de correo ACEPTADOS por el frontend y por el backend.
+  // Esta es la única fuente de verdad en la GUI: usuario.js, cuenta.js y
+  // login.js la usan; api/validacion_cuentas.py replica exactamente la lista.
+  window.TRAZAGRAPH_CORREO = {
+    dominios: ["gmail.com", "yahoo.com", "yahoo.es", "outlook.com", "outlook.es"],
+    mensaje: "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, " +
+      "@outlook.com o @outlook.es.",
+    permitido: function (valor) {
+      var v = String(valor == null ? "" : valor).toLowerCase();
+      var arroba = v.lastIndexOf("@");
+      if (arroba < 1) return false;
+      return this.dominios.indexOf(v.slice(arroba + 1)) !== -1;
+    },
+  };
+
   if (window.TRAZAGRAPH_API_BASE) return;
 
   var h = location.hostname;

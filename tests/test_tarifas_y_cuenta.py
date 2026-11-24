@@ -107,8 +107,8 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert 'data-target="registro-telefono" data-prefijo="ve"' in html
     assert 'id="registro-telefono"' in html
     assert 'title="Teléfono venezolano: +58 y 10 dígitos (ej. 412-1234567)."' in html
-    assert r"@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}" in html
-    assert "usuario@ujgh.edu.ve" in html
+    assert "gmail\\.com|yahoo\\.com|yahoo\\.es|outlook\\.com|outlook\\.es" in html
+    assert "Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com o @outlook.es." in html
     login = (ESTATICO / "login.js").read_text(encoding="utf-8")
     assert "trazographUsuario" in login
     assert "iniciarInvitado" in login
@@ -127,6 +127,19 @@ def test_login_permite_crear_usuario_y_entrar_como_invitado() -> None:
     assert "cedulaPrefijo" in login
     assert "cuenta-cedula-prefijo" in (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
     assert "registro-cedula-prefijo" in html
+
+
+def test_api_base_de_produccion_apunta_al_backend_de_render() -> None:
+    config = (ESTATICO / "config.js").read_text(encoding="utf-8")
+    assert '"https://trazograph-api.onrender.com"' in config
+    assert 'window.TRAZAGRAPH_API_BASE = esLocal' in config
+    for nombre in ("login.js", "usuario.js"):
+        js = (ESTATICO / nombre).read_text(encoding="utf-8")
+        assert "TRAZAGRAPH_API_BASE" in js
+    # cuenta.js no construye URLs: delega en usuario.js ( una sola base ).
+    cuenta = (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
+    assert "sincronizarPerfilRemoto" in cuenta
+    assert '"/cuentas/' not in cuenta
 
 
 def test_mira_central_ubica_zona_y_parada_sin_gps() -> None:

@@ -23,6 +23,17 @@ _RE_CORREO = re.compile(
 )
 _CORREO_PERMITIDO = set("abcdefghijklmnopqrstuvwxyz0123456789.!#$%&'*+/=?^_`{|}~@-")
 
+# Debe coincidir EXACTAMENTE con window.TRAZAGRAPH_CORREO.dominios en
+# gui/static/config.js. No se acepta "correo institucional": la GUI y la API
+# usan la misma lista de dominios.
+DOMINIOS_CORREO_PERMITIDOS = frozenset(
+    {"gmail.com", "yahoo.com", "yahoo.es", "outlook.com", "outlook.es"}
+)
+MENSAJE_CORREO_INVALIDO = (
+    "Correo inválido. Usa @gmail.com, @yahoo.com, @yahoo.es, "
+    "@outlook.com o @outlook.es."
+)
+
 
 def normalizar(texto: Any) -> str:
     """Igual que usuario.js: sin tildes, minúsculas y solo letras/dígitos."""
@@ -125,10 +136,9 @@ def validar_correo(valor: Any) -> str:
     if len(correo) > 120:
         raise ValueError("Correo inválido: máximo 120 caracteres.")
     if not _RE_CORREO.fullmatch(correo):
-        raise ValueError(
-            "Correo inválido. Usa un correo válido como nombre@dominio.com "
-            "o usuario@ujgh.edu.ve."
-        )
+        raise ValueError(MENSAJE_CORREO_INVALIDO)
+    if correo.rpartition("@")[2] not in DOMINIOS_CORREO_PERMITIDOS:
+        raise ValueError(MENSAJE_CORREO_INVALIDO)
     return correo
 
 

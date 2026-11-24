@@ -369,6 +369,9 @@
     if (!U) { mostrarError("Falta el módulo de usuario."); return; }
     function valor(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
     function clave(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+    // Mismo validador que usa cuenta.js y usuario.js: dominios exactos.
+    var errorCorreo = U.validarCorreo ? U.validarCorreo(valor("registro-correo"), true) : null;
+    if (errorCorreo) { mostrarError(errorCorreo); return; }
     if (botonCrear) { botonCrear.disabled = true; botonCrear.textContent = "Creando…"; }
 
     // La foto se procesa antes de enviar el registro para que la BD y el
