@@ -5356,7 +5356,7 @@ function agregarMensajeChat(texto, quien, opciones) {
     div.append(avatar, cuerpo);
   }
   cont.appendChild(div);
-  cont.scrollTop = cont.scrollHeight;
+  requestAnimationFrame(function(){ cont.scrollTo({ top: cont.scrollHeight, behavior: "smooth" }); });
   return div;
 }
 function mostrarTypingChat() {
@@ -5367,7 +5367,7 @@ function mostrarTypingChat() {
   div.className = "chat-burbuja bot typing";
   div.innerHTML = `<img class="chat-burbuja-avatar" src="${AVATAR_ASISTENTE}" alt=""><span class="typing-dots"><span>.</span><span>.</span><span>.</span> Calculando...</span>`;
   cont.appendChild(div);
-  cont.scrollTop = cont.scrollHeight;
+  requestAnimationFrame(function(){ cont.scrollTo({ top: cont.scrollHeight, behavior: "smooth" }); });
 }
 function quitarTypingChat() { const t = $("chat-typing"); if (t) t.remove(); }
 async function decirPasoChat(texto, token, ms) {

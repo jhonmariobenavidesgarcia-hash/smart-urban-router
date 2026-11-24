@@ -624,13 +624,14 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 .chat {
   position: absolute; left: 12px; right: 12px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  z-index: 880; max-height: 74vh;
+  z-index: 880; height: min(74vh, 640px); max-height: calc(100dvh - var(--top) - 24px);
   background: var(--glass-fuerte); border: 1px solid var(--glass-borde);
   border-radius: 20px; box-shadow: var(--sombra);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   display: flex; flex-direction: column; overflow: hidden;
 }
 .chat-cabecera {
+  flex: 0 0 auto;
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 14px; border-bottom: 1px solid var(--borde); background: color-mix(in srgb, var(--tarjeta-2) 70%, transparent);
 }
@@ -644,8 +645,8 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 .chat-avatar { width: 30px; height: 30px; }
 .chat-burbuja-avatar { width: 24px; height: 24px; margin-top: 1px; }
 .chat-mensajes {
-  padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
-  flex: 1; min-height: 140px;
+  padding: 12px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px;
+  flex: 1 1 auto; min-height: 0;
 }
 .chat-burbuja {
   padding: 9px 12px; border-radius: 14px; font-size: .84rem; line-height: 1.45;
@@ -660,13 +661,14 @@ textarea.entrada { resize: vertical; font-family: inherit; }
 .typing-dots span { animation: blink 1s infinite; opacity:.2; }
 .typing-dots span:nth-child(2){animation-delay:.2s} .typing-dots span:nth-child(3){animation-delay:.4s}
 @keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
-.chat-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+.chat-sugerencias { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; max-height: 28vh; overflow-y: auto; }
 .chip-sugerencia {
   border: 1px solid var(--azul); background: transparent; color: var(--azul-texto);
   border-radius: 999px; padding: 5px 10px; font-size: .74rem; cursor: pointer;
 }
-.chat-form { display: flex; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--borde); }
-.chat-form .entrada { flex: 1; }
+.chat-form { flex: 0 0 auto; display: flex; gap: 8px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--borde); background: color-mix(in srgb, var(--tarjeta) 94%, transparent); }
+.chat-form .entrada { flex: 1; min-width: 0; }
+.chat-voz-estado { flex: 0 0 auto; padding: 0 12px 10px; font-size: .76rem; color: var(--texto-suave); }
 
 /* ========================= Ajustes Leaflet ========================== */
 .leaflet-popup-content { font-size: .85rem; }
