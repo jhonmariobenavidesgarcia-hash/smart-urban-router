@@ -469,31 +469,59 @@
   }
 
   // -------------------------------------------------- foto opcional de cédula
-  /** Reduce la foto en el navegador antes de guardarla en localStorage. */
+  /** Valida y reduce la foto de cédula en navegador antes de guardarla localmente. */
+  function validarArchivoFotoCedula(file) {
+    if (!file) return { ok: false, error: "No se seleccionó ningún archivo." };
+    var nombre = String(file.name || "");
+    var ext = (nombre.split(".").pop() || "").toLowerCase();
+    var permitidas = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+    var mime = String(file.type || "").toLowerCase();
+    var maxBytes = 5 * 1024 * 1024;
+    if (!Object.prototype.hasOwnProperty.call(permitidas, ext)) {
+      return { ok: false, error: "Formato no permitido. Usa JPG, PNG o WEBP." };
+    }
+    if (mime && mime !== permitidas[ext]) {
+      return { ok: false, error: "El tipo del archivo no coincide con la extensión permitida." };
+    }
+    if (!/^image\/(jpeg|png|webp)$/.test(mime || permitidas[ext])) {
+      return { ok: false, error: "Solo se permiten imágenes reales JPG, PNG o WEBP." };
+    }
+    if (!file.size || file.size > maxBytes) {
+      return { ok: false, error: "La imagen supera el tamaño máximo de 5 MB." };
+    }
+    return { ok: true, mime: permitidas[ext] };
+  }
+
   function prepararFotoCedula(file) {
     return new Promise(function (resolve, reject) {
       if (!file) { resolve(null); return; }
-      if (!/^image\//.test(file.type)) {
-        reject(new Error("Selecciona una imagen (JPG, PNG o foto de la cédula)."));
-        return;
-      }
+      var validacion = validarArchivoFotoCedula(file);
+      if (!validacion.ok) { reject(new Error(validacion.error)); return; }
       var lector = new FileReader();
       lector.onerror = function () { reject(new Error("No pudimos leer la imagen.")); };
       lector.onload = function () {
         var img = new Image();
-        img.onerror = function () { reject(new Error("No pudimos abrir la imagen.")); };
+        img.onerror = function () { reject(new Error("El archivo no es una imagen válida.")); };
         img.onload = function () {
-          var max = 1000;
-          var escala = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+          var ancho = img.naturalWidth || img.width;
+          var alto = img.naturalHeight || img.height;
+          if (!ancho || !alto) { reject(new Error("No pudimos validar la imagen.")); return; }
+          var max = 900;
+          if (ancho > max || alto > max) {
+            var ratio = Math.min(max / ancho, max / alto);
+            ancho = Math.round(ancho * ratio);
+            alto = Math.round(alto * ratio);
+          }
           var canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round((img.width || 1) * escala));
-          canvas.height = Math.max(1, Math.round((img.height || 1) * escala));
-          var ctx = canvas.getContext && canvas.getContext("2d");
-          if (!ctx) { resolve(lector.result); return; }
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.width = ancho; canvas.height = alto;
+          canvas.getContext("2d").drawImage(img, 0, 0, ancho, alto);
           var datos;
           try { datos = canvas.toDataURL("image/jpeg", 0.72); }
-          catch (e) { datos =lector.result; }
+          catch (e) { reject(new Error("No pudimos procesar la imagen de forma segura.")); return; }
+          if (typeof datos !== "string" || datos.indexOf("data:image/jpeg") !== 0) {
+            reject(new Error("La imagen no tiene un formato válido."));
+            return;
+          }
           resolve(datos);
         };
         img.src = lector.result;
@@ -972,6 +1000,7 @@
           decir("Foto de cédula adjuntada. Puedes quitarla cuando quieras.");
         }
       }).catch(function (e) {
+        inputFoto.value = "";
         decir(e && e.message ? e.message : "No se pudo adjuntar la foto.", true);
       });
       inputFoto.value = "";

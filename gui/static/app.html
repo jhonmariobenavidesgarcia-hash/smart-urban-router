@@ -473,7 +473,7 @@
             </label>
             <label>Correo de verificación<input id="cuenta-correo" class="entrada" type="email" maxlength="120" pattern="[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@(gmail\.com|yahoo\.com|yahoo\.es|outlook\.com|outlook\.es)" title="Usa @gmail.com, @yahoo.com, @yahoo.es, @outlook.com u @outlook.es" autocomplete="email" placeholder="nombre@gmail.com" /></label>
             <label class="cuenta-archivo">Foto de tu cédula <small>(opcional)</small>
-              <input id="cuenta-cedula-foto" type="file" accept="image/*" capture="environment" />
+              <input id="cuenta-cedula-foto" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" />
             </label>
             <div id="foto-cedula-vista" class="foto-cedula-vista"></div>
             <button class="btn primario" type="submit">Guardar datos</button>
@@ -590,7 +590,7 @@
         </div>
         <label class="login-campo">
           <span>Foto de la cédula <small>(opcional)</small></span>
-          <input id="registro-cedula-foto" type="file" accept="image/*" capture="environment" />
+          <input id="registro-cedula-foto" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" />
         </label>
         <div class="login-campo">
           <span>Teléfono</span>

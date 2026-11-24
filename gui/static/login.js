@@ -362,8 +362,9 @@
       try {
         var datos = await C.prepararFotoCedula(archivo);
         C.guardarFotoCedula(datos, archivo.name);
-      } catch (_) {
-        mostrarAviso("Cuenta creada. Puedes adjuntar la foto de la cédula en 👤 Mi cuenta.");
+      } catch (e) {
+        if (inputFoto) inputFoto.value = "";
+        mostrarAviso((e && e.message ? e.message + " " : "") + "Cuenta creada. Puedes adjuntar la foto de la cédula en ?? Mi cuenta.");
       }
     }
     cargarApp();
