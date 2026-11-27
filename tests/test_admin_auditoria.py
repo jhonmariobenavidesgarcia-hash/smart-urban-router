@@ -346,8 +346,8 @@ def test_mensajes_de_acceso_no_contradigan_la_casilla() -> None:
 
     for texto in (admin, detalle, docs):
         assert "no aparece en el menú de los usuarios" not in texto
-    assert "casilla «Administrador»" in admin
-    assert "casilla «Administrador»" in detalle
+    assert "«Administrador» en la casilla de la app" in admin
+    assert "«Administrador» en la casilla de la app" in detalle
     assert "solo visible para la cuenta administradora" not in docs
     assert "se pone sola en" in docs
 
