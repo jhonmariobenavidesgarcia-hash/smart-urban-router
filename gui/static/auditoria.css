@@ -1,0 +1,124 @@
+/* gui/static/auditoria.css — estilos aislados de la vista detallada. */
+:root {
+  --au-fondo: #0e1520;
+  --au-tarjeta: #17212f;
+  --au-borde: #2b3a4d;
+  --au-texto: #e8eef6;
+  --au-suave: #9fb0c3;
+  --au-acento: #35d0a5;
+  --au-peligro: #ff8a8a;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --au-fondo: #f3f6fa;
+    --au-tarjeta: #ffffff;
+    --au-borde: #d6dee8;
+    --au-texto: #17212f;
+    --au-suave: #5a6b7e;
+    --au-acento: #0a8f6b;
+    --au-peligro: #b3261e;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--au-fondo);
+  color: var(--au-texto);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.oculto { display: none !important; }
+.au-wrap { max-width: 1240px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.au-top {
+  display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+  justify-content: space-between; margin-bottom: 1.5rem;
+}
+.au-marca { margin: 0; color: var(--au-acento); font-size: .72rem; letter-spacing: .14em; font-weight: 700; }
+.au-top h1 { margin: .2rem 0; font-size: 1.6rem; }
+.au-bajada { margin: 0; color: var(--au-suave); max-width: 70ch; }
+.au-enlaces { display: flex; gap: .5rem; flex-wrap: wrap; }
+.au-enlace, .au-boton {
+  border: 1px solid var(--au-borde); background: var(--au-tarjeta); color: var(--au-texto);
+  border-radius: 8px; padding: .55rem .9rem; text-decoration: none; cursor: pointer;
+  font: inherit; font-size: .9rem;
+}
+.au-enlace:hover, .au-boton:hover { border-color: var(--au-acento); }
+.au-boton-salir:hover { border-color: var(--au-peligro); color: var(--au-peligro); }
+.au-tarjeta {
+  background: var(--au-tarjeta); border: 1px solid var(--au-borde);
+  border-radius: 14px; padding: 1.2rem; margin-bottom: 1.1rem;
+}
+.au-tarjeta h2 { margin: 0 0 .8rem; font-size: 1.05rem; }
+.au-nota { color: var(--au-suave); font-size: .85rem; margin: .5rem 0; }
+.au-formulario { display: grid; gap: .8rem; max-width: 340px; }
+.au-formulario label { display: grid; gap: .3rem; color: var(--au-suave); font-size: .85rem; }
+.au-formulario input {
+  background: var(--au-fondo); color: var(--au-texto); border: 1px solid var(--au-borde);
+  border-radius: 8px; padding: .65rem .75rem; font: inherit;
+}
+.au-formulario button {
+  background: var(--au-acento); color: #04150f; border: 0; border-radius: 8px;
+  padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer;
+}
+.au-error { color: var(--au-peligro); min-height: 1.2rem; font-size: .9rem; }
+.au-barra { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.au-identidad { margin: 0; font-weight: 700; }
+.au-acciones { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.au-actualizado { color: var(--au-suave); font-size: .8rem; }
+.au-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; margin-bottom: 1.1rem; }
+.au-metrica {
+  background: var(--au-tarjeta); border: 1px solid var(--au-borde); border-radius: 14px;
+  padding: 1rem; display: grid; gap: .3rem;
+}
+.au-metrica span { color: var(--au-suave); font-size: .82rem; }
+.au-metrica strong { font-size: 1.8rem; color: var(--au-acento); }
+.au-pestanas { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 1px solid var(--au-borde); margin-bottom: 1rem; }
+.au-pestana {
+  border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--au-suave);
+  border-radius: 8px 8px 0 0; padding: .6rem .9rem; font: inherit; font-size: .9rem; cursor: pointer;
+}
+.au-pestana b {
+  display: inline-block; margin-left: .35rem; background: var(--au-borde); color: var(--au-texto);
+  border-radius: 999px; padding: 0 .45rem; font-size: .75rem;
+}
+.au-pestana.activo { color: var(--au-texto); border-color: var(--au-borde); background: var(--au-tarjeta); }
+.au-pestana.activo b { background: var(--au-acento); color: #04150f; }
+.au-seccion { background: var(--au-tarjeta); border: 1px solid var(--au-borde); border-radius: 0 14px 14px 14px; padding: 1.1rem; }
+.au-filtros { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-bottom: .9rem; }
+.au-filtros input, .au-filtros select {
+  background: var(--au-fondo); color: var(--au-texto); border: 1px solid var(--au-borde);
+  border-radius: 8px; padding: .5rem .6rem; font: inherit; font-size: .88rem;
+}
+.au-filtros input[type="search"] { flex: 1 1 260px; }
+.au-filtros label { color: var(--au-suave); font-size: .82rem; display: flex; gap: .35rem; align-items: center; }
+.au-tabla-wrap { overflow-x: auto; }
+.au-tabla { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.au-tabla th, .au-tabla td { text-align: left; padding: .55rem .45rem; border-bottom: 1px solid var(--au-borde); }
+.au-tabla th { color: var(--au-suave); font-weight: 600; white-space: nowrap; }
+.au-tabla tbody tr { cursor: pointer; }
+.au-tabla tbody tr:hover { background: var(--au-borde); }
+.au-tabla tbody tr.sin-datos { cursor: default; }
+.au-tabla td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-etiqueta { border-radius: 999px; padding: .1rem .55rem; font-size: .75rem; background: var(--au-borde); white-space: nowrap; }
+.au-etiqueta-bien { color: #04150f; background: var(--au-acento); }
+.au-etiqueta-mal { color: #250604; background: var(--au-peligro); }
+.au-paginacion { display: flex; gap: .7rem; align-items: center; justify-content: flex-end; margin-top: .9rem; }
+.au-pagina { color: var(--au-suave); font-size: .85rem; min-width: 9rem; text-align: center; }
+.au-modal {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 1rem; background: rgba(4, 10, 18, .72);
+}
+.au-modal-tarjeta {
+  background: var(--au-tarjeta); border: 1px solid var(--au-borde); border-radius: 14px;
+  padding: 1.2rem; width: min(760px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+}
+.au-modal-barra { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: space-between; align-items: center; }
+.au-modal-barra h2 { margin: 0; font-size: 1.05rem; }
+.au-modal-barra div { display: flex; gap: .4rem; }
+.au-modal pre {
+  background: var(--au-fondo); border: 1px solid var(--au-borde); border-radius: 10px;
+  padding: .9rem; overflow: auto; font-size: .82rem; margin: .4rem 0 0; max-height: 60vh;
+}
+@media (max-width: 600px) {
+  .au-wrap { padding: 1rem .7rem 2rem; }
+  .au-top h1 { font-size: 1.3rem; }
+}

@@ -584,6 +584,15 @@ class AdminAuditoriaResponse(BaseModel):
     entradas: List[dict] = Field(default_factory=list)
 
 
+class AdminDetalleResponse(BaseModel):
+    """Volcado completo (sin secretos) para la vista detallada de auditoría."""
+    generado_en: str
+    totales: dict = Field(default_factory=dict)
+    cuentas: List[dict] = Field(default_factory=list)
+    eventos: List[dict] = Field(default_factory=list)
+    ingresos: List[dict] = Field(default_factory=list)
+
+
 class CuentaResponse(BaseModel):
     token: str
     usuario: str

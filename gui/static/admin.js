@@ -240,6 +240,11 @@
   $("admin-form").addEventListener("submit", entrar);
   $("admin-actualizar").addEventListener("click", cargar);
   $("admin-salir").addEventListener("click", salir);
+  // Sin "noopener": auditoria.js toma el token de esta pestaña y luego
+  // desvincula window.opener, así no hace falta volver a iniciar sesión.
+  $("admin-detalle").addEventListener("click", function () {
+    window.open("auditoria.html", "_blank");
+  });
 
   if (tokenActual()) cargar();
   else mostrarAcceso();

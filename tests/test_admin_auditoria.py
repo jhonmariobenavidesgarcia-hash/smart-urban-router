@@ -215,6 +215,91 @@ def test_panel_admin_es_independiente_y_no_se_indexa() -> None:
     assert 'id="btn-admin" class="menu-item oculto"' in app
 
 
+@pytest.mark.asyncio
+async def test_detalle_requiere_token_de_administrador(monkeypatch) -> None:
+    monkeypatch.setattr(
+        cuentas_router,
+        "buscar_por_token_hash",
+        AsyncMock(return_value=_fila("usuario")),
+    )
+    async with _cliente() as cliente:
+        respuesta = await cliente.get(
+            "/cuentas/admin/auditoria/detalle",
+            headers={"Authorization": "Bearer " + TOKEN},
+        )
+    assert respuesta.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_detalle_entrega_todo_y_nunca_secretos(monkeypatch) -> None:
+    volcado = {
+        "generado_en": "2026-11-27T15:00:00+00:00",
+        "totales": {
+            "cuentas": 1, "eventos": 2, "ingresos": 2, "exitos": 1, "fallos": 1,
+        },
+        "cuentas": [{"id": 8, "usuario": "admin.trazograph", "rol": "administrador"}],
+        "eventos": [
+            {"id": 1, "evento": "ruta", "detalle": {"origen": 1, "destino": 2}}
+        ],
+        "ingresos": [{"id": 3, "usuario": "admin.trazograph", "exito": True}],
+    }
+    monkeypatch.setattr(
+        cuentas_router, "buscar_por_token_hash", AsyncMock(return_value=_fila())
+    )
+    monkeypatch.setattr(
+        cuentas_router, "detalle_auditoria", AsyncMock(return_value=volcado)
+    )
+    async with _cliente() as cliente:
+        respuesta = await cliente.get(
+            "/cuentas/admin/auditoria/detalle",
+            headers={"Authorization": "Bearer " + TOKEN},
+        )
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert set(("cuentas", "eventos", "ingresos", "totales")) <= set(cuerpo)
+    texto = respuesta.text.lower()
+    for secreto in ("password_hash", "palabra_hash", "sesion_token_hash"):
+        assert secreto not in texto
+
+
+def test_vista_detallada_tiene_filtros_y_acceso_de_un_clic() -> None:
+    html = (RAIZ / "gui" / "static" / "auditoria.html").read_text(encoding="utf-8")
+    js = (RAIZ / "gui" / "static" / "auditoria.js").read_text(encoding="utf-8")
+    app = (RAIZ / "gui" / "static" / "app.html").read_text(encoding="utf-8")
+    admin = (RAIZ / "gui" / "static" / "admin.html").read_text(encoding="utf-8")
+    login = (RAIZ / "gui" / "static" / "login.js").read_text(encoding="utf-8")
+    usuario = (RAIZ / "gui" / "static" / "usuario.js").read_text(encoding="utf-8")
+
+    assert 'name="robots" content="noindex,nofollow,noarchive"' in html
+    assert 'id="au-form"' in html and 'id="au-panel"' in html
+    assert 'id="au-modal"' in html and 'data-tabla="eventos"' in html
+    for filtro in ("au-e-buscar", "au-e-evento", "au-i-resultado", "au-i-motivo", "au-c-rol"):
+        assert 'id="' + filtro + '"' in html
+    assert "auditoria.js?v=" in html
+    assert "auditoria.css?v=" in html
+    assert "/cuentas/admin/auditoria/detalle" in js
+    assert 'rol: "administrador"' in js
+    assert "keepalive: true" in js
+    assert "JSON.stringify(fila, null, 2)" in js
+    assert "login.js" not in html and "app.js" not in html
+
+    assert 'id="btn-auditoria" class="menu-item oculto"' in app
+    assert 'id="admin-detalle"' in admin
+    assert 'window.open("auditoria.html", "_blank")' in login
+    assert 'getElementById("btn-auditoria")' in usuario
+
+
+def test_repositorio_de_detalle_no_devuelve_secretos() -> None:
+    codigo = (RAIZ / "database" / "cuentas_repository.py").read_text(encoding="utf-8")
+    bloque = codigo.split("async def detalle_auditoria(")[1].split(
+        "async def actualizar_perfil("
+    )[0]
+    for secreto in ("password_hash", "palabra_hash", "sesion_token_hash"):
+        assert secreto not in bloque
+    # La foto solo se consume como bandero booleano, nunca se devuelve.
+    assert '"tiene_foto": bool(f["tiene_foto"])' in bloque
+
+
 def test_rutas_atribuyen_uso_solo_con_token(monkeypatch) -> None:
     codigo = (RAIZ / "api" / "routers" / "rutas.py").read_text(encoding="utf-8")
     assert "buscar_por_token_hash" in codigo

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrazoGraph · Auditoría detallada</title>
+  <link rel="stylesheet" href="auditoria.css?v=20261127c">
+</head>
+<body>
+  <main class="au-wrap">
+    <header class="au-top">
+      <div>
+        <p class="au-marca">TRAZOGRAPH · USO INTERNO</p>
+        <h1>Auditoría detallada</h1>
+        <p class="au-bajada">Todos los eventos, ingresos y cuentas. Busca, filtra y abre cualquier fila para ver el registro completo.</p>
+      </div>
+      <div class="au-enlaces">
+        <a class="au-enlace" href="admin.html">Panel resumen</a>
+        <a class="au-enlace" href="app.html">Volver a la app</a>
+      </div>
+    </header>
+
+    <section id="au-acceso" class="au-tarjeta">
+      <h2>Acceso de administrador</h2>
+      <p class="au-nota">Esta página no aparece en el menú de los usuarios. Se entra con la cuenta administradora, no con el acceso de demostración.</p>
+      <form id="au-form" class="au-formulario">
+        <label>Usuario
+          <input id="au-usuario" name="usuario" type="text" autocomplete="username" required placeholder="admin.trazograph">
+        </label>
+        <label>Contraseña
+          <input id="au-contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="au-entrar" type="submit">Entrar a la auditoría</button>
+      </form>
+      <p id="au-error" class="au-error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <section id="au-panel" class="oculto">
+      <div class="au-barra">
+        <p id="au-identidad" class="au-identidad">Sesión de administrador</p>
+        <div class="au-acciones">
+          <span id="au-actualizado" class="au-actualizado"></span>
+          <button id="au-actualizar" type="button" class="au-boton">Actualizar</button>
+          <button id="au-salir" type="button" class="au-boton au-boton-salir">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <div class="au-tarjetas">
+        <article class="au-metrica"><span>Cuentas</span><strong id="au-m-cuentas">—</strong></article>
+        <article class="au-metrica"><span>Eventos registrados</span><strong id="au-m-eventos">—</strong></article>
+        <article class="au-metrica"><span>Ingresos</span><strong id="au-m-ingresos">—</strong></article>
+        <article class="au-metrica"><span>Ingresos correctos</span><strong id="au-m-exitos">—</strong></article>
+        <article class="au-metrica"><span>Intentos fallidos</span><strong id="au-m-fallos">—</strong></article>
+      </div>
+
+      <nav class="au-pestanas" role="tablist" aria-label="Secciones de auditoría">
+        <button type="button" class="au-pestana activo" role="tab" aria-selected="true" aria-controls="au-seccion-eventos" data-tabla="eventos">Eventos <b id="au-n-eventos">0</b></button>
+        <button type="button" class="au-pestana" role="tab" aria-selected="false" aria-controls="au-seccion-ingresos" data-tabla="ingresos">Ingresos y fallos <b id="au-n-ingresos">0</b></button>
+        <button type="button" class="au-pestana" role="tab" aria-selected="false" aria-controls="au-seccion-cuentas" data-tabla="cuentas">Cuentas <b id="au-n-cuentas">0</b></button>
+      </nav>
+
+      <section id="au-seccion-eventos" class="au-seccion" role="tabpanel">
+        <div class="au-filtros">
+          <input id="au-e-buscar" type="search" placeholder="Buscar cuenta, evento, IP o detalle…" aria-label="Buscar eventos">
+          <select id="au-e-evento" aria-label="Filtrar por evento"><option value="">Todos los eventos</option></select>
+          <label>Desde <input id="au-e-desde" type="date" aria-label="Desde"></label>
+          <label>Hasta <input id="au-e-hasta" type="date" aria-label="Hasta"></label>
+          <button type="button" class="au-boton" data-limpiar="eventos">Limpiar</button>
+        </div>
+        <div class="au-tabla-wrap">
+          <table class="au-tabla">
+            <thead><tr><th>Cuándo</th><th>Cuenta</th><th>Evento</th><th>Detalle</th><th>IP</th></tr></thead>
+            <tbody id="au-e-tbody"><tr><td colspan="5">Sin eventos registrados.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="au-paginacion">
+          <button type="button" class="au-boton" data-pagina="eventos" data-paso="-1">Anterior</button>
+          <span id="au-e-info" class="au-pagina"></span>
+          <button type="button" class="au-boton" data-pagina="eventos" data-paso="1">Siguiente</button>
+        </div>
+      </section>
+
+      <section id="au-seccion-ingresos" class="au-seccion oculto" role="tabpanel">
+        <div class="au-filtros">
+          <input id="au-i-buscar" type="search" placeholder="Buscar cuenta o IP…" aria-label="Buscar ingresos">
+          <select id="au-i-resultado" aria-label="Filtrar por resultado">
+            <option value="">Todos los resultados</option>
+            <option value="exito">Ingresos correctos</option>
+            <option value="fallo">Fallos</option>
+          </select>
+          <select id="au-i-motivo" aria-label="Filtrar por motivo"><option value="">Todos los motivos</option></select>
+          <label>Desde <input id="au-i-desde" type="date" aria-label="Desde"></label>
+          <label>Hasta <input id="au-i-hasta" type="date" aria-label="Hasta"></label>
+          <button type="button" class="au-boton" data-limpiar="ingresos">Limpiar</button>
+        </div>
+        <div class="au-tabla-wrap">
+          <table class="au-tabla">
+            <thead><tr><th>Cuándo</th><th>Cuenta</th><th>Resultado</th><th>Motivo</th><th>IP</th></tr></thead>
+            <tbody id="au-i-tbody"><tr><td colspan="5">Sin intentos registrados.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="au-paginacion">
+          <button type="button" class="au-boton" data-pagina="ingresos" data-paso="-1">Anterior</button>
+          <span id="au-i-info" class="au-pagina"></span>
+          <button type="button" class="au-boton" data-pagina="ingresos" data-paso="1">Siguiente</button>
+        </div>
+      </section>
+
+      <section id="au-seccion-cuentas" class="au-seccion oculto" role="tabpanel">
+        <div class="au-filtros">
+          <input id="au-c-buscar" type="search" placeholder="Buscar usuario, nombre, cédula o correo…" aria-label="Buscar cuentas">
+          <select id="au-c-rol" aria-label="Filtrar por rol">
+            <option value="">Todos los roles</option>
+            <option value="usuario">usuario</option>
+            <option value="administrador">administrador</option>
+          </select>
+          <button type="button" class="au-boton" data-limpiar="cuentas">Limpiar</button>
+        </div>
+        <div class="au-tabla-wrap">
+          <table class="au-tabla">
+            <thead><tr><th>Usuario</th><th>Nombre</th><th>Cédula</th><th>Correo</th><th>Rol</th><th>Creado</th></tr></thead>
+            <tbody id="au-c-tbody"><tr><td colspan="6">Sin cuentas registradas.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="au-paginacion">
+          <button type="button" class="au-boton" data-pagina="cuentas" data-paso="-1">Anterior</button>
+          <span id="au-c-info" class="au-pagina"></span>
+          <button type="button" class="au-boton" data-pagina="cuentas" data-paso="1">Siguiente</button>
+        </div>
+      </section>
+
+      <p id="au-aviso" class="au-error" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div id="au-modal" class="au-modal oculto" role="dialog" aria-modal="true" aria-labelledby="au-modal-titulo">
+    <article class="au-modal-tarjeta">
+      <div class="au-modal-barra">
+        <h2 id="au-modal-titulo">Detalle del registro</h2>
+        <div>
+          <button type="button" id="au-modal-copiar" class="au-boton">Copiar JSON</button>
+          <button type="button" id="au-modal-cerrar" class="au-boton au-boton-salir">Cerrar</button>
+        </div>
+      </div>
+      <p class="au-nota">Haz clic en cualquier fila para ver aquí su contenido íntegro.</p>
+      <pre id="au-modal-cuerpo"></pre>
+    </article>
+  </div>
+
+  <script src="config.js?v=20261127a"></script>
+  <script src="auditoria.js?v=20261127c"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import (
     AdminAuditoriaResponse,
+    AdminDetalleResponse,
     CuentaActualizarRequest,
     CuentaLoginRequest,
     CuentaRegistroRequest,
@@ -46,6 +47,7 @@ from database.cuentas_repository import (
     buscar_por_token_hash,
     buscar_por_usuario,
     crear_cuenta,
+    detalle_auditoria,
     registrar_evento,
     renovar_token,
     registrar_inicio_sesion,
@@ -385,6 +387,15 @@ async def auditoria_administrador(
 ) -> AdminAuditoriaResponse:
     """Entregue solo a un administrador el resumen de uso y entradas/salidas."""
     return AdminAuditoriaResponse(**await resumen_auditoria(session))
+
+
+@router.get("/admin/auditoria/detalle", response_model=AdminDetalleResponse)
+async def auditoria_detallada(
+    admin: dict = Depends(requerir_admin),
+    session: AsyncSession = Depends(get_db),
+) -> AdminDetalleResponse:
+    """Volcado completo (sin secretos) para la vista detallada del panel."""
+    return AdminDetalleResponse(**await detalle_auditoria(session))
 
 
 # ---------------------------------------------------------------------------

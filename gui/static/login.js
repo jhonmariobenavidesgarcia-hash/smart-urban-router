@@ -93,6 +93,12 @@
     window.location.href = "admin.html";
   });
 
+  var btnAuditoria = document.getElementById("btn-auditoria");
+  if (btnAuditoria) btnAuditoria.addEventListener("click", function () {
+    // Pestaña nueva: auditoria.js recoge el token de esta pestaña.
+    window.open("auditoria.html", "_blank");
+  });
+
   if (sessionStorage.getItem(CLAVE_SESION)) {
     cargarApp();
     return;

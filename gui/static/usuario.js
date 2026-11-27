@@ -751,6 +751,8 @@
     // Acceso interno: solo existe para la cuenta con rol 'administrador'.
     var admin = document.getElementById("btn-admin");
     if (admin) admin.classList.toggle("oculto", !esAdmin());
+    var detalle = document.getElementById("btn-auditoria");
+    if (detalle) detalle.classList.toggle("oculto", !esAdmin());
   }
 
   function escaparHtml(texto) {

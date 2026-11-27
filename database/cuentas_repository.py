@@ -370,6 +370,106 @@ async def resumen_auditoria(session: AsyncSession, limite: int = 15) -> dict:
     }
 
 
+async def detalle_auditoria(session: AsyncSession, limite: int = 2000) -> dict:
+    """
+    Volcado completo para la vista detallada: cuentas, eventos e ingresos.
+    Nunca devuelve contraseñas, palabras de activación ni huellas de token.
+    """
+    cuentas = [
+        {
+            "id": int(f["id"]),
+            "usuario": f["usuario"],
+            "nombres": f["nombres"],
+            "apellidos": f["apellidos"],
+            "cedula": f["cedula"],
+            "correo": f["correo"],
+            "telefono": f["telefono"],
+            "tipo_telefono": f["tipo_telefono"],
+            "rol": f["rol"] or "usuario",
+            "tiene_palabra": bool(f["tiene_palabra"]),
+            "tiene_foto": bool(f["tiene_foto"]),
+            "creado_en": _fecha_iso(f["creado_en"]),
+            "actualizado_en": _fecha_iso(f["actualizado_en"]),
+        }
+        for f in (
+            await session.execute(
+                text("""
+                    SELECT id, usuario, nombres, apellidos, cedula, correo,
+                           telefono, tipo_telefono, rol,
+                           (palabra_activacion IS NOT NULL
+                            AND palabra_activacion <> '') AS tiene_palabra,
+                           (cedula_foto IS NOT NULL AND cedula_foto <> '') AS tiene_foto,
+                           creado_en, actualizado_en
+                      FROM usuarios ORDER BY id LIMIT :limite
+                """),
+                {"limite": limite},
+            )
+        ).mappings()
+    ]
+
+    eventos = [
+        {
+            "id": int(f["id"]),
+            "cuenta_id": f["cuenta_id"],
+            "usuario": f["usuario"],
+            "evento": str(f["evento"]),
+            "detalle": _detalle_dict(f["detalle"]),
+            "ip": f["ip"],
+            "momento": _fecha_iso(f["momento"]),
+        }
+        for f in (
+            await session.execute(
+                text("""
+                    SELECT id, cuenta_id, usuario, evento, detalle, ip, momento
+                      FROM auditoria_app
+                     ORDER BY momento DESC, id DESC LIMIT :limite
+                """),
+                {"limite": limite},
+            )
+        ).mappings()
+    ]
+
+    ingresos = [
+        {
+            "id": int(f["id"]),
+            "cuenta_id": f["cuenta_id"],
+            "usuario": f["usuario"],
+            "ip": f["ip"],
+            "exito": bool(f["exito"]),
+            "motivo": f["motivo"],
+            "momento": _fecha_iso(f["momento"]),
+        }
+        for f in (
+            await session.execute(
+                text("""
+                    SELECT id, cuenta_id, usuario, ip, exito, motivo, momento
+                      FROM inicio_sesion
+                     ORDER BY momento DESC, id DESC LIMIT :limite
+                """),
+                {"limite": limite},
+            )
+        ).mappings()
+    ]
+
+    conteo = (
+        await session.execute(text("""
+            SELECT (SELECT count(*) FROM usuarios) AS cuentas,
+                   (SELECT count(*) FROM auditoria_app) AS eventos,
+                   (SELECT count(*) FROM inicio_sesion) AS ingresos,
+                   (SELECT count(*) FROM inicio_sesion WHERE exito) AS exitos,
+                   (SELECT count(*) FROM inicio_sesion WHERE NOT exito) AS fallos
+        """))
+    ).mappings().first()
+
+    return {
+        "generado_en": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "totales": {clave: int(valor or 0) for clave, valor in dict(conteo).items()},
+        "cuentas": cuentas,
+        "eventos": eventos,
+        "ingresos": ingresos,
+    }
+
+
 async def actualizar_perfil(
     session: AsyncSession,
     *,
