@@ -300,8 +300,15 @@
         }).catch(function () {});
       } catch (e) { /* sin red: se cierra igual */ }
     }
+    var eraAdmin = esAdmin();
     sessionStorage.removeItem(CLAVE_SESION);
     sessionStorage.removeItem(CLAVE_MODO);
+    if (eraAdmin) {
+      // La vista se había ajustado sola al entrar la cuenta admin: al cerrar
+      // esa sesión vuelve a invitado. La elección manual de demostración se
+      // conserva si quien cierra la sesión no era administrador.
+      try { sessionStorage.removeItem(CLAVE_VISTA); } catch (e) { /* privado */ }
+    }
     try {
       localStorage.removeItem(CLAVE_REMOTA);
       localStorage.removeItem(CLAVE_ROL);
@@ -384,6 +391,11 @@
     guardarJSON(CLAVE_REMOTA, { token: respuesta.token, usuario: respuesta.usuario });
     try {
       localStorage.setItem(CLAVE_ROL, String(respuesta.rol || "usuario"));
+      // Un administrador real debe ver la casilla en "Administrador" para que
+      // la interfaz no contradiga los accesos que ya tiene su cuenta.
+      if (String(respuesta.rol || "") === "administrador") {
+        sessionStorage.setItem(CLAVE_VISTA, "administrador");
+      }
     } catch (e) { /* modo privado */ }
 
     var cuenta = leerJSON(CLAVE_CUENTA, {}) || {};
@@ -831,6 +843,17 @@
     normalizarCorreo: normalizarCorreo,
     limpiarNombre: limpiarNombre,
   };
+
+  // Compatibilidad: una sesión admin iniciada antes de la casilla puede tener
+  // el rol guardado sin vista explícita. Si la persona no eligió nada, la
+  // casilla refleja el rol real; una elección manual ("invitado") se respeta.
+  if (esAdmin()) {
+    var guardada = null;
+    try { guardada = sessionStorage.getItem(CLAVE_VISTA); } catch (e) { /* privado */ }
+    if (!guardada) {
+      try { sessionStorage.setItem(CLAVE_VISTA, "administrador"); } catch (e) { /* privado */ }
+    }
+  }
 
   // La casilla se instala aquí, antes de que app.js cargue, para que el cambio
   // se vea aunque la persona todavía no haya salido de la pantalla de acceso.

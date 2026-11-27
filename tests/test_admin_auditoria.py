@@ -329,7 +329,25 @@ def test_casilla_unica_alterna_vista_invitado_y_administrador() -> None:
     assert 'getElementById("btn-admin-panel")' in usuario
     # La vista es solo interfaz: ningún dato admin se pide sin token real.
     assert "/cuentas/admin/" not in usuario
+    # El rol real manda sobre la casilla; al cerrar esa sesión se restaura.
+    assert 'var eraAdmin = esAdmin();' in usuario
+    assert 'sessionStorage.setItem(CLAVE_VISTA, "administrador")' in usuario
+    assert "sessionStorage.removeItem(CLAVE_VISTA)" in usuario
+    assert "Compatibilidad: una sesión admin iniciada antes de la casilla" in usuario
 
     assert ".vista-selector select" in css
     assert ".vista-admin-bar" in css
+
+
+def test_mensajes_de_acceso_no_contradigan_la_casilla() -> None:
+    admin = (RAIZ / "gui" / "static" / "admin.html").read_text(encoding="utf-8")
+    detalle = (RAIZ / "gui" / "static" / "auditoria.html").read_text(encoding="utf-8")
+    docs = (RAIZ / "ADMIN.md").read_text(encoding="utf-8")
+
+    for texto in (admin, detalle, docs):
+        assert "no aparece en el menú de los usuarios" not in texto
+    assert "casilla «Administrador»" in admin
+    assert "casilla «Administrador»" in detalle
+    assert "solo visible para la cuenta administradora" not in docs
+    assert "se pone sola en" in docs
 

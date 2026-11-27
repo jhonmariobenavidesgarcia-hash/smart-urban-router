@@ -1,16 +1,18 @@
 # Panel interno de auditoría
 
 Acceso: `https://trazograph.vercel.app/admin.html` (o `admin.html` en el host local).
-La página lleva `noindex,nofollow` y no aparece en el menú de los usuarios.
+La página lleva `noindex,nofollow` para que no la indexen los buscadores.
 
 La app tiene una casilla única en la barra superior («Invitado · solo consultas» /
 «Administrador · panel interno») para alternar la vista de demostración del proyecto.
-Elegir «Administrador» muestra al instante la barra y los accesos admin; **no cambia
-permisos**: los datos siguen exigiendo el token de la cuenta administradora.
+Elegir «Administrador» muestra al instante la barra y los accesos admin, y abre el
+panel con un clic; **no cambia permisos**: los datos siguen exigiendo el token de la
+cuenta administradora. Al entrar con esa cuenta, la casilla se pone sola en
+«Administrador»; al cerrar su sesión vuelve a «Invitado».
 
 Vista detallada: `https://trazograph.vercel.app/auditoria.html`. Se abre en una
-pestaña nueva con un clic desde «Auditoría detallada» del panel o desde el menú
-de la app (solo visible para la cuenta administradora). Incluye pestañas de
+pestaña nueva con un clic desde «Auditoría detallada» del panel o desde la barra/menú
+de la app (visibles al elegir «Administrador» en la casilla). Incluye pestañas de
 eventos, ingresos y cuentas, búsqueda, filtros, paginación y el JSON completo de
 cada fila. No devuelve contraseñas, palabras de activación ni huellas de token.
 
@@ -39,5 +41,5 @@ cada fila. No devuelve contraseñas, palabras de activación ni huellas de token
 - `auditoria_app`: eventos `ingreso`, `salida`, `ruta`, con detalle JSON, IP y fecha.
 - `inicio_sesion` sigue siendo la fuente de entradas y de los motivos de fallo.
 
-Si se abre el panel desde el menú de la app, se reutiliza la sesión de esa misma
-pestaña; el backend vuelve a verificar el rol antes de entregar los datos.
+Si se abre el panel desde la barra o el menú de la app, se reutiliza la sesión de
+esa misma pestaña; el backend vuelve a verificar el rol antes de entregar los datos.
