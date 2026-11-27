@@ -5,10 +5,10 @@ La página lleva `noindex,nofollow` para que no la indexen los buscadores.
 
 La app tiene una casilla única en la barra superior («Invitado · solo consultas» /
 «Administrador · panel interno») para alternar la vista de demostración del proyecto.
-Elegir «Administrador» muestra al instante la barra y los accesos admin, y abre el
-panel con un clic; **no cambia permisos**: los datos siguen exigiendo el token de la
-cuenta administradora. Al entrar con esa cuenta, la casilla se pone sola en
-«Administrador»; al cerrar su sesión vuelve a «Invitado».
+Elegir «Administrador» muestra al instante la barra y los accesos admin; el panel
+queda a un clic del botón «Panel de auditoría». **No cambia permisos**: los datos
+siguen exigiendo el token de la cuenta administradora. Al entrar con esa cuenta, la
+casilla se pone sola en «Administrador»; al cerrar su sesión vuelve a «Invitado».
 
 Vista detallada: `https://trazograph.vercel.app/auditoria.html`. Se abre en una
 pestaña nueva con un clic desde «Auditoría detallada» del panel o desde la barra/menú
