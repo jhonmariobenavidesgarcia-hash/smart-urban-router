@@ -3,6 +3,12 @@
 Acceso: `https://trazograph.vercel.app/admin.html` (o `admin.html` en el host local).
 La página lleva `noindex,nofollow` y no aparece en el menú de los usuarios.
 
+Vista detallada: `https://trazograph.vercel.app/auditoria.html`. Se abre en una
+pestaña nueva con un clic desde «Auditoría detallada» del panel o desde el menú
+de la app (solo visible para la cuenta administradora). Incluye pestañas de
+eventos, ingresos y cuentas, búsqueda, filtros, paginación y el JSON completo de
+cada fila. No devuelve contraseñas, palabras de activación ni huellas de token.
+
 ## Cuenta administradora
 
 - La cuenta se crea fuera del repositorio con `rol = 'administrador'` en la tabla
@@ -20,6 +26,7 @@ La página lleva `noindex,nofollow` y no aparece en el menú de los usuarios.
 | --- | --- | --- | --- |
 | `POST` | `/cuentas/salida` | token en el cuerpo | Registra la salida en `auditoria_app` y revoca la huella del token. |
 | `GET` | `/cuentas/admin/auditoria` | `Authorization: Bearer <token>` + rol | Devuelve entradas, salidas, uso, fallos y actividad reciente. |
+| `GET` | `/cuentas/admin/auditoria/detalle` | `Authorization: Bearer <token>` + rol | Volcado completo de cuentas, eventos e ingresos para la vista detallada. |
 
 ## Tablas
 
