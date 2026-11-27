@@ -208,6 +208,9 @@ def test_panel_admin_es_independiente_y_no_se_indexa() -> None:
     assert 'rol: "administrador"' in js
     assert 'Bearer " + token' in js
     assert "/cuentas/admin/auditoria" in js
+    # La salida debe sobrevivir a la navegación; si no, no se registra ni se revoca.
+    assert "keepalive: Boolean(opciones.keepalive)" in js
+    assert "{ method: \"POST\", body: { token: token }, keepalive: true }" in js
     assert "login.js" not in html and "app.js" not in html
     assert 'id="btn-admin" class="menu-item oculto"' in app
 

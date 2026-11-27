@@ -45,6 +45,8 @@
         headers: cabeceras,
         body: opciones.body ? JSON.stringify(opciones.body) : undefined,
         signal: control ? control.signal : undefined,
+        // La salida debe llegar aunque la página se cierre justo después.
+        keepalive: Boolean(opciones.keepalive),
       });
       var texto = await respuesta.text();
       var datos = {};
@@ -137,7 +139,8 @@
           escapar(f.usuario || "—") + "</td><td><span class=\"admin-etiqueta " +
           (exito ? "admin-etiqueta-bien" : "admin-etiqueta-mal") + "\">" +
           (exito ? "Ingreso" : "Fallo") + "</span></td><td>" +
-          escapar(f.motivo || "—") + "</td><td>" + escapar(f.ip || "—") + "</td></tr>";
+          escapar(MOTIVOS[f.motivo] || f.motivo || "—") + "</td><td>" +
+          escapar(f.ip || "—") + "</td></tr>";
       }
       return "<tr><td>" + escapar(fecha(f.momento)) + "</td><td>" +
         escapar(f.usuario || "—") + "</td><td>" +
@@ -214,8 +217,15 @@
   function salir() {
     var token = tokenActual();
     if (token) {
-      // Fire-and-forget: el cierre de la interfaz no espera a la red.
-      pedir("/cuentas/salida", { method: "POST", body: { token: token } }, token);
+      // Igual que en usuario.js: keepalive garantiza que el aviso llegue al
+      // backend aunque la navegación cancele la petición al salir de la página.
+      try {
+        pedir(
+          "/cuentas/salida",
+          { method: "POST", body: { token: token }, keepalive: true },
+          token
+        );
+      } catch (e) { /* sin red: se cierra igual */ }
     }
     try {
       sessionStorage.removeItem(CLAVE_ADMIN);
