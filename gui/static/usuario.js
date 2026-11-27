@@ -21,6 +21,7 @@
   var CLAVE_CUENTA = "trazograph_cuenta_v1";
   var CLAVE_REMOTA = "trazograph_sesion_remota_v1";
   var CLAVE_ROL = "trazograph_rol_v1";
+  var CLAVE_VISTA = "trazograph_vista_v1";
 
   // ------------------------------------------------------------- utilidades
   function leerJSON(clave, respaldo) {
@@ -227,6 +228,17 @@
     catch (e) { return "usuario"; }
   }
   function esAdmin() { return esUsuario() && rol() === "administrador"; }
+
+  // La casilla de la barra cambia solo la INTERFAZ para la demostración del
+  // proyecto. No concede permisos: los endpoints admin siguen pidiendo el token
+  // con rol real y los datos se mantienen protegidos en el backend.
+  function vista() {
+    try {
+      return sessionStorage.getItem(CLAVE_VISTA) === "administrador"
+        ? "administrador" : "invitado";
+    } catch (e) { return "invitado"; }
+  }
+  function esAdminInterfaz() { return esAdmin() || vista() === "administrador"; }
   function tieneCuentaGuardada() { return usuarios().length > 0; }
 
   function activo() {
@@ -748,11 +760,32 @@
     if (salir) salir.classList.toggle("oculto", !esUsu);
     var cuenta = document.getElementById("btn-cuenta");
     if (cuenta) cuenta.classList.toggle("oculto", !esUsu);
-    // Acceso interno: solo existe para la cuenta con rol 'administrador'.
+    // Acceso interno: visible para la cuenta admin y también cuando la casilla
+    // única de demostración está en "Administrador".
     var admin = document.getElementById("btn-admin");
-    if (admin) admin.classList.toggle("oculto", !esAdmin());
+    if (admin) admin.classList.toggle("oculto", !esAdminInterfaz());
     var detalle = document.getElementById("btn-auditoria");
-    if (detalle) detalle.classList.toggle("oculto", !esAdmin());
+    if (detalle) detalle.classList.toggle("oculto", !esAdminInterfaz());
+
+    // La casilla se mantiene sincronizada con la vista guardada (persiste al
+    // recargar la app en la misma pestaña).
+    var selector = document.getElementById("selector-vista");
+    if (selector) selector.value = vista();
+    var pista = document.getElementById("menu-vista-pista");
+    if (pista) {
+      pista.innerHTML = vista() === "administrador"
+        ? "Vista <b>administrador</b> (demostración): abre el panel interno con la cuenta admin."
+        : "Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú.";
+    }
+    var barra = document.getElementById("vista-admin-bar");
+    if (barra) barra.classList.toggle("oculto", vista() !== "administrador");
+    document.body.dataset.vista = vista();
+  }
+
+  function establecerVista(valor) {
+    var siguiente = valor === "administrador" ? "administrador" : "invitado";
+    try { sessionStorage.setItem(CLAVE_VISTA, siguiente); } catch (e) { /* privado */ }
+    aplicarMenu();
   }
 
   function escaparHtml(texto) {
@@ -769,6 +802,9 @@
     esCuentaRemota: esCuentaRemota,
     rol: rol,
     esAdmin: esAdmin,
+    vista: vista,
+    esAdminInterfaz: esAdminInterfaz,
+    establecerVista: establecerVista,
     sincronizarPerfilRemoto: sincronizarPerfilRemoto,
     sesionDemo: sesionDemo,
     iniciarInvitado: iniciarInvitado,
@@ -795,4 +831,23 @@
     normalizarCorreo: normalizarCorreo,
     limpiarNombre: limpiarNombre,
   };
+
+  // La casilla se instala aquí, antes de que app.js cargue, para que el cambio
+  // se vea aunque la persona todavía no haya salido de la pantalla de acceso.
+  var selectorVista = document.getElementById("selector-vista");
+  if (selectorVista) {
+    selectorVista.value = vista();
+    selectorVista.addEventListener("change", function () {
+      establecerVista(selectorVista.value);
+    });
+  }
+  var barraPanel = document.getElementById("btn-admin-panel");
+  if (barraPanel) barraPanel.addEventListener("click", function () {
+    window.location.href = "admin.html";
+  });
+  var barraDetalle = document.getElementById("btn-admin-detalle");
+  if (barraDetalle) barraDetalle.addEventListener("click", function () {
+    window.open("auditoria.html", "_blank");
+  });
+  aplicarMenu();
 })();

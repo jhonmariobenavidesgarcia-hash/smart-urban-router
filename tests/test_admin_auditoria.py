@@ -306,3 +306,30 @@ def test_rutas_atribuyen_uso_solo_con_token(monkeypatch) -> None:
     assert 'evento="ruta"' in codigo
     assert "cabecera.lower().startswith(\"bearer \")" in codigo
     assert hasattr(rutas_router, "calcular_ruta")
+
+
+def test_casilla_unica_alterna_vista_invitado_y_administrador() -> None:
+    app_html = (RAIZ / "gui" / "static" / "app.html").read_text(encoding="utf-8")
+    usuario = (RAIZ / "gui" / "static" / "usuario.js").read_text(encoding="utf-8")
+    css = (RAIZ / "gui" / "static" / "style.css").read_text(encoding="utf-8")
+
+    assert 'id="selector-vista"' in app_html
+    assert '<option value="invitado">Invitado · solo consultas</option>' in app_html
+    assert '<option value="administrador">Administrador · panel interno</option>' in app_html
+    assert 'id="vista-admin-bar"' in app_html
+    assert 'id="menu-vista-pista"' in app_html
+
+    assert 'CLAVE_VISTA = "trazograph_vista_v1"' in usuario
+    assert "function vista()" in usuario
+    assert "function esAdminInterfaz()" in usuario
+    assert "function establecerVista(" in usuario
+    assert 'admin.classList.toggle("oculto", !esAdminInterfaz())' in usuario
+    assert 'detalle.classList.toggle("oculto", !esAdminInterfaz())' in usuario
+    assert 'selectorVista.addEventListener("change"' in usuario
+    assert 'getElementById("btn-admin-panel")' in usuario
+    # La vista es solo interfaz: ningún dato admin se pide sin token real.
+    assert "/cuentas/admin/" not in usuario
+
+    assert ".vista-selector select" in css
+    assert ".vista-admin-bar" in css
+

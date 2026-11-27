@@ -112,7 +112,17 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 .logo-texto { color: var(--texto); }
 .logo-texto b { color: var(--primario-texto); font-weight: 900; }
 
-.top-acciones { display: flex; gap: 8px; }
+.top-acciones { display: flex; gap: 8px; align-items: center; }
+
+/* Casilla única de vista: invitado (solo consultas) / administrador. */
+.vista-selector { display: inline-flex; align-items: center; flex: 0 0 auto; }
+.vista-selector select {
+  height: 40px; max-width: 178px; padding: 0 6px; cursor: pointer;
+  border-radius: var(--radio-sm); border: 1px solid var(--glass-borde);
+  background: var(--solido); color: var(--texto);
+  font: inherit; font-size: .8rem; font-weight: 700;
+}
+.vista-selector select:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
 
 .btn-icono {
   display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto;
@@ -150,6 +160,27 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
   border-color: var(--primario); background: var(--primario);
   color: #062b18; font-weight: 900;
 }
+/* Barra que aparece al elegir "Administrador" en la casilla superior. */
+.vista-admin-bar {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 38px);
+  left: 12px; right: 12px; z-index: 440;
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  justify-content: space-between; padding: .5rem .7rem;
+  background: color-mix(in srgb, var(--primario) 16%, var(--solido));
+  border: 1px solid var(--primario-texto);
+  border-radius: var(--radio-sm); box-shadow: var(--sombra);
+}
+.vista-admin-bar strong { color: var(--primario-texto); font-size: .85rem; }
+.vista-admin-bar span { color: var(--texto-suave); font-size: .76rem; }
+.vista-admin-acciones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.vista-admin-btn {
+  border: 1px solid var(--primario-texto); border-radius: 999px;
+  background: var(--solido); color: var(--texto);
+  padding: .3rem .7rem; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer;
+}
+.vista-admin-btn:hover, .vista-admin-btn:focus-visible { background: var(--primario); color: #062b18; }
+
 .mi-ico { width: 1.2rem; display: inline-flex; align-items: center; justify-content: center; text-align: center; flex: 0 0 auto; color: var(--texto-suave); }
 .mi-ico i { font-size: .98rem; line-height: 1; }
 /* Avatar del asistente en el menú: circular, con borde visible sobre el fondo. */

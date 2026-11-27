@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="style.css?v=20261124i" />
+  <link rel="stylesheet" href="style.css?v=20261127j" />
   <link rel="stylesheet" href="login.css?v=20261124b" />
   <link rel="stylesheet" href="cuenta.css?v=20261124c" />
 </head>
@@ -24,6 +24,14 @@
         <span class="logo-texto"><b>Trazo</b>Graph</span>
       </a>
       <div class="top-acciones">
+        <!-- Una sola casilla para alternar la vista de demostración. Es visible
+             siempre: cambia la interfaz, nunca los permisos reales del backend. -->
+        <label class="vista-selector" title="Cambiar vista">
+          <select id="selector-vista" aria-label="Cambiar entre invitado y administrador">
+            <option value="invitado">Invitado · solo consultas</option>
+            <option value="administrador">Administrador · panel interno</option>
+          </select>
+        </label>
         <!-- Un único disparador de opciones: con cuenta es el chip con nombre y
              sección activa; como invitado es el botón "Opciones". Nunca los dos. -->
         <button id="btn-menu" class="btn-icono" type="button" title="Opciones" aria-label="Opciones" aria-expanded="false" aria-controls="menu">
@@ -53,7 +61,7 @@
 
       <!-- Modo consulta: nadie ha iniciado cuenta en este teléfono/PC. -->
       <div id="menu-invitado" class="menu-grupo" role="group" aria-label="Modo consulta">
-        <p class="menu-pista">Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú.</p>
+        <p id="menu-vista-pista" class="menu-pista">Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú.</p>
         <button id="btn-crear-cuenta" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-user"></i></span> Crear cuenta</button>
         <button id="btn-ingresar" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-right-to-bracket"></i></span> Ingresar</button>
       </div>
@@ -75,6 +83,18 @@
         <button id="btn-salir" class="menu-item oculto" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-arrow-right-from-bracket"></i></span> Cerrar sesión</button>
       </div>
     </nav>
+
+    <!-- Se muestra sola al elegir "Administrador" en la casilla de arriba. -->
+    <div id="vista-admin-bar" class="vista-admin-bar oculto" role="region" aria-label="Vista administrador">
+      <div>
+        <strong>Vista administrador</strong>
+        <span>Modo de demostración · los datos reales siguen protegidos por la cuenta admin.</span>
+      </div>
+      <div class="vista-admin-acciones">
+        <button id="btn-admin-panel" type="button" class="vista-admin-btn">Panel de auditoría</button>
+        <button id="btn-admin-detalle" type="button" class="vista-admin-btn">Auditoría detallada ↗</button>
+      </div>
+    </div>
 
     <!-- ============================== Mapa ============================== -->
     <div id="mapa" aria-label="Mapa de transporte de Maracaibo"></div>
@@ -632,7 +652,7 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="config.js?v=20261127a"></script>
-  <script src="usuario.js?v=20261127c"></script>
+  <script src="usuario.js?v=20261127d"></script>
   <script src="cuenta.js?v=20261127a"></script>
   <script src="login.js?v=20261127c"></script>
 </body>
