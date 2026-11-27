@@ -1,0 +1,89 @@
+/* gui/static/admin.css — estilos aislados del panel interno de auditoría. */
+:root {
+  --ad-fondo: #0e1520;
+  --ad-tarjeta: #17212f;
+  --ad-borde: #2b3a4d;
+  --ad-texto: #e8eef6;
+  --ad-suave: #9fb0c3;
+  --ad-acento: #35d0a5;
+  --ad-peligro: #ff8a8a;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --ad-fondo: #f3f6fa;
+    --ad-tarjeta: #ffffff;
+    --ad-borde: #d6dee8;
+    --ad-texto: #17212f;
+    --ad-suave: #5a6b7e;
+    --ad-acento: #0a8f6b;
+    --ad-peligro: #b3261e;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--ad-fondo);
+  color: var(--ad-texto);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.oculto { display: none !important; }
+.admin-wrap { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.admin-top {
+  display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+  justify-content: space-between; margin-bottom: 1.5rem;
+}
+.admin-marca { margin: 0; color: var(--ad-acento); font-size: .72rem; letter-spacing: .14em; font-weight: 700; }
+.admin-top h1 { margin: .2rem 0; font-size: 1.6rem; }
+.admin-bajada { margin: 0; color: var(--ad-suave); }
+.admin-enlace, .admin-boton {
+  border: 1px solid var(--ad-borde); background: var(--ad-tarjeta); color: var(--ad-texto);
+  border-radius: 8px; padding: .55rem .9rem; text-decoration: none; cursor: pointer;
+  font: inherit; font-size: .9rem;
+}
+.admin-enlace:hover, .admin-boton:hover { border-color: var(--ad-acento); }
+.admin-tarjeta {
+  background: var(--ad-tarjeta); border: 1px solid var(--ad-borde);
+  border-radius: 14px; padding: 1.2rem; margin-bottom: 1.1rem;
+}
+.admin-tarjeta h2 { margin: 0 0 .8rem; font-size: 1.05rem; }
+.admin-nota { color: var(--ad-suave); font-size: .85rem; margin: .5rem 0; }
+.admin-formulario { display: grid; gap: .8rem; max-width: 340px; }
+.admin-formulario label { display: grid; gap: .3rem; color: var(--ad-suave); font-size: .85rem; }
+.admin-formulario input {
+  background: var(--ad-fondo); color: var(--ad-texto); border: 1px solid var(--ad-borde);
+  border-radius: 8px; padding: .65rem .75rem; font: inherit;
+}
+.admin-formulario button {
+  background: var(--ad-acento); color: #04150f; border: 0; border-radius: 8px;
+  padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer;
+}
+.admin-error { color: var(--ad-peligro); min-height: 1.2rem; font-size: .9rem; }
+.admin-barra { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.admin-identidad { margin: 0; font-weight: 700; }
+.admin-acciones { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.admin-actualizado { color: var(--ad-suave); font-size: .8rem; }
+.admin-boton-salir:hover { border-color: var(--ad-peligro); color: var(--ad-peligro); }
+.admin-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; margin-bottom: 1.1rem; }
+.admin-metrica {
+  background: var(--ad-tarjeta); border: 1px solid var(--ad-borde); border-radius: 14px;
+  padding: 1rem; display: grid; gap: .3rem;
+}
+.admin-metrica span { color: var(--ad-suave); font-size: .82rem; }
+.admin-metrica strong { font-size: 1.9rem; color: var(--ad-acento); }
+.admin-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.1rem; }
+.admin-listado { display: grid; gap: .45rem; }
+.admin-fila { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--ad-borde); padding-bottom: .35rem; }
+.admin-fila b { color: var(--ad-acento); }
+.admin-vacio { color: var(--ad-suave); margin: 0; }
+.admin-tabla-wrap { overflow-x: auto; }
+.admin-tabla { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.admin-tabla th, .admin-tabla td { text-align: left; padding: .55rem .45rem; border-bottom: 1px solid var(--ad-borde); }
+.admin-tabla th { color: var(--ad-suave); font-weight: 600; white-space: nowrap; }
+.admin-tabla td { color: var(--ad-texto); }
+.admin-etiqueta { border-radius: 999px; padding: .1rem .55rem; font-size: .75rem; background: var(--ad-borde); }
+.admin-etiqueta-bien { color: #04150f; background: var(--ad-acento); }
+.admin-etiqueta-mal { color: #250604; background: var(--ad-peligro); }
+@media (max-width: 600px) {
+  .admin-wrap { padding: 1rem .7rem 2rem; }
+  .admin-top h1 { font-size: 1.3rem; }
+}

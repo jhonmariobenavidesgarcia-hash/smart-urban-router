@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrazoGraph · Auditoría interna</title>
+  <link rel="stylesheet" href="admin.css?v=20261127a">
+</head>
+<body>
+  <main class="admin-wrap">
+    <header class="admin-top">
+      <div>
+        <p class="admin-marca">TRAZOGRAPH · USO INTERNO</p>
+        <h1>Auditoría del sistema</h1>
+        <p class="admin-bajada">Entradas, salidas, uso de la app y motivos de fallo.</p>
+      </div>
+      <a class="admin-enlace" href="app.html">Volver a la app</a>
+    </header>
+
+    <section id="admin-acceso" class="admin-tarjeta">
+      <h2>Acceso de administrador</h2>
+      <p class="admin-nota">Esta página no aparece en el menú de los usuarios. Se entra con la cuenta administradora, no con el acceso de demostración.</p>
+      <form id="admin-form" class="admin-formulario">
+        <label>Usuario
+          <input id="admin-usuario" name="usuario" type="text" autocomplete="username" required placeholder="admin.trazograph">
+        </label>
+        <label>Contraseña
+          <input id="admin-contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="admin-entrar" type="submit">Entrar al panel</button>
+      </form>
+      <p id="admin-error" class="admin-error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <section id="admin-panel" class="oculto">
+      <div class="admin-barra">
+        <p id="admin-identidad" class="admin-identidad">Sesión de administrador</p>
+        <div class="admin-acciones">
+          <span id="admin-actualizado" class="admin-actualizado"></span>
+          <button id="admin-actualizar" type="button" class="admin-boton">Actualizar</button>
+          <button id="admin-salir" type="button" class="admin-boton admin-boton-salir">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <div class="admin-tarjetas">
+        <article class="admin-metrica"><span>Cuentas registradas</span><strong id="m-cuentas">—</strong></article>
+        <article class="admin-metrica"><span>Ingresos correctos</span><strong id="m-entradas">—</strong></article>
+        <article class="admin-metrica"><span>Salidas registradas</span><strong id="m-salidas">—</strong></article>
+        <article class="admin-metrica"><span>Consultas de ruta</span><strong id="m-rutas">—</strong></article>
+      </div>
+
+      <div class="admin-columnas">
+        <article class="admin-tarjeta">
+          <h2>Uso de la app</h2>
+          <div id="admin-uso" class="admin-listado"><p class="admin-vacio">Sin eventos registrados.</p></div>
+        </article>
+        <article class="admin-tarjeta">
+          <h2>Motivos de fallo de ingreso</h2>
+          <div id="admin-fallos" class="admin-listado"><p class="admin-vacio">Sin fallos registrados.</p></div>
+          <p class="admin-nota">Total de intentos fallidos: <b id="m-fallos">0</b></p>
+        </article>
+      </div>
+
+      <article class="admin-tarjeta">
+        <h2>Actividad reciente</h2>
+        <div class="admin-tabla-wrap">
+          <table class="admin-tabla">
+            <thead><tr><th>Cuándo</th><th>Cuenta</th><th>Evento</th><th>Detalle</th><th>IP</th></tr></thead>
+            <tbody id="admin-recientes"><tr><td colspan="5">Sin actividad registrada.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="admin-tarjeta">
+        <h2>Últimos ingresos y fallos</h2>
+        <div class="admin-tabla-wrap">
+          <table class="admin-tabla">
+            <thead><tr><th>Cuándo</th><th>Cuenta</th><th>Resultado</th><th>Motivo</th><th>IP</th></tr></thead>
+            <tbody id="admin-entradas"><tr><td colspan="5">Sin intentos registrados.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+
+      <p id="admin-aviso" class="admin-error" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script src="config.js?v=20261127a"></script>
+  <script src="admin.js?v=20261127a"></script>
+</body>
+</html>

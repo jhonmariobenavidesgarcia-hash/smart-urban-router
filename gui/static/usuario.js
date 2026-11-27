@@ -20,6 +20,7 @@
   var CLAVE_MODO = "trazograph_modo_v1";
   var CLAVE_CUENTA = "trazograph_cuenta_v1";
   var CLAVE_REMOTA = "trazograph_sesion_remota_v1";
+  var CLAVE_ROL = "trazograph_rol_v1";
 
   // ------------------------------------------------------------- utilidades
   function leerJSON(clave, respaldo) {
@@ -221,6 +222,11 @@
 
   function esUsuario() { return modo() === "usuario"; }
   function esInvitado() { return modo() === "invitado"; }
+  function rol() {
+    try { return localStorage.getItem(CLAVE_ROL) || "usuario"; }
+    catch (e) { return "usuario"; }
+  }
+  function esAdmin() { return esUsuario() && rol() === "administrador"; }
   function tieneCuentaGuardada() { return usuarios().length > 0; }
 
   function activo() {
@@ -269,9 +275,25 @@
   }
 
   function cerrarSesion() {
+    var token = sessionStorage.getItem(CLAVE_SESION) || "";
+    // Avisa al backend para que registre la salida y revoque el token.
+    // Es fire-and-forget: la interfaz no espera a la red para cerrar.
+    if (token && token.indexOf("local:") !== 0 && token.indexOf("invitado:") !== 0) {
+      try {
+        fetch(rutaApi("/cuentas/salida"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: token }),
+          keepalive: true,
+        }).catch(function () {});
+      } catch (e) { /* sin red: se cierra igual */ }
+    }
     sessionStorage.removeItem(CLAVE_SESION);
     sessionStorage.removeItem(CLAVE_MODO);
-    try { localStorage.removeItem(CLAVE_REMOTA); } catch (e) { /* modo privado */ }
+    try {
+      localStorage.removeItem(CLAVE_REMOTA);
+      localStorage.removeItem(CLAVE_ROL);
+    } catch (e) { /* modo privado */ }
     // La cuenta sigue registrada en este equipo: al volver se ofrece "Ingresar".
   }
 
@@ -348,6 +370,9 @@
     localStorage.setItem(CLAVE_ACTIVO, u.id);
     ponerSesion(respuesta.token, "usuario");
     guardarJSON(CLAVE_REMOTA, { token: respuesta.token, usuario: respuesta.usuario });
+    try {
+      localStorage.setItem(CLAVE_ROL, String(respuesta.rol || "usuario"));
+    } catch (e) { /* modo privado */ }
 
     var cuenta = leerJSON(CLAVE_CUENTA, {}) || {};
     cuenta.nombres = u.nombres;
@@ -578,10 +603,12 @@
   }
 
   /** Ingreso centralizado: funciona aunque el dispositivo no tenga la cuenta. */
-  async function ingresarRemoto(nombre, contrasena) {
+  async function ingresarRemoto(nombre, contrasena, rolSolicitado) {
+    var cuerpo = { usuario: nombre, contrasena: contrasena };
+    if (rolSolicitado) cuerpo.rol = rolSolicitado;
     var resultado = await pedirApi("/cuentas/login", {
       method: "POST",
-      body: JSON.stringify({ usuario: nombre, contrasena: contrasena }),
+      body: JSON.stringify(cuerpo),
     });
     if (!resultado.ok) return resultado;
     aplicarCuentaRemota(resultado.datos, contrasena);
@@ -721,6 +748,9 @@
     if (salir) salir.classList.toggle("oculto", !esUsu);
     var cuenta = document.getElementById("btn-cuenta");
     if (cuenta) cuenta.classList.toggle("oculto", !esUsu);
+    // Acceso interno: solo existe para la cuenta con rol 'administrador'.
+    var admin = document.getElementById("btn-admin");
+    if (admin) admin.classList.toggle("oculto", !esAdmin());
   }
 
   function escaparHtml(texto) {
@@ -735,6 +765,8 @@
     ingresar: ingresar,
     ingresarRemoto: ingresarRemoto,
     esCuentaRemota: esCuentaRemota,
+    rol: rol,
+    esAdmin: esAdmin,
     sincronizarPerfilRemoto: sincronizarPerfilRemoto,
     sesionDemo: sesionDemo,
     iniciarInvitado: iniciarInvitado,

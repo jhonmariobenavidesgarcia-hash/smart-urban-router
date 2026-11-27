@@ -545,6 +545,13 @@ class CuentaRegistroRequest(BaseModel):
 class CuentaLoginRequest(BaseModel):
     usuario: str = Field(..., min_length=1, max_length=120)
     contrasena: str = Field(..., min_length=1, max_length=100)
+    # Opcional: el panel interno pide explícitamente 'administrador'. Si se
+    # envía y no coincide con el rol real, el ingreso se rechaza.
+    rol: Optional[str] = Field(default=None, max_length=20)
+
+
+class CuentaSalidaRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=200)
 
 
 class CuentaActualizarRequest(BaseModel):
@@ -561,6 +568,20 @@ class CuentaActualizarRequest(BaseModel):
     cedula_foto: Optional[str] = Field(default=None, max_length=2_000_000)
     cedula_foto_nombre: Optional[str] = Field(default=None, max_length=255)
     pase: dict = Field(default_factory=dict)
+
+
+class AdminAuditoriaResponse(BaseModel):
+    """Resumen de entradas, salidas, uso y fallos para el panel interno."""
+    generado_en: str
+    total_cuentas: int = 0
+    total_ingresos: int = 0
+    total_fallos: int = 0
+    total_salidas: int = 0
+    total_rutas: int = 0
+    por_evento: dict = Field(default_factory=dict)
+    fallos: List[dict] = Field(default_factory=list)
+    recientes: List[dict] = Field(default_factory=list)
+    entradas: List[dict] = Field(default_factory=list)
 
 
 class CuentaResponse(BaseModel):

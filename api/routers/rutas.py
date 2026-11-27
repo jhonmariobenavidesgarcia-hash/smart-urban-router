@@ -11,9 +11,10 @@ No contiene SQL crudo ni lógica del algoritmo.
 
 from __future__ import annotations
 
+import logging
 import time
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.enrich import (
@@ -23,12 +24,15 @@ from api.enrich import (
     contar_abordajes,
 )
 from api.schemas import CalcularRutaRequest, CalcularRutaResponse, TramoRutaOut
+from api.seguridad_cuentas import hash_token
 from api.state import graph_cache
 from core.solver import DesopoPapeSolver
 from database.catastro_repository import detalle_tramos
 from database.connection import get_db, get_session
 from database.consultas_repository import registrar_consulta
+from database.cuentas_repository import buscar_por_token_hash, registrar_evento
 
+logger = logging.getLogger("trazograph.rutas.auditoria")
 router = APIRouter(tags=["rutas"])
 
 
@@ -53,6 +57,7 @@ async def _registrar_consulta_en_bg(
 async def calcular_ruta(
     payload: CalcularRutaRequest,
     background_tasks: BackgroundTasks,
+    request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> CalcularRutaResponse:
     """
@@ -103,6 +108,30 @@ async def calcular_ruta(
             payload.destino_id,
             tiempo_respuesta_ms,
         )
+
+    # Uso de la app: si el cliente envía el token de sesión, se atribuye la
+    # consulta a esa cuenta. Sin token la ruta sigue siendo pública y anónima.
+    cabecera = request.headers.get("authorization", "")
+    if cabecera.lower().startswith("bearer "):
+        try:
+            cuenta = await buscar_por_token_hash(
+                session, hash_token(cabecera.split(None, 1)[1].strip())
+            )
+            if cuenta is not None:
+                await registrar_evento(
+                    session,
+                    cuenta_id=int(cuenta["id"]),
+                    usuario=cuenta["usuario"],
+                    evento="ruta",
+                    detalle={
+                        "origen": payload.origen_id,
+                        "destino": payload.destino_id,
+                        "ms": tiempo_respuesta_ms,
+                    },
+                    ip=request.client.host if request.client else None,
+                )
+        except Exception:
+            logger.exception("no_se_pudo_registrar_uso_de_ruta")
 
     # Enriquecimiento venezolano: geometría, línea y tarifa de cada tramo usado.
     tramo_ids = [

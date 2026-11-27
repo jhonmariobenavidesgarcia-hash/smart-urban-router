@@ -31,7 +31,7 @@
     if (overlay) overlay.classList.add("oculto");
     var script = document.createElement("script");
     script.dataset.trazographApp = "1";
-    script.src = "app.js?v=20261124m";
+    script.src = "app.js?v=20261127a";
     document.body.appendChild(script);
   }
 
@@ -86,6 +86,12 @@
 
   var btnSalir = document.getElementById("btn-salir");
   if (btnSalir) btnSalir.addEventListener("click", cerrarSesion);
+
+  var btnAdmin = document.getElementById("btn-admin");
+  if (btnAdmin) btnAdmin.addEventListener("click", function () {
+    // Misma pestaña: sessionStorage viaja con la sesión ya iniciada.
+    window.location.href = "admin.html";
+  });
 
   if (sessionStorage.getItem(CLAVE_SESION)) {
     cargarApp();

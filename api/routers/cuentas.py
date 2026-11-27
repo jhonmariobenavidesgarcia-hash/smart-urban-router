@@ -16,10 +16,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import (
+    AdminAuditoriaResponse,
     CuentaActualizarRequest,
     CuentaLoginRequest,
     CuentaRegistroRequest,
     CuentaResponse,
+    CuentaSalidaRequest,
 )
 from api.seguridad_cuentas import hash_clave, hash_token, verificar_clave
 from api.validacion_cuentas import (
@@ -41,10 +43,13 @@ from database.cuentas_repository import (
     buscar_duplicado,
     buscar_por_id,
     buscar_por_nombre,
+    buscar_por_token_hash,
     buscar_por_usuario,
     crear_cuenta,
+    registrar_evento,
     renovar_token,
     registrar_inicio_sesion,
+    resumen_auditoria,
 )
 
 router = APIRouter(prefix="/cuentas", tags=["cuentas"])
@@ -92,7 +97,7 @@ def _respuesta(fila: dict, token: str) -> CuentaResponse:
     return CuentaResponse(
         token=token,
         usuario=fila["usuario"],
-        rol="usuario",
+        rol=fila.get("rol") or "usuario",
         id=int(fila["id"]),
         nombres=fila["nombres"],
         apellidos=fila["apellidos"],
@@ -141,6 +146,48 @@ async def _bitacora(
             await session.commit()
     except Exception:
         logger.exception("no_se_pudo_registrar_inicio_sesion usuario=%s", usuario)
+
+
+async def _evento(
+    session: AsyncSession,
+    fila: dict,
+    evento: str,
+    *,
+    ip: Optional[str],
+    detalle: Optional[dict] = None,
+) -> None:
+    """Registra uso en `auditoria_app` sin afectar la respuesta al cliente."""
+    try:
+        await registrar_evento(
+            session,
+            cuenta_id=int(fila["id"]),
+            usuario=fila["usuario"],
+            evento=evento,
+            detalle=detalle,
+            ip=ip,
+        )
+    except Exception:
+        logger.exception("no_se_pudo_registrar_evento evento=%s", evento)
+
+
+async def requerir_admin(
+    request: Request, session: AsyncSession = Depends(get_db)
+) -> dict:
+    """Solo acepta el token de una cuenta con rol 'administrador'."""
+    cabecera = request.headers.get("authorization", "")
+    if not cabecera.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Se requiere una sesión de administrador.",
+        )
+    token = cabecera.split(None, 1)[1].strip()
+    fila = await buscar_por_token_hash(session, hash_token(token))
+    if fila is None or (fila.get("rol") or "usuario") != "administrador":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta sección es solo para administradores.",
+        )
+    return fila
 
 
 @router.post(
@@ -245,10 +292,29 @@ async def ingresar_cuenta(
             detail="No encontramos esa cuenta o la contraseña es incorrecta.",
         )
 
+    # Separación real de accesos: si el cliente pidió un rol concreto, debe
+    # coincidir con el guardado. El mensaje es idéntico al de credenciales
+    # incorrectas para no revelar qué cuentas son administradoras.
+    rol_solicitado = (payload.rol or "").strip().lower() or None
+    rol_real = (fila.get("rol") or "usuario").lower()
+    if rol_solicitado is not None and rol_solicitado != rol_real:
+        await _bitacora(
+            session, usuario=fila["usuario"], cuenta_id=int(fila["id"]), ip=ip,
+            exito=False, motivo="rol_incorrecto", confirmar=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No encontramos esa cuenta o la contraseña es incorrecta.",
+        )
+
     token = secrets.token_urlsafe(32)
     fila = await renovar_token(session, fila["usuario"], hash_token(token))
     await _bitacora(
         session, usuario=fila["usuario"], cuenta_id=int(fila["id"]), ip=ip, exito=True
+    )
+    await _evento(
+        session, fila, "ingreso", ip=ip,
+        detalle={"rol": rol_real, "alias": "/api/auth/login" if request.url.path.startswith("/api/auth") else "/cuentas/login"},
     )
     return _respuesta(fila, token)
 
@@ -292,6 +358,33 @@ async def editar_perfil(
             detail="Tu sesión venció. Entra de nuevo para sincronizar tus cambios.",
         )
     return _respuesta(fila, payload.token)
+
+
+@router.post("/salida")
+async def cerrar_sesion(
+    payload: CuentaSalidaRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Registra la salida y revoca la huella del token en la BD."""
+    ip = _ip_cliente(request)
+    fila = await buscar_por_token_hash(session, hash_token(payload.token))
+    if fila is None:
+        return {"ok": True}
+    await _evento(session, fila, "salida", ip=ip, detalle={"rol": fila.get("rol") or "usuario"})
+    # Se sobrescribe con una huella desconocida: el token ya no sirve para
+    # sincronizar el perfil ni para consultar el panel interno.
+    await renovar_token(session, fila["usuario"], hash_token(secrets.token_urlsafe(32)))
+    return {"ok": True}
+
+
+@router.get("/admin/auditoria", response_model=AdminAuditoriaResponse)
+async def auditoria_administrador(
+    admin: dict = Depends(requerir_admin),
+    session: AsyncSession = Depends(get_db),
+) -> AdminAuditoriaResponse:
+    """Entregue solo a un administrador el resumen de uso y entradas/salidas."""
+    return AdminAuditoriaResponse(**await resumen_auditoria(session))
 
 
 # ---------------------------------------------------------------------------
