@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es-VE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
+<meta name="description" content="Manual virtual de TrazoGraph v1.0: ficha técnica, presentación con capturas reales y guía de usuario. Sin folletos ni instalación.">
+<title>TrazoGraph · Manual virtual</title>
+<style>
+:root{
+  --brand:#0F172A; --on-brand:#F8FAFC; --accent:#0369A1; --accent-bright:#38BDF8; --on-accent:#FFFFFF;
+  --bg:#F1F5F9; --card:#FFFFFF; --ink:#0F172A; --muted:#475569; --line:#CBD5E1; --soft:#E0F2FE;
+  --warn-bg:#FEF3C7; --warn-ink:#713F12; --radius:16px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --accent:#7DD3FC; --on-accent:#0F172A; --bg:#0F172A; --card:#1E293B; --ink:#F1F5F9; --muted:#CBD5E1;
+  --line:#334155; --soft:#0C4A6E; --warn-bg:#FDE68A; --warn-ink:#451A03; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--accent-bright);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+
+header{background:var(--brand);color:var(--on-brand);padding:calc(12px + env(safe-area-inset-top)) 0 18px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid #475569;
+  border-radius:999px;background:transparent;color:var(--on-brand);font:600 13px var(--font);text-decoration:none;cursor:pointer}
+.id{display:flex;align-items:center;gap:12px;margin-top:16px}
+.logo{position:relative;width:52px;height:52px;flex:none}
+.logo svg,.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:12px}
+.logo img{background:var(--brand)}
+h1{margin:0;font-size:1.6rem;line-height:1.15;letter-spacing:-.02em}
+.id p{margin:2px 0 0;color:#CBD5E1;font-size:.9rem}
+.badge{display:inline-block;margin-top:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--accent-bright);color:var(--accent-bright);font-size:.78rem;font-weight:700}
+
+.tabs{position:sticky;top:0;z-index:10;background:var(--brand);padding:8px 0 10px;box-shadow:0 4px 14px rgb(2 6 23/.25)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 4px;border-radius:12px;color:#E2E8F0;background:#1E293B;
+  font-weight:700;font-size:.84rem;text-decoration:none;text-align:center}
+.tabs a[aria-selected="true"]{background:var(--accent-bright);color:#0F172A}
+
+main{padding-top:16px;padding-bottom:24px}
+.panel{margin-bottom:32px;scroll-margin-top:70px}
+.panel[hidden]{display:none}
+.doc-title{margin:0 0 8px;font-weight:700;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+.index{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin}
+.index a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:.85rem;font-weight:600;text-decoration:none}
+.all{margin:0 0 10px auto;display:block;border:0;background:none;color:var(--accent);font:700 .85rem var(--font);min-height:36px;cursor:pointer}
+.all[hidden]{display:none}
+
+details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;scroll-margin-top:76px;box-shadow:0 1px 3px rgb(15 23 42/.06)}
+summary{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:1.5rem;line-height:1;color:var(--accent)}
+details[open]>summary::after{content:"−"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+h2{margin:0;font-size:1.05rem;line-height:1.3}
+h3{margin:22px 0 8px;font-size:1rem;padding-left:10px;border-left:4px solid var(--accent)}
+.num{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--brand);color:#7DD3FC;font-weight:800;font-size:.85rem}
+.body{padding:2px 14px 16px}
+.body ul,.body ol{padding-left:22px}
+.body li{margin-bottom:6px}
+blockquote{margin:14px 0;padding:2px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn-ink);border-left:5px solid #D97706}
+blockquote p{margin:10px 0}
+blockquote a{color:inherit}
+mark{background:#FDE047;color:#1C1917;padding:1px 5px;border-radius:5px;font-weight:700;font-size:.85em}
+
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.93rem}
+thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+tbody,tr,td{display:block}
+tr{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:8px 12px}
+td{padding:3px 0}
+td::before{content:attr(data-label);display:block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+td:first-child{font-weight:700}
+td:first-child::before{display:none}
+@media(min-width:640px){
+  thead{position:static;width:auto;height:auto;clip-path:none;display:table-header-group}
+  tbody{display:table-row-group} tr{display:table-row;border:0;padding:0} td,th{display:table-cell;padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:var(--soft);font-size:.8rem} td::before{display:none}
+}
+
+figure{margin:18px 0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:8px}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px}
+.qr-box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:18px 0;scroll-margin-top:80px}
+.qr-box h2{margin:0 0 8px;font-size:1.15rem}
+.qr-row{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.qr-row img{width:min(220px,70vw);height:auto;border-radius:14px;border:1px solid var(--line);background:#fff;padding:8px}
+.qr-row p{flex:1 1 240px;margin:0}
+.layers{list-style:none;padding:0!important;margin:0}
+.layers li{display:flex;gap:12px;align-items:center;padding:12px;border:2px solid var(--line);border-radius:12px;position:relative;margin-bottom:14px!important}
+.layers li:nth-child(-n+2){border-color:var(--accent)}
+.layers li:not(:last-child)::after{content:"↕";position:absolute;bottom:-17px;left:21px;color:var(--accent);font-weight:800;line-height:1}
+.layers strong,.layers small{display:block;line-height:1.35}
+.layers small{color:var(--muted)}
+.timeline{list-style:none;counter-reset:s;padding:0!important}
+.timeline li{counter-increment:s;position:relative;padding:3px 0 10px 42px}
+.timeline li::before{content:counter(s);position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font-weight:800;font-size:.8rem}
+.timeline li:not(:last-child)::after{content:"";position:absolute;left:13px;top:32px;bottom:0;width:2px;background:var(--line)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.kpis div{background:#0F172A;border:1px solid #334155;border-radius:14px;padding:14px;color:#CBD5E1}
+.kpis b{display:block;font-size:1.55rem;color:#7DD3FC;line-height:1.2}
+.kpis span{display:block;font-size:.8rem;line-height:1.35}
+@media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.cta a{flex:1 1 200px;display:flex;justify-content:center;align-items:center;min-height:50px;border-radius:12px;font-weight:700;text-decoration:none;border:2px solid var(--accent)}
+.cta a:first-child{background:var(--accent);color:var(--on-accent)}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}
+
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+  .tabs,.index,.all,.top,.cta{display:none!important}
+  .panel[hidden]{display:block!important}
+  header{background:none;color:#000;padding:0}.id p,.badge{color:#000}
+  details{box-shadow:none} tr{break-inside:avoid} figure img{max-width:100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <a class="pill" href="index.html">← Ver landing page</a>
+      <a class="pill" href="#presentacion-qr">📱 Ver en mi teléfono</a>
+      <button class="pill" id="theme" type="button" hidden aria-label="Cambiar entre modo claro y oscuro">◐ Tema</button>
+    </div>
+    <div class="id">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><rect width="52" height="52" rx="12" fill="#1E293B"/><path d="M13 38L22 19L33 32L40 14" fill="none" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><g fill="#F8FAFC"><circle cx="13" cy="38" r="4"/><circle cx="22" cy="19" r="4"/><circle cx="33" cy="32" r="4"/><circle cx="40" cy="14" r="4"/></g></svg>
+        <img src="logo-mark.png" alt="" onerror="this.remove()">
+      </div>
+      <div><h1>TrazoGraph v1.0</h1><p>Movilidad urbana en Maracaibo · UJGH</p></div>
+    </div>
+    <span class="badge">MVP de demostración · manual virtual</span>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Secciones del manual">
+  <div class="wrap">
+    <a href="#ficha" id="tab-ficha" data-tab="ficha">Ficha técnica</a>
+    <a href="#presentacion" id="tab-presentacion" data-tab="presentacion">Presentación</a>
+    <a href="#manual" id="tab-manual" data-tab="manual">Manual de usuario</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ============================ FICHA TÉCNICA ============================ -->
+<section class="panel" id="ficha" aria-label="Ficha técnica">
+  <p class="doc-title">Ficha técnica · v1.0</p>
+  <nav class="index" aria-label="Índice de ficha técnica">
+    <a href="#ficha-identificacion">Identificación</a>
+    <a href="#ficha-resumen">Resumen ejecutivo</a>
+    <a href="#ficha-especificaciones">Especificaciones</a>
+    <a href="#ficha-arquitectura">Arquitectura</a>
+    <a href="#ficha-requisitos">Requisitos y casos de uso</a>
+    <a href="#ficha-rendimiento">Rendimiento</a>
+    <a href="#ficha-despliegue">Despliegue</a>
+    <a href="#ficha-limitaciones">Limitaciones</a>
+  </nav>
+  <button class="all" type="button" hidden>Abrir todo</button>
+
+  <details id="ficha-identificacion">
+    <summary><span class="num">1</span><h2>Identificación del proyecto</h2></summary>
+    <div class="body">
+      <table>
+        <thead><tr><th>Campo</th><th>Detalle</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Campo">Nombre y versión</td><td data-label="Detalle"><strong>TrazoGraph v1.0</strong></td></tr>
+          <tr><td data-label="Campo">Título académico</td><td data-label="Detalle">Sistema de mapeo e itinerarios de movilidad urbana basado en algoritmos de grafos en la ciudad de Maracaibo</td></tr>
+          <tr><td data-label="Campo">Institución</td><td data-label="Detalle">Universidad Dr. José Gregorio Hernández (UJGH), Facultad de Ingeniería</td></tr>
+          <tr><td data-label="Campo">Evento</td><td data-label="Detalle">VI Jornadas de Tecnología TecnoFingNova 2026</td></tr>
+          <tr><td data-label="Campo">Cátedra</td><td data-label="Detalle">Análisis y Diseño de Sistemas de Información (ADSI)</td></tr>
+          <tr><td data-label="Campo">Lugar y año</td><td data-label="Detalle">Maracaibo, Venezuela, 2026</td></tr>
+          <tr><td data-label="Campo">Estado</td><td data-label="Detalle">MVP de demostración (beta)</td></tr>
+          <tr><td data-label="Campo">Sitio público</td><td data-label="Detalle"><a href="index.html">trazograph.vercel.app</a></td></tr>
+          <tr><td data-label="Campo">Repositorio</td><td data-label="Detalle"><a href="https://github.com/jhonmariobenavidesgarcia-hash/smart-urban-router" rel="noopener" target="_blank">github.com/…/smart-urban-router</a></td></tr>
+        </tbody>
+      </table>
+      <h3>Equipo</h3>
+      <table>
+        <thead><tr><th>Integrante</th><th>Rol</th><th>Correo y ORCID</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Integrante">Jhon Mario Benavides García</td><td data-label="Rol">Investigador principal y desarrollo</td><td data-label="Correo y ORCID">jhonbenavides990@ujgh.edu.ve · <a href="https://orcid.org/0009-0003-7135-4236" rel="noopener" target="_blank">0009-0003-7135-4236</a></td></tr>
+          <tr><td data-label="Integrante">Ivan Santiago Pincon Vilchez</td><td data-label="Rol">Consultor: problema del transporte público</td><td data-label="Correo y ORCID">Ivanpincon916@ujgh.edu.ve · <a href="https://orcid.org/0009-0009-2855-5255" rel="noopener" target="_blank">0009-0009-2855-5255</a></td></tr>
+          <tr><td data-label="Integrante">Jose Antonio Gomez Marin</td><td data-label="Rol">Consultor: chatbot y experiencia de usuario</td><td data-label="Correo y ORCID">josegomez947@ujgh.edu.ve · <a href="https://orcid.org/0009-0008-1397-074X" rel="noopener" target="_blank">0009-0008-1397-074X</a></td></tr>
+          <tr><td data-label="Integrante">M. Sc. Ing. Luis Manuel Soto García</td><td data-label="Rol">Docente tutor y coautor</td><td data-label="Correo y ORCID">luis.soto@ujgh.edu.ve · <a href="https://orcid.org/0009-0007-4842-3028" rel="noopener" target="_blank">0009-0007-4842-3028</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ficha-resumen" open>
+    <summary><span class="num">2</span><h2>Resumen ejecutivo</h2></summary>
+    <div class="body">
+      <p>TrazoGraph es un sistema web de rutas para el transporte urbano de Maracaibo, basado en un grafo geoespacial. Combina tramos a pie y en transporte, calcula tiempo y tarifa y ofrece un perfil rápido o seguro. Responde a la falta de información digital consultable sobre una red predominantemente informal.</p>
+      <p><strong>Alcance:</strong> red demostrativa de 64 nodos, 10 líneas y 178 tramos. No cubre la ciudad completa ni sustituye recorridos oficiales. Todo lo que se ve en pantalla son datos de ejemplo.</p>
+    </div>
+  </details>
+
+  <details id="ficha-especificaciones">
+    <summary><span class="num">3</span><h2>Especificaciones técnicas</h2></summary>
+    <div class="body">
+      <h3>Software y arquitectura</h3>
+      <table>
+        <thead><tr><th>Categoría</th><th>Especificación</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Categoría">Tipo de sistema</td><td data-label="Especificación">Aplicación web cliente-servidor, desacoplada en capas</td></tr>
+          <tr><td data-label="Categoría">Lenguaje del motor y la API</td><td data-label="Especificación">Python 3.13</td></tr>
+          <tr><td data-label="Categoría">Framework de API</td><td data-label="Especificación">FastAPI 0.115.0</td></tr>
+          <tr><td data-label="Categoría">Servidor de aplicación</td><td data-label="Especificación">Uvicorn 0.30.6</td></tr>
+          <tr><td data-label="Categoría">Base de datos</td><td data-label="Especificación">PostgreSQL 16 + PostGIS 3.4 (Supabase en la nube)</td></tr>
+          <tr><td data-label="Categoría">Mapa interactivo</td><td data-label="Especificación">Leaflet 1.9.4 sobre OpenStreetMap</td></tr>
+          <tr><td data-label="Categoría">Cliente web</td><td data-label="Especificación">HTML, CSS y JavaScript sin compilación; QRCode.js 1.0.0 para el boleto</td></tr>
+          <tr><td data-label="Categoría">Algoritmo de rutas</td><td data-label="Especificación">D'Esopo-Pape (corrección de etiquetas, cola de doble extremo) con grafo en memoria RAM</td></tr>
+          <tr><td data-label="Categoría">Patrón de acceso a datos</td><td data-label="Especificación">Repository</td></tr>
+          <tr><td data-label="Categoría">Concurrencia</td><td data-label="Especificación">Bloqueo asíncrono durante la recarga del grafo</td></tr>
+          <tr><td data-label="Categoría">Configuración</td><td data-label="Especificación">Variables de entorno: <code>DATABASE_URL</code>, <code>API_HOST</code>, <code>API_PORT</code>, <code>CORS_ORIGINS</code>, <code>NODO_CERCANO_RADIO_METROS</code>, <code>DB_POOL_SIZE</code>, <code>DB_MAX_OVERFLOW</code></td></tr>
+          <tr><td data-label="Categoría">Pruebas</td><td data-label="Especificación">225 pruebas unitarias y de integración automatizadas, sin base de datos real</td></tr>
+          <tr><td data-label="Categoría">Contenedores</td><td data-label="Especificación">Docker Compose solo para PostgreSQL + PostGIS local (<code>infra/docker-compose.yml</code>); la app se publica sin contenedor</td></tr>
+        </tbody>
+      </table>
+      <h3>Comunicación, datos y alojamiento</h3>
+      <table>
+        <thead><tr><th>Categoría</th><th>Especificación</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Categoría">Interfaz</td><td data-label="Especificación">API REST sobre HTTP; el cliente solo consume JSON</td></tr>
+          <tr><td data-label="Categoría">Formato de intercambio</td><td data-label="Detalle">JSON</td></tr>
+          <tr><td data-label="Categoría">Cifrado en el sitio</td><td data-label="Especificación">HTTPS</td></tr>
+          <tr><td data-label="Categoría">Alojamiento del sitio</td><td data-label="Especificación">Vercel (compatible también con Netlify)</td></tr>
+          <tr><td data-label="Categoría">Alojamiento de la API</td><td data-label="Especificación">Render: <a href="https://trazograph-api.onrender.com" rel="noopener" target="_blank">trazograph-api.onrender.com</a></td></tr>
+          <tr><td data-label="Categoría">Puerto de la API</td><td data-label="Especificación">8000 en ejecución local; en producción no se expone un puerto, se accede por HTTPS</td></tr>
+          <tr><td data-label="Categoría">Geolocalización</td><td data-label="Especificación">Coordenadas GPS; ubicación con mira central si no hay GPS</td></tr>
+          <tr><td data-label="Categoría">Entidades de datos</td><td data-label="Especificación">Nodo, tramo, línea, ponderación, reporte vial, parada informal, colaborador y cuentas</td></tr>
+        </tbody>
+      </table>
+      <h3>Red de transporte y reglas de cálculo</h3>
+      <table>
+        <thead><tr><th>Parámetro</th><th>Valor</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Parámetro">Grafo demostrativo</td><td data-label="Valor">64 nodos, 10 líneas, 178 tramos (grado medio 2,78)</td></tr>
+          <tr><td data-label="Parámetro">Cobertura en la app</td><td data-label="Valor">64 paradas, 10 líneas y 16 zonas conocidas</td></tr>
+          <tr><td data-label="Parámetro">Líneas locales (ejemplos)</td><td data-label="Valor">Mañongo, La Coromoto, Chinita y Sabaneta</td></tr>
+          <tr><td data-label="Parámetro">Hora pico (días hábiles)</td><td data-label="Valor">6:00 a 9:00 y 16:00 a 19:00</td></tr>
+          <tr><td data-label="Parámetro">Factores de peso</td><td data-label="Valor">Congestión, clima y perfil de seguridad</td></tr>
+          <tr><td data-label="Parámetro">Moneda de tarifas</td><td data-label="Valor">Bolívares (Bs), con cálculo de transbordos; referencia demo: US$ 0,50 ≈ Bs 200 por abordaje</td></tr>
+        </tbody>
+      </table>
+      <h3>Requisitos físicos y del entorno</h3>
+      <table>
+        <thead><tr><th>Elemento</th><th>Especificación</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Elemento">Equipo del usuario</td><td data-label="Especificación">Teléfono u otro equipo con navegador web; no requiere instalación ni material físico</td></tr>
+          <tr><td data-label="Elemento">Navegadores recomendados</td><td data-label="Especificación">Versiones actuales de Chrome, Edge, Firefox o Safari; no se fijó una versión mínima</td></tr>
+          <tr><td data-label="Elemento">Requisitos mínimos del servidor</td><td data-label="Especificación">No fijados para la demo: la API corre en el plan gratuito de Render y la base es administrada en Supabase</td></tr>
+          <tr><td data-label="Elemento">Equipo usado en las pruebas</td><td data-label="Especificación">AMD Ryzen 5 5600G (6 núcleos, 12 hilos, 3,9 GHz), 15,87 GB de RAM, Windows 11 Pro (10.0.26300)</td></tr>
+          <tr><td data-label="Elemento">Dimensiones y alimentación</td><td data-label="Especificación">No aplica: es un sistema de software</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ficha-arquitectura">
+    <summary><span class="num">4</span><h2>Arquitectura y funcionamiento</h2></summary>
+    <div class="body">
+      <p>El grafo urbano se carga en memoria al iniciar el sistema y se recarga ante cada actualización de tráfico. El cliente solo consulta la API; no accede directamente al motor ni a la base de datos.</p>
+      <figure>
+        <ol class="layers" reversed aria-label="Arquitectura por capas">
+          <li><span class="num">6</span><div><strong>Presentación: web + Leaflet</strong><small>Mapa interactivo, cuenta, boleto y asistente</small></div></li>
+          <li><span class="num">5</span><div><strong>API REST (FastAPI / Uvicorn)</strong><small>Rutas, tráfico, nodo cercano, cuentas, auditoría y comunidad</small></div></li>
+          <li><span class="num">4</span><div><strong>Módulo de pesos dinámicos</strong><small>Congestión, clima y seguridad</small></div></li>
+          <li><span class="num">3</span><div><strong>Motor D'Esopo-Pape</strong><small>Grafo en RAM y cola de doble extremo</small></div></li>
+          <li><span class="num">2</span><div><strong>Base de datos geoespacial (PostgreSQL + PostGIS)</strong><small>Nodos, tramos, líneas, reportes, cuentas y repositorios</small></div></li>
+          <li><span class="num">1</span><div><strong>Configuración</strong><small>Variables de entorno</small></div></li>
+        </ol>
+        <figcaption>Arquitectura por capas. La API conecta con pesos y motor; ambos usan la base de datos.</figcaption>
+      </figure>
+      <h3>Flujo de una consulta de ruta</h3>
+      <ol class="timeline">
+        <li>El usuario indica origen, destino y perfil (rápida o segura).</li>
+        <li>El cliente web solicita la ruta a la API por JSON.</li>
+        <li>La API valida los datos de entrada.</li>
+        <li>La API solicita el cálculo al motor y consulta los pesos vigentes.</li>
+        <li>El motor resuelve el camino mínimo en el grafo en memoria.</li>
+        <li>La API devuelve ruta, tiempo, tarifa y pasos; el cliente lo dibuja en el mapa.</li>
+      </ol>
+      <h3>Cómo funciona el grafo</h3>
+      <p>Cada parada o intersección es un <strong>nodo</strong> y cada tramo es una <strong>conexión con un costo</strong>. El motor busca el camino de menor costo total.</p>
+      <figure>
+        <svg class="graph" style="display:block;width:100%;max-width:420px;margin:auto" viewBox="0 0 320 200" role="img" aria-label="Ejemplo: la ruta de menor costo de A a D es A, C, B, D con costo 6">
+          <g stroke="#CBD5E1" stroke-width="3"><line x1="30" y1="100" x2="190" y2="35"/><line x1="120" y1="165" x2="290" y2="120"/></g>
+          <g stroke="#0369A1" stroke-width="5"><line x1="30" y1="100" x2="120" y2="165"/><line x1="120" y1="165" x2="190" y2="35"/><line x1="190" y1="35" x2="290" y2="120"/></g>
+          <g fill="#FFFFFF" stroke="#CBD5E1"><circle cx="110" cy="67.5" r="11"/><circle cx="75" cy="132.5" r="11"/><circle cx="155" cy="100" r="11"/><circle cx="240" cy="77.5" r="11"/><circle cx="205" cy="142.5" r="11"/></g>
+          <g fill="#0F172A" font-family="system-ui" font-size="13" font-weight="700" text-anchor="middle"><text x="110" y="72">4</text><text x="75" y="137">2</text><text x="155" y="105">1</text><text x="240" y="82">3</text><text x="205" y="147">8</text></g>
+          <g fill="#0F172A" stroke="#38BDF8" stroke-width="3"><circle cx="30" cy="100" r="18"/><circle cx="190" cy="35" r="18"/><circle cx="120" cy="165" r="18"/><circle cx="290" cy="120" r="18"/></g>
+          <g fill="#F8FAFC" font-family="system-ui" font-size="14" font-weight="700" text-anchor="middle"><text x="30" y="105">A</text><text x="190" y="40">B</text><text x="120" y="170">C</text><text x="290" y="125">D</text></g>
+        </svg>
+        <figcaption>Ejemplo ilustrativo (no son datos reales): de A a D, A → C → B → D cuesta 2 + 1 + 3 = 6 y es el menor.</figcaption>
+      </figure>
+      <h3>Modelo de datos</h3>
+      <table>
+        <thead><tr><th>Relación</th><th>Cardinalidad</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Relación">Una línea agrupa tramos</td><td data-label="Cardinalidad">1 a N</td></tr>
+          <tr><td data-label="Relación">Un tramo (a pie o autobús) conecta nodos</td><td data-label="Cardinalidad">Cada tramo conecta 2 nodos</td></tr>
+          <tr><td data-label="Relación">Las ponderaciones modifican un tramo</td><td data-label="Cardinalidad">N a 1</td></tr>
+          <tr><td data-label="Relación">Los reportes viales afectan un tramo</td><td data-label="Cardinalidad">N a 1</td></tr>
+          <tr><td data-label="Relación">Un colaborador registra reportes y paradas informales</td><td data-label="Cardinalidad">1 a N</td></tr>
+          <tr><td data-label="Relación">Una parada informal es un nodo</td><td data-label="Cardinalidad">1 a 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ficha-requisitos">
+    <summary><span class="num">5</span><h2>Requisitos y casos de uso</h2></summary>
+    <div class="body">
+      <h3>Actores</h3>
+      <table>
+        <thead><tr><th>Actor</th><th>Funciones</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Actor">Usuario del transporte</td><td data-label="Funciones">Consulta rutas y tarifas; elige perfil rápido o seguro</td></tr>
+          <tr><td data-label="Actor">Colaborador comunitario</td><td data-label="Funciones">Además, registra paradas informales y reporta eventos viales</td></tr>
+          <tr><td data-label="Actor">Administrador de datos</td><td data-label="Funciones">Actualiza líneas y tarifas, y revisa la auditoría protegida</td></tr>
+        </tbody>
+      </table>
+      <h3>Requisitos funcionales</h3>
+      <table>
+        <thead><tr><th>Código</th><th>Requisito</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Código">RF-01</td><td data-label="Requisito">Calcular la ruta óptima entre dos puntos, combinando tramos a pie y en autobús</td></tr>
+          <tr><td data-label="Código">RF-02</td><td data-label="Requisito">Ajustar los pesos del grafo según reportes de congestión y clima</td></tr>
+          <tr><td data-label="Código">RF-03</td><td data-label="Requisito">Ofrecer perfiles de ruta rápida o segura</td></tr>
+          <tr><td data-label="Código">RF-04</td><td data-label="Requisito">Calcular la tarifa del recorrido, incluidos los transbordos</td></tr>
+          <tr><td data-label="Código">RF-05</td><td data-label="Requisito">Registrar paradas informales aportadas por la comunidad</td></tr>
+          <tr><td data-label="Código">RF-06</td><td data-label="Requisito">Registrar reportes viales y asignar reputación a quien aporta</td></tr>
+          <tr><td data-label="Código">RF-07</td><td data-label="Requisito">Consultar entradas, salidas y actividad con una cuenta administradora</td></tr>
+        </tbody>
+      </table>
+      <h3>Requisitos no funcionales y de seguridad</h3>
+      <table>
+        <thead><tr><th>Código</th><th>Requisito</th><th>Estado en el sistema</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Código">RNF-01</td><td data-label="Requisito">Respuesta compatible con el uso interactivo</td><td data-label="Estado">Grafo en memoria; medido</td></tr>
+          <tr><td data-label="Código">RNF-02</td><td data-label="Requisito">Operación sobre redes de tamaño urbano</td><td data-label="Estado">Probado con 90.000 nodos</td></tr>
+          <tr><td data-label="Código">RNF-03</td><td data-label="Requisito">Componentes modificables y comprobables por separado</td><td data-label="Estado">Capas separadas, Repository y pruebas</td></tr>
+          <tr><td data-label="Código">RNF-04</td><td data-label="Requisito">Lectura consistente del grafo en consultas concurrentes</td><td data-label="Estado">Bloqueo asíncrono</td></tr>
+          <tr><td data-label="Código">RS-01</td><td data-label="Requisito">Sin acceso directo del cliente a datos o motor</td><td data-label="Estado">API como único punto de acceso</td></tr>
+          <tr><td data-label="Código">RS-02</td><td data-label="Requisito">Validación de datos de entrada</td><td data-label="Estado">Validación automática de FastAPI</td></tr>
+          <tr><td data-label="Código">RS-03</td><td data-label="Requisito">Calificar la confiabilidad de los reportes</td><td data-label="Estado">Reputación de colaboradores</td></tr>
+          <tr><td data-label="Código">RS-04</td><td data-label="Requisito">Autenticar y controlar el acceso a la auditoría</td><td data-label="Estado">Implementado: roles y token con rol administrador; los reportes comunitarios siguen sin moderación humana</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ficha-rendimiento">
+    <summary><span class="num">6</span><h2>Rendimiento y resultados</h2></summary>
+    <div class="body">
+      <div class="kpis">
+        <div><b>&lt;10 ms</b><span>grafo de 64 nodos</span></div>
+        <div><b>≈115 ms</b><span>grafo de 90.000 nodos</span></div>
+        <div><b>178</b><span>tramos en la red demo</span></div>
+        <div><b>225</b><span>pruebas automatizadas</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Escenario</th><th>Tamaño</th><th>Tiempo de resolución</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Escenario">Grafo demostrativo de Maracaibo</td><td data-label="Tamaño">64 nodos y 178 tramos</td><td data-label="Tiempo">Menor de 10 ms</td></tr>
+          <tr><td data-label="Escenario">Prueba de mayor escala (rejilla sintética)</td><td data-label="Tamaño">90.000 nodos y 358.800 aristas</td><td data-label="Tiempo">Aproximadamente 115 ms</td></tr>
+        </tbody>
+      </table>
+      <h3>Condiciones de la medición</h3>
+      <ul>
+        <li>5 ejecuciones de calentamiento y 30 repeticiones medidas por grafo.</li>
+        <li>Un solo par origen-destino por grafo (1→9 en Maracaibo; esquina a esquina en la rejilla).</li>
+        <li>Solo el motor D'Esopo-Pape en memoria: excluye base de datos, red y capa HTTP.</li>
+        <li>Sin usuarios simultáneos ni recarga de pesos durante la consulta.</li>
+        <li>La rejilla es dirigida, de 300 × 300, con pesos aleatorios (semilla 42); no proviene de OpenStreetMap.</li>
+        <li>No se publicaron por separado la media y el percentil 95: las cifras anteriores son los tiempos representativos informados por el benchmark.</li>
+      </ul>
+      <p><strong>Interpretación:</strong> los 115 ms quedan ligeramente por encima del umbral de 0,1 s de respuesta inmediata (Nielsen, 1993) y muy por debajo de 1 s. No representan la latencia de extremo a extremo.</p>
+      <h3>Resultados de análisis y diseño</h3>
+      <p>Se obtuvieron los requisitos funcionales, no funcionales y de seguridad; modelos de casos de uso, datos y secuencia; una arquitectura por capas; y una plataforma web con Leaflet que consume la API sin duplicar la lógica de cálculo.</p>
+    </div>
+  </details>
+
+  <details id="ficha-despliegue">
+    <summary><span class="num">7</span><h2>Instalación y despliegue</h2></summary>
+    <div class="body">
+      <p><strong>Para el usuario no hay instalación:</strong> abre el sitio en el navegador y listo. Esta sección es solo para personal técnico que quiera replicar el proyecto.</p>
+      <table>
+        <thead><tr><th>Paso</th><th>Qué se hace</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Paso">Código fuente</td><td data-label="Qué se hace">Clonar <a href="https://github.com/jhonmariobenavidesgarcia-hash/smart-urban-router" rel="noopener" target="_blank">el repositorio en GitHub</a></td></tr>
+          <tr><td data-label="Paso">Dependencias</td><td data-label="Qué se hace"><code>pip install -r requirements.txt</code> (Python 3.13)</td></tr>
+          <tr><td data-label="Paso">Base de datos</td><td data-label="Qué se hace">PostgreSQL + PostGIS local con <code>infra/docker-compose.yml</code> o proyecto Supabase; aplicar migraciones con <code>python scripts/aplicar_migraciones.py</code></td></tr>
+          <tr><td data-label="Paso">Variables de entorno</td><td data-label="Qué se hace">Copiar <code>.env.example</code> a <code>.env</code> y completar sin claves reales; en producción se configuran en Render</td></tr>
+          <tr><td data-label="Paso">API local</td><td data-label="Qué se hace"><code>python -m uvicorn api.main:app --host 0.0.0.0 --port 8000</code></td></tr>
+          <tr><td data-label="Paso">Publicación</td><td data-label="Qué se hace">Frontend en Vercel desde <code>gui/static</code> (sin build); API en Render; base en Supabase</td></tr>
+          <tr><td data-label="Paso">Pruebas</td><td data-label="Qué se hace"><code>python -m pytest tests/ -q</code></td></tr>
+        </tbody>
+      </table>
+      <blockquote><p>Las credenciales de la cuenta administradora se entregan por canal privado y <strong>nunca</strong> se versionan en el repositorio.</p></blockquote>
+      <h3>Mantenimiento técnico</h3>
+      <table>
+        <thead><tr><th>Tarea</th><th>Frecuencia</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Tarea">Actualizar líneas, tarifas y horarios</td><td data-label="Frecuencia">Cuando cambien los datos de la red o de precios</td></tr>
+          <tr><td data-label="Tarea">Recargar el grafo tras cambios de tráfico</td><td data-label="Frecuencia">En cada actualización</td></tr>
+          <tr><td data-label="Tarea">Respaldar la base de datos</td><td data-label="Frecuencia">A cargo del proveedor administrado; no hay política pública definida en la demo</td></tr>
+          <tr><td data-label="Tarea">Actualizar dependencias y repetir pruebas</td><td data-label="Frecuencia">Antes de cada despliegue o cambio relevante</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ficha-limitaciones">
+    <summary><span class="num">8</span><h2>Limitaciones y trabajo futuro</h2></summary>
+    <div class="body">
+      <h3>Limitaciones</h3>
+      <ul>
+        <li>El grafo demostrativo es pequeño frente a la red real de la ciudad.</li>
+        <li>No se ha validado con usuarios finales; los requisitos no surgieron de entrevistas.</li>
+        <li>No se midió el rendimiento con usuarios simultáneos.</li>
+        <li>La auditoría está protegida con roles, pero los reportes comunitarios siguen sin moderación humana.</li>
+        <li>La calidad de la información depende de los reportes comunitarios.</li>
+        <li>Tarifas y horarios cambian con rapidez.</li>
+        <li>La ventaja de D'Esopo-Pape sobre Dijkstra es una hipótesis: no se comparó experimentalmente.</li>
+      </ul>
+      <h3>Líneas futuras</h3>
+      <ul>
+        <li>Validación con usuarios y pruebas de usabilidad.</li>
+        <li>Moderación de reportes y pruebas de seguridad adicionales.</li>
+        <li>Pruebas con usuarios simultáneos y en varios entornos.</li>
+        <li>Comparación con Dijkstra y búsqueda dirigida.</li>
+        <li>Más cobertura mediante levantamientos de campo y exportación a GTFS.</li>
+        <li>Predicción de congestión, uso con conectividad limitada y nuevos clientes sobre la API.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============================= PRESENTACIÓN ============================ -->
+<section class="panel" id="presentacion" aria-label="Presentación del sistema">
+  <p class="doc-title">Presentación del sistema</p>
+  <div class="intro">
+    <h2 style="font-size:1.15rem;margin:0 0 6px">Así se ve TrazoGraph</h2>
+    <p style="margin:0">Capturas tomadas del sitio público el 27/11/2026. Muestran datos de demostración. En las vistas internas se ocultaron las direcciones IP por privacidad. No hay folletos ni material impreso: todo se explica aquí.</p>
+  </div>
+
+  <div class="qr-box" id="presentacion-qr">
+    <h2>Verlo con más claridad, calma y comodidad</h2>
+    <div class="qr-row">
+      <a href="manual.html" aria-label="Abrir este manual en el teléfono"><img src="manual-qr.png" alt="Código QR que abre el manual virtual de TrazoGraph"></a>
+      <p>Escanea este código con la cámara del teléfono y se abrirá <strong>este mismo manual</strong> en tu móvil: sin folletos, sin instalación y con las capturas en grande. Si ya estás leyendo desde el celular, usa los botones de abajo. <strong>El QR no instala nada:</strong> solo abre la página publicada.</p>
+    </div>
+  </div>
+
+  <figure>
+    <img src="manual/01-portada.png" alt="Portada de TrazoGraph con el problema del transporte y un ejemplo de resultado" loading="lazy">
+    <figcaption><strong>1. Landing page.</strong> Explica el problema del transporte por puesto en Maracaibo y muestra un ejemplo de ruta antes de entrar al sistema.</figcaption>
+  </figure>
+  <figure>
+    <img src="manual/02-acceso.png" alt="Pantalla de acceso de la aplicación con invitado, demo y crear cuenta" loading="lazy">
+    <figcaption><strong>2. Acceso.</strong> Al tocar «Ver sistema» aparecen tres caminos: entrar como invitado, usar la cuenta de demostración o crear/ingresar con tu propia cuenta.</figcaption>
+  </figure>
+  <figure>
+    <img src="manual/03-planear.png" alt="Panel Planear con origen y destino elegidos" loading="lazy">
+    <figcaption><strong>3. Planear el viaje.</strong> El panel guía en tres pasos —origen, destino y ruta—. Aquí ya se eligió «Centro (Plaza Bolívar)» como salida y la URU como llegada.</figcaption>
+  </figure>
+  <figure>
+    <img src="manual/04-ruta.jpg" alt="Mapa con la ruta calculada y resumen de tiempo y tarifa" loading="lazy">
+    <figcaption><strong>4. Resultado en el mapa.</strong> La ruta se dibuja sobre las calles de la red demo; la tarjeta resume tiempo, tarifa y cantidad de pasos.</figcaption>
+  </figure>
+  <figure>
+    <img src="manual/05-panel-admin.png" alt="Panel de auditoría con resumen de cuentas, ingresos y fallos" loading="lazy">
+    <figcaption><strong>5. Panel de auditoría.</strong> Resumen de cuentas, ingresos, salidas y fallos. Solo se abre con una cuenta administradora real; la casilla de vista de la app es una demostración visual.</figcaption>
+  </figure>
+  <figure>
+    <img src="manual/06-auditoria.png" alt="Auditoría detallada con pestañas, buscador y filtros" loading="lazy">
+    <figcaption><strong>6. Auditoría detallada.</strong> Eventos, ingresos y cuentas con búsqueda, filtros y paginación. Cada fila abre su registro completo sin contraseñas ni claves.</figcaption>
+  </figure>
+
+  <div class="cta">
+    <a href="app.html">Ver sistema</a>
+    <a href="index.html">Ver landing page</a>
+  </div>
+</section>
+
+<!-- =========================== MANUAL DE USUARIO ========================== -->
+<section class="panel" id="manual" aria-label="Manual de usuario">
+  <p class="doc-title">Manual de usuario · v1.0</p>
+  <nav class="index" aria-label="Índice de manual de usuario">
+    <a href="#manual-bienvenida">Bienvenida</a>
+    <a href="#manual-antes">Antes de empezar</a>
+    <a href="#manual-inicio">Inicio rápido</a>
+    <a href="#manual-funciones">Funciones</a>
+    <a href="#manual-problemas">Problemas</a>
+    <a href="#manual-cuidados">Cuidados</a>
+    <a href="#manual-seguridad">Seguridad</a>
+    <a href="#manual-soporte">Soporte</a>
+  </nav>
+  <button class="all" type="button" hidden>Abrir todo</button>
+
+  <details id="manual-bienvenida" open>
+    <summary><span class="num">1</span><h2>Bienvenida</h2></summary>
+    <div class="body">
+      <p>¡Te damos la bienvenida a <strong>TrazoGraph</strong>! Te ayuda a moverte por Maracaibo: indica qué puesto tomar, dónde bajarte, cuánto caminar y cuánto pagar.</p>
+      <blockquote><p><strong>Es una versión de demostración.</strong> El trazado de las líneas es ilustrativo, no es el recorrido oficial y todavía no reemplaza el conocimiento de quien usa el puesto a diario. Este manual es virtual: no hay folleto impreso ni accesorios que instalar.</p></blockquote>
+    </div>
+  </details>
+
+  <details id="manual-antes">
+    <summary><span class="num">2</span><h2>Antes de empezar</h2></summary>
+    <div class="body">
+      <h3>Qué necesitas</h3>
+      <ul>
+        <li>Un teléfono u otro equipo con navegador web actualizado (Chrome, Edge, Firefox o Safari). No se instala nada.</li>
+        <li>Conexión a internet.</li>
+        <li>Permiso de ubicación, solo si quieres usar tu GPS. También puedes ubicarte con la mira central o fijar el origen en el mapa.</li>
+        <li>Permiso de micrófono, si el navegador lo pide al usar la voz del asistente.</li>
+      </ul>
+      <h3>Qué incluye TrazoGraph</h3>
+      <table>
+        <thead><tr><th>Parte</th><th>Para qué sirve</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Parte"><a href="index.html">Página principal</a></td><td data-label="Para qué sirve">Conocer el proyecto y el Pase Libre</td></tr>
+          <tr><td data-label="Parte"><a href="app.html">Aplicación beta</a></td><td data-label="Para qué sirve">Planear viajes, ver alertas y gestionar tu cuenta</td></tr>
+          <tr><td data-label="Parte">Pestañas Planear, Mi ruta, Cerca y Alertas</td><td data-label="Para qué sirve">Las cuatro áreas principales de la app</td></tr>
+          <tr><td data-label="Parte">Asistente</td><td data-label="Para qué sirve">Chat para resolver dudas sobre la ruta</td></tr>
+          <tr><td data-label="Parte">Panel de auditoría</td><td data-label="Para qué sirve">Uso interno protegido con cuenta administradora</td></tr>
+          <tr><td data-label="Parte">Este documento</td><td data-label="Para qué sirve">Ficha técnica, presentación y manual de usuario</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="manual-inicio" open>
+    <summary><span class="num">3</span><h2>Guía de inicio rápido</h2></summary>
+    <div class="body">
+      <ol>
+        <li>Toca <a href="app.html">Ver sistema</a>. Si es la primera vez, verás la pantalla de acceso.</li>
+        <li>Elige cómo entrar: <strong>invitado</strong> (solo consulta, no guarda nada), <strong>cuenta de demostración</strong>, o <strong>Crear cuenta / Ingresar</strong>.</li>
+        <li>En <strong>Planear</strong>, fija el origen: toca <strong>Usar mi ubicación</strong>, <strong>Fijar origen en el mapa</strong> o mueve el mapa bajo la mira y confirma.</li>
+        <li>Elige el destino buscando un lugar (por ejemplo URU o Sabaneta) o tocando el mapa.</li>
+        <li>En <strong>Más opciones</strong> selecciona <strong>Más rápida</strong> o <strong>Más segura</strong> y la forma de pago: al subir o con pase.</li>
+        <li>Toca <strong>Calcular ruta</strong> y revisa los pasos, el tiempo y la tarifa.</li>
+        <li>Toca <strong>Iniciar navegación</strong> y sigue el recorrido desde el mapa.</li>
+      </ol>
+    </div>
+  </details>
+
+  <details id="manual-funciones">
+    <summary><span class="num">4</span><h2>Cómo usar cada función</h2></summary>
+    <div class="body">
+      <h3>Entrar o crear una cuenta</h3>
+      <ul>
+        <li><strong>Invitado:</strong> consulta paradas, rutas y alertas sin guardar datos.</li>
+        <li><strong>Cuenta demo:</strong> entra directo sin formularios; sirve solo para probar.</li>
+        <li><strong>Crear cuenta:</strong> pide nombres y apellidos, contraseña (mínimo 4 caracteres), cédula V- o E- de 7 u 8 dígitos, teléfono (+58 y 10 dígitos), correo de verificación (@gmail.com, @yahoo.com, @yahoo.es, @outlook.com o @outlook.es) y una palabra de seguridad. La foto de la cédula es opcional.</li>
+        <li><strong>Ingresar:</strong> usa tus nombres, apellidos y contraseña.</li>
+        <li>La palabra de seguridad no debe contener tu nombre, cédula, teléfono, correo ni fechas. No hace falta para mostrar el QR: solo protege la activación del Pase Libre.</li>
+      </ul>
+      <blockquote><p>La cuenta es de demostración y se guarda <strong>solo en el navegador de ese equipo</strong>. Usa datos de prueba y evita subir la foto de tu cédula real.</p></blockquote>
+
+      <h3>Elegir origen y destino</h3>
+      <ul>
+        <li>Busca un lugar o una parada, o toca el mapa. Cada punto se ajusta a la <strong>parada más cercana</strong>.</li>
+        <li><strong>Sin GPS:</strong> usa <strong>Ubicar con mira central</strong> o <strong>Fijar origen en el mapa</strong>. El mapa se mueve y la mira queda fija.</li>
+        <li>La app evita caminatas mayores a 600 m: si no hay parada cerca, pide otro punto en lugar de inventar una ruta.</li>
+        <li>Usa los filtros para ver universidades, salud, colegios, compras, terminales, avenidas, zonas, paradas o esquinas.</li>
+        <li>Puedes añadir paradas intermedias desde <strong>Más opciones</strong>.</li>
+      </ul>
+
+      <h3>Calcular y entender la ruta</h3>
+      <table>
+        <thead><tr><th>Opción</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Opción">Más rápida</td><td data-label="Qué hace">Prioriza llegar en menos tiempo</td></tr>
+          <tr><td data-label="Opción">Más segura</td><td data-label="Qué hace">Evita zonas de cuidado y muestra avisos para quien camina</td></tr>
+        </tbody>
+      </table>
+      <p>El resultado separa los tramos <strong>a pie</strong> y <strong>en bus o puesto</strong>, con el tiempo y la tarifa total. En horas pico (días hábiles, 6:00 a 9:00 y 16:00 a 19:00) el cálculo aplica factores de congestión. El pasaje de referencia es Bs 200 (US$ 0,50) por persona y abordaje; con pase se muestra Bs 0.</p>
+
+      <h3>Navegar durante el viaje</h3>
+      <ol>
+        <li>Con la ruta calculada, toca <strong>Iniciar navegación</strong>.</li>
+        <li>Sigue los pasos en el mapa: verás la calle actual, los metros restantes y el aviso «Bájate en esta parada».</li>
+        <li>Usa los controles para <strong>pausar</strong>, <strong>reiniciar</strong> o <strong>finalizar</strong> el viaje.</li>
+      </ol>
+
+      <h3>Ver lugares cercanos y alertas</h3>
+      <ul>
+        <li>Abre <strong>Cerca</strong> para revisar lugares, paradas y novedades a tu alrededor. Actualiza la lista y filtra por categoría.</li>
+        <li>En <strong>Alertas</strong>, las zonas de precaución están <strong>ocultas al inicio</strong>: se muestran al elegir <strong>Más segura</strong> o activando su interruptor.</li>
+        <li>El mapa de calor ciudadano agrupa solicitudes en un radio aproximado de 300 m, con nivel bajo, medio o alto.</li>
+      </ul>
+
+      <h3>Reportar un evento</h3>
+      <ol>
+        <li>Toca primero en el mapa el lugar del evento.</li>
+        <li>Toca <strong>Reportar</strong> y luego <strong>Reportar evento</strong>.</li>
+        <li>Elige: lluvia fuerte, cierre o tranca, calle inundada, riesgo en la zona, parada saturada o pasa carrito.</li>
+        <li>Confirma que la ubicación mostrada es la correcta antes de enviar.</li>
+      </ol>
+      <p>Los reportes son datos de prueba de la demo: no están moderados y no deben incluir información personal de otras personas.</p>
+
+      <h3>Solicitar una parada o línea</h3>
+      <p>Usa el formulario <strong>Solicitar parada</strong> y, si lo deseas, toma el punto del mapa. La solicitud queda registrada para la comunidad y el administrador.</p>
+
+      <h3>Usar el asistente</h3>
+      <p>Abre <strong>Asistente</strong> desde el menú, escribe tu duda y envíala. También hay una opción de voz con el botón <strong>🎙️ Enviar</strong>. Verifica las respuestas importantes con la ruta mostrada.</p>
+
+      <h3>Mi cuenta, boleto y Pase Libre (demostración)</h3>
+      <table>
+        <thead><tr><th>Plan</th><th>Precio publicado</th><th>Vigencia</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Plan">Pasaje suelto, sin plan</td><td data-label="Precio">Bs 200 (US$ 0,50) por abordaje</td><td data-label="Vigencia">Según el viaje</td></tr>
+          <tr><td data-label="Plan">Mensual</td><td data-label="Precio">Bs 9.500</td><td data-label="Vigencia">30 días</td></tr>
+          <tr><td data-label="Plan">Trimestral (10 % de descuento)</td><td data-label="Precio">Bs 25.650</td><td data-label="Vigencia">90 días</td></tr>
+          <tr><td data-label="Plan">Anual (20 % de descuento)</td><td data-label="Precio">Bs 91.200</td><td data-label="Vigencia">365 días</td></tr>
+        </tbody>
+      </table>
+      <p><em>Precios consultados en el sitio el 26/11/2026. Pueden cambiar.</em></p>
+      <p><strong>Probar la activación del pase</strong> (demostración de la página principal):</p>
+      <ol>
+        <li>En la <a href="index.html">página principal</a>, abre la demostración del <strong>Pase Libre</strong>.</li>
+        <li>Elige el plan y el método: Pago Móvil, Zelle, Binance Pay (USDT) o PayPal.</li>
+        <li>Completa el campo de referencia y confirma.</li>
+        <li>Se genera una clave con formato <strong>TG-XXXX-XXXX-XXXX</strong>, un código QR y una cuenta regresiva según el plan elegido.</li>
+      </ol>
+      <p><strong>En la aplicación:</strong> abre <strong>Mi cuenta, boleto y viajes</strong>. Allí encuentras tus datos, el plan de pago (se activa con tu palabra de seguridad), el QR para abordar y tu historial. El QR se muestra aunque todavía no hayas guardado la palabra.</p>
+      <blockquote><p><strong>No envíes dinero.</strong> No se realizan cobros reales: el pase es solo una demostración y se guarda en el navegador.</p></blockquote>
+
+      <h3>Vista invitada, administrador y auditoría</h3>
+      <p>La casilla de la barra superior alterna entre <strong>Invitado · solo consultas</strong> y <strong>Administrador · panel interno</strong>. Es una <strong>vista de demostración</strong>: no cambia permisos. Para abrir <a href="admin.html">el panel de auditoría</a> o <a href="auditoria.html">la vista detallada</a> hace falta iniciar sesión con una cuenta administradora real; el backend valida el token y el rol en cada consulta. Al cerrar esa sesión, la casilla vuelve a invitado.</p>
+
+      <h3>Apariencia y cierre de sesión</h3>
+      <p>Cambia entre <strong>modo claro / oscuro</strong> desde el encabezado de este manual o desde las opciones de la app. En un equipo compartido, toca <strong>Cerrar sesión</strong> al terminar.</p>
+    </div>
+  </details>
+
+  <details id="manual-problemas">
+    <summary><span class="num">5</span><h2>Solución de problemas</h2></summary>
+    <div class="body">
+      <table>
+        <thead><tr><th>Problema</th><th>Causa probable</th><th>Solución</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Problema">El mapa no carga</td><td data-label="Causa">Conexión débil o interrumpida</td><td data-label="Solución">Revisa tus datos o Wi-Fi y recarga la página</td></tr>
+          <tr><td data-label="Problema">No se detecta mi ubicación</td><td data-label="Causa">Permiso denegado, GPS apagado o poca señal</td><td data-label="Solución">Activa la ubicación y el permiso del navegador, o usa la mira central</td></tr>
+          <tr><td data-label="Problema">El punto cambia de sitio</td><td data-label="Causa">Se ajusta a la parada más cercana</td><td data-label="Solución">Elige otra parada o un punto más próximo</td></tr>
+          <tr><td data-label="Problema">No aparecen las zonas de precaución</td><td data-label="Causa">Están ocultas por defecto</td><td data-label="Solución">Elige Más segura o activa el interruptor</td></tr>
+          <tr><td data-label="Problema">El reporte sale en otro lugar</td><td data-label="Causa">Se usa el último punto tocado o el centro del mapa</td><td data-label="Solución">Toca el lugar correcto antes de reportar</td></tr>
+          <tr><td data-label="Problema">La ruta no coincide con la calle</td><td data-label="Causa">El trazado es ilustrativo o hay datos sin actualizar</td><td data-label="Solución">Confirma con el conductor y reporta o solicita la corrección</td></tr>
+          <tr><td data-label="Problema">La tarifa cobrada es distinta</td><td data-label="Causa">Las tarifas cambian</td><td data-label="Solución">Confirma el precio antes de subir y avisa a soporte</td></tr>
+          <tr><td data-label="Problema">Aparece «Backend sin conexión»</td><td data-label="Causa">El servicio público está temporalmente fuera de línea (el plan gratuito puede despertarse tarde)</td><td data-label="Solución">Espera un momento y recarga. Mientras tanto no se calculan rutas nuevas ni se dibujan rutas de respaldo</td></tr>
+          <tr><td data-label="Problema">No puedo ingresar</td><td data-label="Causa">Datos mal escritos, otro equipo o datos del navegador borrados</td><td data-label="Solución">Revisa los datos en el equipo original o crea otra cuenta de prueba</td></tr>
+          <tr><td data-label="Problema">Desapareció mi pase o historial</td><td data-label="Causa">Se borraron los datos del navegador o usaste modo privado</td><td data-label="Solución">No se garantiza su recuperación; genera otro pase de demostración</td></tr>
+          <tr><td data-label="Problema">La voz no funciona</td><td data-label="Causa">Falta permiso de micrófono o el navegador no es compatible</td><td data-label="Solución">Revisa el permiso o escribe tu consulta</td></tr>
+          <tr><td data-label="Problema">Olvidé la contraseña o la palabra</td><td data-label="Causa">La demo no tiene recuperación automática por correo</td><td data-label="Solución">Crea otra cuenta de prueba o guarda una nueva palabra de seguridad en Mi cuenta</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="manual-cuidados">
+    <summary><span class="num">6</span><h2>Mantenimiento y cuidados</h2></summary>
+    <div class="body">
+      <ul>
+        <li>Mantén actualizado el navegador.</li>
+        <li>Recarga la app antes de viajar para ver la información más reciente.</li>
+        <li>Recuerda que borrar los datos del navegador elimina tu cuenta de demostración, pase e historial.</li>
+        <li>Revisa tarifas y recorridos: pueden cambiar.</li>
+        <li>Si encuentras un dato erróneo, avisa a soporte.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="manual-seguridad">
+    <summary><span class="num">7</span><h2>Seguridad y privacidad</h2></summary>
+    <div class="body">
+      <h3>Al viajar</h3>
+      <ul>
+        <li>No uses el teléfono mientras cruzas la calle o conduces.</li>
+        <li>Evita exhibir el teléfono en lugares donde te sientas inseguro.</li>
+        <li><strong>«Más segura» es una orientación, no una garantía.</strong> Observa tu entorno y decide con criterio propio.</li>
+        <li>En lluvias fuertes o calles inundadas, prioriza tu seguridad sobre la ruta sugerida.</li>
+      </ul>
+      <h3>Al usar la información</h3>
+      <ul>
+        <li>Los reportes comunitarios <strong>no están moderados</strong> y pueden ser erróneos o falsos.</li>
+        <li>Reporta solo hechos reales y no incluyas datos personales de otras personas.</li>
+        <li>Los tiempos de viaje son estimaciones.</li>
+      </ul>
+      <h3>Tus datos</h3>
+      <ul>
+        <li>La ubicación se usa solo cuando la pides; no hay rastreo en segundo plano.</li>
+        <li>Existe un informe de seguridad y un panel de auditoría interna, pero el proyecto sigue siendo una demo académica. No reutilices contraseñas ni registres datos sensibles reales.</li>
+        <li>Las credenciales administrativas se entregan por canal privado y nunca se publican en este manual.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="manual-soporte">
+    <summary><span class="num">8</span><h2>Soporte</h2></summary>
+    <div class="body">
+      <p>Escribe al equipo de TrazoGraph e indica tu equipo, navegador, lo que intentabas hacer y una captura sin datos personales.</p>
+      <ul>
+        <li><a href="mailto:jhonmariobenavidesgarcia@gmail.com">jhonmariobenavidesgarcia@gmail.com</a></li>
+        <li><a href="mailto:joseantoniogomezmarin01@gmail.com">joseantoniogomezmarin01@gmail.com</a></li>
+        <li><a href="mailto:Ivansantip24@gmail.com">Ivansantip24@gmail.com</a></li>
+      </ul>
+      <p>El tiempo de respuesta depende de la disponibilidad del equipo académico.</p>
+    </div>
+  </details>
+
+  <div class="cta">
+    <a href="app.html">Ver sistema</a>
+    <a href="index.html">Ver landing page</a>
+  </div>
+</section>
+</main>
+
+<footer>TrazoGraph v1.0 · Universidad Dr. José Gregorio Hernández · TecnoFingNova 2026 · Manual virtual</footer>
+
+<script>
+(function(){
+  var root=document.documentElement, panels=[].slice.call(document.querySelectorAll('.panel')),
+      tabs=[].slice.call(document.querySelectorAll('[data-tab]')), bar=document.querySelector('.tabs');
+  function get(){try{return localStorage.getItem('tg-docs-theme')}catch(e){return null}}
+  var theme=get()||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  root.setAttribute('data-theme',theme);
+  var tb=document.getElementById('theme'); tb.hidden=false;
+  tb.onclick=function(){theme=theme==='dark'?'light':'dark';root.setAttribute('data-theme',theme);
+    try{localStorage.setItem('tg-docs-theme',theme)}catch(e){}};
+
+  bar.setAttribute('role','presentation');
+  bar.firstElementChild.setAttribute('role','tablist');
+  tabs.forEach(function(t){t.setAttribute('role','tab');t.setAttribute('aria-controls',t.dataset.tab)});
+  panels.forEach(function(p){p.setAttribute('role','tabpanel')});
+
+  function show(key){
+    panels.forEach(function(p){p.hidden=p.id!==key});
+    tabs.forEach(function(t){t.setAttribute('aria-selected',String(t.dataset.tab===key))});
+  }
+  function route(scroll){
+    var id=location.hash.slice(1), el=id&&document.getElementById(id),
+        panel=el&&el.closest('.panel');
+    show(panel?panel.id:'ficha');
+    if(!panel||!scroll) return;
+    if(el.tagName==='DETAILS'){el.open=true}
+    el.scrollIntoView({block:'start'});
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest('a[href^="#"]'); if(!a) return;
+    e.preventDefault();
+    var h=a.getAttribute('href');
+    try{history.replaceState(null,'',h)}catch(err){location.hash=h}
+    route(true);
+  });
+  window.addEventListener('hashchange',function(){route(true)});
+
+  panels.forEach(function(p){
+    var b=p.querySelector('.all'), ds=[].slice.call(p.querySelectorAll('details'));
+    b.hidden=false;
+    function label(){b.textContent=ds.every(function(d){return d.open})?'Cerrar todo':'Abrir todo'}
+    b.onclick=function(){var open=!ds.every(function(d){return d.open});ds.forEach(function(d){d.open=open});label()};
+    ds.forEach(function(d){d.addEventListener('toggle',label)});
+    label();
+  });
+
+  route(false);
+})();
+</script>
+</body>
+</html>
