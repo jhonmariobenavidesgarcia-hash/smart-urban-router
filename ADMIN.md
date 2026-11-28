@@ -3,16 +3,15 @@
 Acceso: `https://trazograph.vercel.app/admin.html` (o `admin.html` en el host local).
 La página lleva `noindex,nofollow` para que no la indexen los buscadores.
 
-La app tiene una casilla única en la barra superior («Invitado · solo consultas» /
-«Administrador · panel interno») para alternar la vista de demostración del proyecto.
-Elegir «Administrador» muestra al instante la barra y los accesos admin; el panel
-queda a un clic del botón «Panel de auditoría». **No cambia permisos**: los datos
-siguen exigiendo el token de la cuenta administradora. Al entrar con esa cuenta, la
-casilla se pone sola en «Administrador»; al cerrar su sesión vuelve a «Invitado».
+La app **no tiene casilla de vista**: los accesos de auditoría aparecen solo al
+iniciar sesión con una cuenta cuyo `rol` real es `administrador`. En «Mi cuenta»
+se muestra el apartado «Permisos y autoridad» con el nivel de la sesión. El panel
+queda a un clic del botón «Panel de auditoría» y los datos siguen exigiendo el token
+de la cuenta administradora en cada consulta.
 
 Vista detallada: `https://trazograph.vercel.app/auditoria.html`. Se abre en una
 pestaña nueva con un clic desde «Auditoría detallada» del panel o desde la barra/menú
-de la app (visibles al elegir «Administrador» en la casilla). Incluye pestañas de
+de la app (visibles solo para la cuenta administradora). Incluye pestañas de
 eventos, ingresos y cuentas, búsqueda, filtros, paginación y el JSON completo de
 cada fila. No devuelve contraseñas, palabras de activación ni huellas de token.
 

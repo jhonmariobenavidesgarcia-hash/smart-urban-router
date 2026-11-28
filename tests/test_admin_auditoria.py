@@ -308,46 +308,43 @@ def test_rutas_atribuyen_uso_solo_con_token(monkeypatch) -> None:
     assert hasattr(rutas_router, "calcular_ruta")
 
 
-def test_casilla_unica_alterna_vista_invitado_y_administrador() -> None:
+def test_acceso_admin_solo_por_rol_real_sin_casilla() -> None:
     app_html = (RAIZ / "gui" / "static" / "app.html").read_text(encoding="utf-8")
     usuario = (RAIZ / "gui" / "static" / "usuario.js").read_text(encoding="utf-8")
     css = (RAIZ / "gui" / "static" / "style.css").read_text(encoding="utf-8")
+    cuenta_css = (RAIZ / "gui" / "static" / "cuenta.css").read_text(encoding="utf-8")
 
-    assert 'id="selector-vista"' in app_html
-    assert '<option value="invitado">Invitado · solo consultas</option>' in app_html
-    assert '<option value="administrador">Administrador · panel interno</option>' in app_html
+    # Un usuario común no puede activar la vista de administrador.
+    assert 'id="selector-vista"' not in app_html
+    assert 'id="permisos-box"' in app_html
     assert 'id="vista-admin-bar"' in app_html
-    assert 'id="menu-vista-pista"' in app_html
-
-    assert 'CLAVE_VISTA = "trazograph_vista_v1"' in usuario
+    assert "CLAVE_VISTA" not in usuario
+    assert "function establecerVista(" not in usuario
     assert "function vista()" in usuario
     assert "function esAdminInterfaz()" in usuario
-    assert "function establecerVista(" in usuario
-    assert 'admin.classList.toggle("oculto", !esAdminInterfaz())' in usuario
-    assert 'detalle.classList.toggle("oculto", !esAdminInterfaz())' in usuario
-    assert 'selectorVista.addEventListener("change"' in usuario
+    assert "function pintarPermisos()" in usuario
+    assert 'admin.classList.toggle("oculto", !esAdmin())' in usuario
+    assert 'detalle.classList.toggle("oculto", !esAdmin())' in usuario
     assert 'getElementById("btn-admin-panel")' in usuario
-    # La vista es solo interfaz: ningún dato admin se pide sin token real.
+    # La interfaz sigue al rol real; ningún dato admin se pide sin token real.
     assert "/cuentas/admin/" not in usuario
-    # El rol real manda sobre la casilla; al cerrar esa sesión se restaura.
-    assert 'var eraAdmin = esAdmin();' in usuario
-    assert 'sessionStorage.setItem(CLAVE_VISTA, "administrador")' in usuario
-    assert "sessionStorage.removeItem(CLAVE_VISTA)" in usuario
-    assert "Compatibilidad: una sesión admin iniciada antes de la casilla" in usuario
+    assert "Nivel: usuario común" in usuario
+    assert "Nivel: administrador" in usuario
 
-    assert ".vista-selector select" in css
+    assert ".vista-selector select" not in css
     assert ".vista-admin-bar" in css
+    assert ".permisos-box" in cuenta_css
 
 
-def test_mensajes_de_acceso_no_contradigan_la_casilla() -> None:
+def test_mensajes_de_acceso_no_mencionan_casilla_de_demostracion() -> None:
     admin = (RAIZ / "gui" / "static" / "admin.html").read_text(encoding="utf-8")
     detalle = (RAIZ / "gui" / "static" / "auditoria.html").read_text(encoding="utf-8")
     docs = (RAIZ / "ADMIN.md").read_text(encoding="utf-8")
 
     for texto in (admin, detalle, docs):
         assert "no aparece en el menú de los usuarios" not in texto
-    assert "«Administrador» en la casilla de la app" in admin
-    assert "«Administrador» en la casilla de la app" in detalle
-    assert "solo visible para la cuenta administradora" not in docs
-    assert "se pone sola en" in docs
+    assert "solo al iniciar sesión con una cuenta administradora real" in admin
+    assert "solo para una cuenta administradora real" in detalle
+    assert "no tiene casilla de vista" in docs
+    assert "Permisos y autoridad" in docs
 

@@ -21,7 +21,6 @@
   var CLAVE_CUENTA = "trazograph_cuenta_v1";
   var CLAVE_REMOTA = "trazograph_sesion_remota_v1";
   var CLAVE_ROL = "trazograph_rol_v1";
-  var CLAVE_VISTA = "trazograph_vista_v1";
 
   // ------------------------------------------------------------- utilidades
   function leerJSON(clave, respaldo) {
@@ -229,16 +228,10 @@
   }
   function esAdmin() { return esUsuario() && rol() === "administrador"; }
 
-  // La casilla de la barra cambia solo la INTERFAZ para la demostración del
-  // proyecto. No concede permisos: los endpoints admin siguen pidiendo el token
-  // con rol real y los datos se mantienen protegidos en el backend.
-  function vista() {
-    try {
-      return sessionStorage.getItem(CLAVE_VISTA) === "administrador"
-        ? "administrador" : "invitado";
-    } catch (e) { return "invitado"; }
-  }
-  function esAdminInterfaz() { return esAdmin() || vista() === "administrador"; }
+  // No hay casilla de vista: la interfaz sigue al ROL REAL de la cuenta.
+  // Un usuario común nunca puede activar opciones de administrador por su cuenta.
+  function vista() { return esAdmin() ? "administrador" : "invitado"; }
+  function esAdminInterfaz() { return esAdmin(); }
   function tieneCuentaGuardada() { return usuarios().length > 0; }
 
   function activo() {
@@ -300,15 +293,8 @@
         }).catch(function () {});
       } catch (e) { /* sin red: se cierra igual */ }
     }
-    var eraAdmin = esAdmin();
     sessionStorage.removeItem(CLAVE_SESION);
     sessionStorage.removeItem(CLAVE_MODO);
-    if (eraAdmin) {
-      // La vista se había ajustado sola al entrar la cuenta admin: al cerrar
-      // esa sesión vuelve a invitado. La elección manual de demostración se
-      // conserva si quien cierra la sesión no era administrador.
-      try { sessionStorage.removeItem(CLAVE_VISTA); } catch (e) { /* privado */ }
-    }
     try {
       localStorage.removeItem(CLAVE_REMOTA);
       localStorage.removeItem(CLAVE_ROL);
@@ -391,11 +377,6 @@
     guardarJSON(CLAVE_REMOTA, { token: respuesta.token, usuario: respuesta.usuario });
     try {
       localStorage.setItem(CLAVE_ROL, String(respuesta.rol || "usuario"));
-      // Un administrador real debe ver la casilla en "Administrador" para que
-      // la interfaz no contradiga los accesos que ya tiene su cuenta.
-      if (String(respuesta.rol || "") === "administrador") {
-        sessionStorage.setItem(CLAVE_VISTA, "administrador");
-      }
     } catch (e) { /* modo privado */ }
 
     var cuenta = leerJSON(CLAVE_CUENTA, {}) || {};
@@ -772,32 +753,41 @@
     if (salir) salir.classList.toggle("oculto", !esUsu);
     var cuenta = document.getElementById("btn-cuenta");
     if (cuenta) cuenta.classList.toggle("oculto", !esUsu);
-    // Acceso interno: visible para la cuenta admin y también cuando la casilla
-    // única de demostración está en "Administrador".
+    // Acceso interno: SOLO para una cuenta con rol administrador real.
     var admin = document.getElementById("btn-admin");
-    if (admin) admin.classList.toggle("oculto", !esAdminInterfaz());
+    if (admin) admin.classList.toggle("oculto", !esAdmin());
     var detalle = document.getElementById("btn-auditoria");
-    if (detalle) detalle.classList.toggle("oculto", !esAdminInterfaz());
+    if (detalle) detalle.classList.toggle("oculto", !esAdmin());
 
-    // La casilla se mantiene sincronizada con la vista guardada (persiste al
-    // recargar la app en la misma pestaña).
-    var selector = document.getElementById("selector-vista");
-    if (selector) selector.value = vista();
     var pista = document.getElementById("menu-vista-pista");
-    if (pista) {
-      pista.innerHTML = vista() === "administrador"
-        ? "Vista <b>administrador</b> (demostración): abre el panel interno con la cuenta admin."
-        : "Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. Si tienes cuenta en este equipo, ingresa para ver tu menú.";
+    if (pista && !esUsu) {
+      pista.innerHTML = "Estás en <b>modo consulta</b>: puedes ver paradas, rutas y alertas. " +
+        "Si tienes cuenta en este equipo, ingresa para ver tu menú.";
     }
     var barra = document.getElementById("vista-admin-bar");
-    if (barra) barra.classList.toggle("oculto", vista() !== "administrador");
+    if (barra) barra.classList.toggle("oculto", !esAdmin());
     document.body.dataset.vista = vista();
+    pintarPermisos();
   }
 
-  function establecerVista(valor) {
-    var siguiente = valor === "administrador" ? "administrador" : "invitado";
-    try { sessionStorage.setItem(CLAVE_VISTA, siguiente); } catch (e) { /* privado */ }
-    aplicarMenu();
+  /** Apartado visible en Mi cuenta: nivel de autoridad real de la sesión. */
+  function pintarPermisos() {
+    var box = document.getElementById("permisos-box");
+    if (!box) return;
+    box.classList.toggle("oculto", !esUsuario());
+    box.classList.toggle("es-admin", esAdmin());
+    if (!esUsuario()) { box.innerHTML = ""; return; }
+    box.innerHTML = esAdmin()
+      ? "<h3>Permisos y autoridad</h3>" +
+        "<p><b>Nivel: administrador.</b> Tu cuenta está verificada con permisos " +
+        "de administración en el servidor.</p>" +
+        "<ul><li>Puedes abrir el panel de auditoría y la auditoría detallada.</li>" +
+        "<li>Los datos se validan de nuevo en el backend en cada consulta.</li></ul>"
+      : "<h3>Permisos y autoridad</h3>" +
+        "<p><b>Nivel: usuario común.</b> Puedes consultar rutas, usar tu pase y " +
+        "reportar eventos; no tienes acceso a auditoría.</p>" +
+        "<ul><li>Sin permisos para ver cuentas, ingresos ni registros internos.</li>" +
+        "<li>Si necesitas acceso administrativo, usa una cuenta autorizada.</li></ul>";
   }
 
   function escaparHtml(texto) {
@@ -816,7 +806,6 @@
     esAdmin: esAdmin,
     vista: vista,
     esAdminInterfaz: esAdminInterfaz,
-    establecerVista: establecerVista,
     sincronizarPerfilRemoto: sincronizarPerfilRemoto,
     sesionDemo: sesionDemo,
     iniciarInvitado: iniciarInvitado,
@@ -844,26 +833,8 @@
     limpiarNombre: limpiarNombre,
   };
 
-  // Compatibilidad: una sesión admin iniciada antes de la casilla puede tener
-  // el rol guardado sin vista explícita. Si la persona no eligió nada, la
-  // casilla refleja el rol real; una elección manual ("invitado") se respeta.
-  if (esAdmin()) {
-    var guardada = null;
-    try { guardada = sessionStorage.getItem(CLAVE_VISTA); } catch (e) { /* privado */ }
-    if (!guardada) {
-      try { sessionStorage.setItem(CLAVE_VISTA, "administrador"); } catch (e) { /* privado */ }
-    }
-  }
-
-  // La casilla se instala aquí, antes de que app.js cargue, para que el cambio
-  // se vea aunque la persona todavía no haya salido de la pantalla de acceso.
-  var selectorVista = document.getElementById("selector-vista");
-  if (selectorVista) {
-    selectorVista.value = vista();
-    selectorVista.addEventListener("change", function () {
-      establecerVista(selectorVista.value);
-    });
-  }
+  // Los accesos de auditoría dependen solo del rol real; no hay casilla ni
+  // estado de vista almacenado que un usuario común pueda manipular.
   var barraPanel = document.getElementById("btn-admin-panel");
   if (barraPanel) barraPanel.addEventListener("click", function () {
     window.location.href = "admin.html";

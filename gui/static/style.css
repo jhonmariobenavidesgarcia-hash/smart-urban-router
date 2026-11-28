@@ -114,16 +114,6 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
 
 .top-acciones { display: flex; gap: 8px; align-items: center; }
 
-/* Casilla única de vista: invitado (solo consultas) / administrador. */
-.vista-selector { display: inline-flex; align-items: center; flex: 0 0 auto; }
-.vista-selector select {
-  height: 40px; max-width: 178px; padding: 0 6px; cursor: pointer;
-  border-radius: var(--radio-sm); border: 1px solid var(--glass-borde);
-  background: var(--solido); color: var(--texto);
-  font: inherit; font-size: .8rem; font-weight: 700;
-}
-.vista-selector select:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
-
 .btn-icono {
   display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto;
   border-radius: var(--radio-sm); border: 1px solid var(--glass-borde);
@@ -160,7 +150,7 @@ body[data-tema="claro"] .logo-oscuro { display: block; }
   border-color: var(--primario); background: var(--primario);
   color: #062b18; font-weight: 900;
 }
-/* Barra que aparece al elegir "Administrador" en la casilla superior. */
+/* Barra que aparece solo con una cuenta administradora real. */
 .vista-admin-bar {
   position: absolute;
   top: calc(max(10px, env(safe-area-inset-top)) + var(--top) + 38px);

@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <link rel="stylesheet" href="style.css?v=20261127j" />
   <link rel="stylesheet" href="login.css?v=20261124b" />
-  <link rel="stylesheet" href="cuenta.css?v=20261124c" />
+  <link rel="stylesheet" href="cuenta.css?v=20261128a" />
 </head>
 <body data-tema="oscuro">
   <div id="app">
@@ -24,14 +24,8 @@
         <span class="logo-texto"><b>Trazo</b>Graph</span>
       </a>
       <div class="top-acciones">
-        <!-- Una sola casilla para alternar la vista de demostración. Es visible
-             siempre: cambia la interfaz, nunca los permisos reales del backend. -->
-        <label class="vista-selector" title="Cambiar vista">
-          <select id="selector-vista" aria-label="Cambiar entre invitado y administrador">
-            <option value="invitado">Invitado · solo consultas</option>
-            <option value="administrador">Administrador · panel interno</option>
-          </select>
-        </label>
+        <!-- No hay casilla de vista: el acceso a auditoría depende solo del rol
+             real de la cuenta verificada por el backend. -->
         <!-- Un único disparador de opciones: con cuenta es el chip con nombre y
              sección activa; como invitado es el botón "Opciones". Nunca los dos. -->
         <button id="btn-menu" class="btn-icono" type="button" title="Opciones" aria-label="Opciones" aria-expanded="false" aria-controls="menu">
@@ -66,8 +60,8 @@
         <button id="btn-ingresar" class="menu-item" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-solid fa-right-to-bracket"></i></span> Ingresar</button>
       </div>
 
-      <!-- Las vistas se cambian SOLO en la barra de pestañas del panel. Aquí no
-           se duplican: este menú concentra cuenta, acciones y preferencias. -->
+      <!-- Este menú concentra cuenta, acciones y preferencias. Las opciones de
+           auditoría solo aparecen para una cuenta con rol administrador real. -->
       <div class="menu-grupo" role="group" aria-label="Mi cuenta">
         <!-- Un solo acceso: cuenta, pase, QR y viajes viven en el mismo sitio. -->
         <button id="btn-cuenta" class="menu-item oculto" type="button"><span class="mi-ico" aria-hidden="true"><i class="fa-regular fa-id-badge"></i></span> Mi cuenta, boleto y viajes</button>
@@ -84,11 +78,11 @@
       </div>
     </nav>
 
-    <!-- Se muestra sola al elegir "Administrador" en la casilla de arriba. -->
-    <div id="vista-admin-bar" class="vista-admin-bar oculto" role="region" aria-label="Vista administrador">
+    <!-- Solo se muestra al iniciar sesión con una cuenta administradora real. -->
+    <div id="vista-admin-bar" class="vista-admin-bar oculto" role="region" aria-label="Opciones de administrador">
       <div>
-        <strong>Vista administrador</strong>
-        <span>Modo de demostración · los datos reales siguen protegidos por la cuenta admin.</span>
+        <strong>Opciones de administrador</strong>
+        <span>Acceso habilitado para tu cuenta · los datos sensibles siguen protegidos en el servidor.</span>
       </div>
       <div class="vista-admin-acciones">
         <button id="btn-admin-panel" type="button" class="vista-admin-btn">Panel de auditoría</button>
@@ -462,6 +456,9 @@
 
         <div id="cuenta-resumen" class="cuenta-resumen"></div>
 
+        <!-- Apartado de permisos: nivel real de la cuenta según el backend. -->
+        <section id="permisos-box" class="permisos-box oculto" aria-label="Permisos y autoridad" aria-live="polite"></section>
+
         <!-- Solo dos vistas: tu identidad/estatus y tu pase con sus viajes. -->
         <div class="cuenta-tabs" role="tablist" aria-label="Secciones de la cuenta">
           <button class="cuenta-tab activo" data-seccion="cuenta" type="button" role="tab" aria-selected="true" aria-controls="cuenta-seccion-cuenta" id="cuenta-tab-cuenta">👤 Mi cuenta</button>
@@ -652,7 +649,7 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="config.js?v=20261127a"></script>
-  <script src="usuario.js?v=20261127e"></script>
+  <script src="usuario.js?v=20261128a"></script>
   <script src="cuenta.js?v=20261127a"></script>
   <script src="login.js?v=20261127c"></script>
 </body>

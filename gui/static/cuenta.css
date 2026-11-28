@@ -28,6 +28,24 @@
   font-weight: 800;
 }
 
+/* Apartado de permisos y autoridad: muestra el nivel real de la cuenta. */
+.permisos-box {
+  border: 1px solid var(--glass-borde);
+  border-left: 4px solid var(--texto-suave);
+  border-radius: 14px;
+  padding: .8rem .9rem;
+  margin: .4rem 0 1rem;
+  background: var(--tarjeta-2, var(--tarjeta));
+}
+.permisos-box.es-admin {
+  border-left-color: var(--primario);
+  background: color-mix(in srgb, var(--primario) 9%, var(--tarjeta));
+}
+.permisos-box h3 { margin: 0 0 .35rem; font-size: .92rem; color: var(--texto); }
+.permisos-box p { margin: 0; font-size: .82rem; line-height: 1.45; color: var(--texto-suave); }
+.permisos-box ul { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .8rem; line-height: 1.5; color: var(--texto-suave); }
+.permisos-box b { color: var(--texto); }
+
 #modal-cuenta .cuenta-tabs {
   position: sticky;
   top: 0;

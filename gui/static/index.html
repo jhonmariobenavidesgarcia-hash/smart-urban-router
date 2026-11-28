@@ -129,6 +129,13 @@ nav .btn{padding:.5rem .9rem;min-height:40px;font-size:.92rem}
 .pase li{display:flex;gap:.6rem;align-items:flex-start;color:#E2E8F0;font-size:.95rem}
 .pase li::before{content:"✔";color:var(--neon);font-weight:800}
 .pase-nota{font-size:.78rem;color:#94A3B8;margin-top:.9rem}
+.planes-lista{display:grid;grid-template-columns:1fr;gap:.55rem;margin:.2rem 0 1rem}
+.plan-card{display:grid;gap:.2rem;border:1px solid #1f4d3a;border-radius:12px;padding:.7rem .85rem;background:#0F241B80}
+.plan-card.destacado{border-color:var(--gold)}
+.plan-card b{font-size:.92rem;color:#fff}
+.plan-card span{font-size:.74rem;color:#94A3B8}
+.plan-card strong{font-size:1.05rem;color:var(--neon)}
+.plan-card strong small{display:block;font-size:.74rem;color:#CBD5E1;font-weight:500}
 .metodos{background:#0B1220cc;border:1px solid #24384f;border-radius:20px;padding:1.4rem}
 .metodos h3{font-size:1rem;color:#fff;margin-bottom:.9rem}
 .metodos-lista{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
@@ -222,6 +229,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 @media(min-width:640px){
   .seg-grid{grid-template-columns:1fr 1fr}
   .pase-grid{grid-template-columns:1.1fr .9fr;align-items:start}
+  .planes-lista{grid-template-columns:repeat(3,1fr)}
 }
 @media(min-width:720px){
   nav ul{display:flex}
@@ -386,6 +394,11 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     <div class="pase-grid">
       <div class="oferta">
         <div class="precio"><span class="valor" id="precio-mensual">Bs 9.500</span><span class="periodo" id="periodo-mensual">/ 30 días</span></div>
+        <div class="planes-lista" id="planes-lista" aria-label="Planes del Pase Libre">
+          <div class="plan-card destacado"><b>Mensual</b><span>30 días · sin descuento</span><strong>Bs 9.500<small>US$ 23,75</small></strong></div>
+          <div class="plan-card"><b>Trimestral</b><span>90 días · 10% de descuento</span><strong>Bs 25.650<small>US$ 64,13</small></strong></div>
+          <div class="plan-card"><b>Anual</b><span>365 días · 20% de descuento</span><strong>Bs 91.200<small>US$ 228,00</small></strong></div>
+        </div>
         <div class="comparativa">
           <div class="comp-fila">
             <span>Pagando pasaje día a día</span>
@@ -575,7 +588,7 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="config.js?v=20261127a"></script>
 <script src="usuario.js?v=20261127c"></script>
-<script src="landing.js?v=20261122e"></script>
+<script src="landing.js?v=20261128a"></script>
 <script>
 /* Estado del servicio + keep-alive suave (falla en silencio). */
 (function(){
@@ -706,8 +719,8 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     if(!sel) return;
     sel.innerHTML = T.planes.map(function(p){
       return '<option value="' + p.id + '">' + p.nombre + " · " + T.bs(p.bs) +
-        " / " + p.dias + " días" + (p.descuento ? " (–" + p.descuento + "%)" : "") +
-        "</option>";
+        " (" + T.usd(p.bs / T.tasaBsPorUsd) + ") / " + p.dias + " días" +
+        (p.descuento ? " (–" + p.descuento + "%)" : "") + "</option>";
     }).join("");
     sel.value = (leerPase() || {}).plan || T.planes[0].id;
     actualizarPlan();
@@ -716,7 +729,8 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     var plan = planActual();
     txt("modal-dias", String(plan.dias));
     txt("modal-nota-dias", String(plan.dias));
-    txt("pase-plan-elegido", plan.nombre + " · " + T.bs(plan.bs));
+    txt("pase-plan-elegido", plan.nombre + " · " + T.bs(plan.bs) +
+      " (" + T.usd(plan.bs / T.tasaBsPorUsd) + ")");
     pintarDetalle(metodoActual());
   }
   function dosDig(n){ return (n<10?"0":"") + n; }
@@ -725,7 +739,8 @@ footer a{color:#CBD5E1;overflow-wrap:anywhere}
     $("pase-codigo").textContent = pase.code;
     var plan = T.planPorId(pase.plan);
     txt("pase-plan-elegido", plan
-      ? plan.nombre + " · " + T.bs(plan.bs) + " · " + plan.dias + " días"
+      ? plan.nombre + " · " + T.bs(plan.bs) + " (" +
+        T.usd(plan.bs / T.tasaBsPorUsd) + ") · " + plan.dias + " días"
       : "Pase Libre");
     var d = new Date(pase.expira);
     $("pase-vence").textContent = d.toLocaleString("es-VE", { day:"2-digit", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit" });

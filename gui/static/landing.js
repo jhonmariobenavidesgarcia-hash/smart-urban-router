@@ -63,6 +63,23 @@
     enriquecido("precio-nota-planes", otros.join(" · "));
     texto("modal-dias", String(dias));
     texto("modal-nota-dias", String(dias));
+    pintarPlanes(bs, usd);
+  }
+
+  /** Muestra los MISMOS tres planes del sistema, con Bs y su equivalente USD. */
+  function pintarPlanes(bs, usd) {
+    var contenedor = document.getElementById("planes-lista");
+    if (!contenedor || !T || !T.planes) return;
+    contenedor.innerHTML = T.planes.map(function (p, i) {
+      var descuento = p.descuento
+        ? p.descuento + "% de descuento" : "Sin descuento";
+      var dolares = usd(Number(p.bs) / Number(T.tasaBsPorUsd || 1));
+      return '<div class="plan-card' + (i === 0 ? " destacado" : "") + '">' +
+        "<b>" + (p.nombre || "Plan") + "</b>" +
+        "<span>" + p.dias + " días · " + descuento + "</span>" +
+        "<strong>" + bs(p.bs) + "<small>" + dolares + "</small></strong>" +
+        "</div>";
+    }).join("");
   }
 
   function pintar() {
