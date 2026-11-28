@@ -769,6 +769,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
 
   panels.forEach(function(p){
     var b=p.querySelector('.all'), ds=[].slice.call(p.querySelectorAll('details'));
+    if(!b) return;
     b.hidden=false;
     function label(){b.textContent=ds.every(function(d){return d.open})?'Cerrar todo':'Abrir todo'}
     b.onclick=function(){var open=!ds.every(function(d){return d.open});ds.forEach(function(d){d.open=open});label()};
