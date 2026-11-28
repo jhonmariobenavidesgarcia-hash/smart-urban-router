@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F172A">
-<meta name="description" content="Manual virtual de TrazoGraph v1.0: ficha técnica, presentación con capturas reales y guía de usuario. Sin folletos ni instalación.">
+<meta name="description" content="Manual virtual de TrazoGraph v1.0: ficha técnica, capturas reales y guía de usuario. Sin folletos ni instalación.">
 <title>TrazoGraph · Manual virtual</title>
 <style>
 :root{
@@ -38,9 +38,9 @@ h1{margin:0;font-size:1.6rem;line-height:1.15;letter-spacing:-.02em}
 .badge{display:inline-block;margin-top:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--accent-bright);color:var(--accent-bright);font-size:.78rem;font-weight:700}
 
 .tabs{position:sticky;top:0;z-index:10;background:var(--brand);padding:8px 0 10px;box-shadow:0 4px 14px rgb(2 6 23/.25)}
-.tabs .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs .wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 4px;border-radius:12px;color:#E2E8F0;background:#1E293B;
-  font-weight:700;font-size:.84rem;text-decoration:none;text-align:center}
+  font-weight:700;font-size:.95rem;text-decoration:none;text-align:center}
 .tabs a[aria-selected="true"]{background:var(--accent-bright);color:#0F172A}
 
 main{padding-top:16px;padding-bottom:24px}
@@ -127,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
   <div class="wrap">
     <div class="top">
       <a class="pill" href="index.html">← Ver landing page</a>
-      <a class="pill" href="#presentacion-qr">📱 Ver en mi teléfono</a>
+      <a class="pill" href="#manual-qr">📱 Ver en mi teléfono</a>
       <button class="pill" id="theme" type="button" hidden aria-label="Cambiar entre modo claro y oscuro">◐ Tema</button>
     </div>
     <div class="id">
@@ -144,7 +144,6 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
 <nav class="tabs" aria-label="Secciones del manual">
   <div class="wrap">
     <a href="#ficha" id="tab-ficha" data-tab="ficha">Ficha técnica</a>
-    <a href="#presentacion" id="tab-presentacion" data-tab="presentacion">Presentación</a>
     <a href="#manual" id="tab-manual" data-tab="manual">Manual de usuario</a>
   </div>
 </nav>
@@ -447,57 +446,13 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
   </details>
 </section>
 
-<!-- ============================= PRESENTACIÓN ============================ -->
-<section class="panel" id="presentacion" aria-label="Presentación del sistema">
-  <p class="doc-title">Presentación del sistema</p>
-  <div class="intro">
-    <h2 style="font-size:1.15rem;margin:0 0 6px">Así se ve TrazoGraph</h2>
-    <p style="margin:0">Capturas tomadas del sitio público el 27/11/2026. Muestran datos de demostración. En las vistas internas se ocultaron las direcciones IP por privacidad. No hay folletos ni material impreso: todo se explica aquí.</p>
-  </div>
-
-  <div class="qr-box" id="presentacion-qr">
-    <h2>Verlo con más claridad, calma y comodidad</h2>
-    <div class="qr-row">
-      <a href="manual.html" aria-label="Abrir este manual en el teléfono"><img src="manual-qr.png" alt="Código QR que abre el manual virtual de TrazoGraph"></a>
-      <p>Escanea este código con la cámara del teléfono y se abrirá <strong>este mismo manual</strong> en tu móvil: sin folletos, sin instalación y con las capturas en grande. Si ya estás leyendo desde el celular, usa los botones de abajo. <strong>El QR no instala nada:</strong> solo abre la página publicada.</p>
-    </div>
-  </div>
-
-  <figure>
-    <img src="manual/01-portada.png" alt="Portada de TrazoGraph con el problema del transporte y un ejemplo de resultado" loading="lazy">
-    <figcaption><strong>1. Landing page.</strong> Explica el problema del transporte por puesto en Maracaibo y muestra un ejemplo de ruta antes de entrar al sistema.</figcaption>
-  </figure>
-  <figure>
-    <img src="manual/02-acceso.png" alt="Pantalla de acceso de la aplicación con invitado, demo y crear cuenta" loading="lazy">
-    <figcaption><strong>2. Acceso.</strong> Al tocar «Ver sistema» aparecen tres caminos: entrar como invitado, usar la cuenta de demostración o crear/ingresar con tu propia cuenta.</figcaption>
-  </figure>
-  <figure>
-    <img src="manual/03-planear.png" alt="Panel Planear con origen y destino elegidos" loading="lazy">
-    <figcaption><strong>3. Planear el viaje.</strong> El panel guía en tres pasos —origen, destino y ruta—. Aquí ya se eligió «Centro (Plaza Bolívar)» como salida y la URU como llegada.</figcaption>
-  </figure>
-  <figure>
-    <img src="manual/04-ruta.jpg" alt="Mapa con la ruta calculada y resumen de tiempo y tarifa" loading="lazy">
-    <figcaption><strong>4. Resultado en el mapa.</strong> La ruta se dibuja sobre las calles de la red demo; la tarjeta resume tiempo, tarifa y cantidad de pasos.</figcaption>
-  </figure>
-  <figure>
-    <img src="manual/05-panel-admin.png" alt="Panel de auditoría con resumen de cuentas, ingresos y fallos" loading="lazy">
-    <figcaption><strong>5. Panel de auditoría.</strong> Resumen de cuentas, ingresos, salidas y fallos. Solo se abre con una cuenta administradora real; la casilla de vista de la app es una demostración visual.</figcaption>
-  </figure>
-  <figure>
-    <img src="manual/06-auditoria.png" alt="Auditoría detallada con pestañas, buscador y filtros" loading="lazy">
-    <figcaption><strong>6. Auditoría detallada.</strong> Eventos, ingresos y cuentas con búsqueda, filtros y paginación. Cada fila abre su registro completo sin contraseñas ni claves.</figcaption>
-  </figure>
-
-  <div class="cta">
-    <a href="app.html">Ver sistema</a>
-    <a href="index.html">Ver landing page</a>
-  </div>
-</section>
+<!-- La presentación con capturas y el QR quedaron integrados en el Manual de usuario. -->
 
 <!-- =========================== MANUAL DE USUARIO ========================== -->
 <section class="panel" id="manual" aria-label="Manual de usuario">
   <p class="doc-title">Manual de usuario · v1.0</p>
   <nav class="index" aria-label="Índice de manual de usuario">
+    <a href="#manual-presentacion">Ver en el teléfono</a>
     <a href="#manual-bienvenida">Bienvenida</a>
     <a href="#manual-antes">Antes de empezar</a>
     <a href="#manual-inicio">Inicio rápido</a>
@@ -508,6 +463,46 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
     <a href="#manual-soporte">Soporte</a>
   </nav>
   <button class="all" type="button" hidden>Abrir todo</button>
+
+  <details id="manual-presentacion" open>
+    <summary><span class="num">★</span><h2>Así se ve TrazoGraph y cómo abrirlo en tu teléfono</h2></summary>
+    <div class="body">
+      <div class="qr-box" id="manual-qr">
+        <h2>Verlo con más claridad, calma y comodidad</h2>
+        <div class="qr-row">
+          <a href="manual.html" aria-label="Abrir este manual en el teléfono"><img src="manual-qr.png" alt="Código QR que abre el manual virtual de TrazoGraph"></a>
+          <p>Escanea este código con la cámara del teléfono y se abrirá <strong>este mismo manual</strong> en tu móvil: sin folletos, sin instalación y con las capturas en grande. Si ya estás leyendo desde el celular, no hace falta escanear. <strong>El QR no instala nada:</strong> solo abre la página publicada.</p>
+        </div>
+      </div>
+
+      <p>Las capturas siguientes se tomaron del sitio público el 27/11/2026. Muestran datos de demostración; en las vistas internas se ocultaron las direcciones IP por privacidad.</p>
+
+      <figure>
+        <img src="manual/01-portada.png" alt="Portada de TrazoGraph con el problema del transporte y un ejemplo de resultado" loading="lazy">
+        <figcaption><strong>1. Landing page.</strong> Explica el problema del transporte por puesto en Maracaibo y muestra un ejemplo de ruta antes de entrar al sistema.</figcaption>
+      </figure>
+      <figure>
+        <img src="manual/02-acceso.png" alt="Pantalla de acceso de la aplicación con invitado, demo y crear cuenta" loading="lazy">
+        <figcaption><strong>2. Acceso.</strong> Al tocar «Ver sistema» aparecen tres caminos: entrar como invitado, usar la cuenta de demostración o crear/ingresar con tu propia cuenta.</figcaption>
+      </figure>
+      <figure>
+        <img src="manual/03-planear.png" alt="Panel Planear con origen y destino elegidos" loading="lazy">
+        <figcaption><strong>3. Planear el viaje.</strong> El panel guía en tres pasos —origen, destino y ruta—. Aquí ya se eligió «Centro (Plaza Bolívar)» como salida y la URU como llegada.</figcaption>
+      </figure>
+      <figure>
+        <img src="manual/04-ruta.jpg" alt="Mapa con la ruta calculada y resumen de tiempo y tarifa" loading="lazy">
+        <figcaption><strong>4. Resultado en el mapa.</strong> La ruta se dibuja sobre las calles de la red demo; la tarjeta resume tiempo, tarifa y cantidad de pasos.</figcaption>
+      </figure>
+      <figure>
+        <img src="manual/05-panel-admin.png" alt="Panel de auditoría con resumen de cuentas, ingresos y fallos" loading="lazy">
+        <figcaption><strong>5. Panel de auditoría.</strong> Resumen de cuentas, ingresos, salidas y fallos. Solo se abre con una cuenta administradora real; la casilla de vista de la app es una demostración visual.</figcaption>
+      </figure>
+      <figure>
+        <img src="manual/06-auditoria.png" alt="Auditoría detallada con pestañas, buscador y filtros" loading="lazy">
+        <figcaption><strong>6. Auditoría detallada.</strong> Eventos, ingresos y cuentas con búsqueda, filtros y paginación. Cada fila abre su registro completo sin contraseñas ni claves.</figcaption>
+      </figure>
+    </div>
+  </details>
 
   <details id="manual-bienvenida" open>
     <summary><span class="num">1</span><h2>Bienvenida</h2></summary>
@@ -755,7 +750,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px 16px ca
         panel=el&&el.closest('.panel');
     show(panel?panel.id:'ficha');
     if(!panel||!scroll) return;
-    if(el.tagName==='DETAILS'){el.open=true}
+    var owner=el.closest('details'); if(owner) owner.open=true;
     el.scrollIntoView({block:'start'});
   }
   document.addEventListener('click',function(e){
