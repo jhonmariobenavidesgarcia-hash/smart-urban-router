@@ -88,6 +88,47 @@ def test_registro_y_perfil_guardan_nombres_en_mayusculas() -> None:
     )
     assert ".toUpperCase()" in entrada
 
+    usuario = (ESTATICO / "usuario.js").read_text(encoding="utf-8")
+    migracion = bloque(
+        "usuario.js", "function migrarNombresMayusculas() {", "migrarNombresMayusculas();"
+    )
+    assert ".toUpperCase()" in migracion
+    assert "CLAVE_CUENTA" in migracion
+
+
+def test_migracion_sql_normaliza_cuentas_existentes() -> None:
+    sql = (ROOT / "database" / "sql" / "015_nombres_mayusculas.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "UPDATE usuarios" in sql
+    assert "UPDATE cuentas_web" in sql
+    assert "upper(nombres)" in sql
+    assert "upper(apellidos)" in sql
+
+
+def test_nombres_visibles_se_muestran_en_mayusculas() -> None:
+    def bloque(texto: str, inicio: str, fin: str) -> str:
+        return texto.split(inicio, 1)[1].split(fin, 1)[0]
+
+    usuario = (ESTATICO / "usuario.js").read_text(encoding="utf-8")
+    visible = bloque(
+        usuario,
+        "function nombreVisibleDesde(nombres, apellidos) {",
+        "function nombreVisible(u)",
+    )
+    assert ".toUpperCase()" in visible
+
+    publico = bloque(
+        usuario, "function nombre() {", "// Se conserva para la barra de la landing"
+    )
+    assert ".toUpperCase()" in publico
+
+    cuenta = (ESTATICO / "cuenta.js").read_text(encoding="utf-8")
+    pintado = bloque(cuenta, "function pintarDatos() {", "var cedula =")
+    assert 'campo === "nombres"' in pintado
+    assert 'campo === "apellidos"' in pintado
+    assert "limpiarNombre" in pintado
+
 
 def test_menu_usuario_vs_menu_consulta() -> None:
     html = (ESTATICO / "app.html").read_text(encoding="utf-8")

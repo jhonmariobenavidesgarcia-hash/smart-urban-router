@@ -160,9 +160,10 @@
     return n && a ? n + "." + a : (n || a);
   }
 
-  /** Nombre visible: "Ana González", derivado de los mismos dos datos. */
+  /** Nombre visible: "ANA GONZÁLEZ", en MAYÚSCULAS en cada presentación. */
   function nombreVisibleDesde(nombres, apellidos) {
-    return [primerToken(nombres), primerToken(apellidos)].filter(Boolean).join(" ");
+    return [primerToken(nombres), primerToken(apellidos)]
+      .filter(Boolean).join(" ").toUpperCase();
   }
 
   function nombreVisible(u) {
@@ -242,14 +243,16 @@
 
   function nombre() {
     var u = activo();
-    if (!u) return esInvitado() ? "Invitado" : "";
-    return [u.nombres, u.apellidos].filter(Boolean).join(" ") || nombreVisible(u);
+    if (!u) return esInvitado() ? "INVITADO" : "";
+    return ([u.nombres, u.apellidos].filter(Boolean).join(" ") || nombreVisible(u))
+      .toUpperCase();
   }
 
   function nombreCorto() {
     var u = activo();
-    if (!u) return esInvitado() ? "Invitado" : "";
-    return primerToken(u.nombres) || nombreVisible(u).split(" ")[0] || "Hola";
+    if (!u) return esInvitado() ? "INVITADO" : "";
+    return (primerToken(u.nombres) || nombreVisible(u).split(" ")[0] || "HOLA")
+      .toUpperCase();
   }
 
   // Se conserva para la barra de la landing: ahora es "ana.gonzalez", sin @.
@@ -661,6 +664,35 @@
     }
   }
   migrarCuentasAntiguas();
+
+  /** Los datos guardados antes del cambio también pasan a MAYÚSCULAS. */
+  function migrarNombresMayusculas() {
+    var lista = usuarios();
+    var cambio = false;
+    for (var i = 0; i < lista.length; i++) {
+      var u = lista[i];
+      var n = String(u.nombres || "").toUpperCase();
+      var a = String(u.apellidos || "").toUpperCase();
+      if (u.nombres !== n || u.apellidos !== a) {
+        u.nombres = n;
+        u.apellidos = a;
+        cambio = true;
+      }
+    }
+    if (cambio) guardarUsuarios(lista);
+
+    var cuenta = leerJSON(CLAVE_CUENTA, {}) || {};
+    if (cuenta.nombres || cuenta.apellidos) {
+      var cn = String(cuenta.nombres || "").toUpperCase();
+      var ca = String(cuenta.apellidos || "").toUpperCase();
+      if (cuenta.nombres !== cn || cuenta.apellidos !== ca) {
+        cuenta.nombres = cn;
+        cuenta.apellidos = ca;
+        guardarJSON(CLAVE_CUENTA, cuenta);
+      }
+    }
+  }
+  migrarNombresMayusculas();
 
   function sesionDemo() {
     migrarCuentasAntiguas();

@@ -286,7 +286,8 @@
       partes.push('<span class="cuenta-pill activo">👤 ' + escapar(visible) + "</span>");
     } else if (c.nombres || c.apellidos) {
       partes.push('<span class="cuenta-pill">👤 ' +
-        escapar([c.nombres, c.apellidos].filter(Boolean).join(" ")) + "</span>");
+        escapar(limpiarNombre([c.nombres, c.apellidos].filter(Boolean).join(" "))) +
+        "</span>");
     }
     if (c.cedula) partes.push('<span class="cuenta-pill">🪪 ' + escapar(c.cedula) + "</span>");
     if (c.telefono) partes.push('<span class="cuenta-pill">📞 ' + escapar((c.tipoTelefono === "extranjero" ? "" : "+58 ") + formatearTelefono(c.telefono, c.tipoTelefono || "ve")) + "</span>");
@@ -301,7 +302,12 @@
     var c = leerCuenta();
     ["nombres", "apellidos", "cedula", "telefono", "correo"].forEach(function (campo) {
       var input = $("cuenta-" + campo);
-      if (input) input.value = c[campo] || "";
+      if (!input) return;
+      // Los nombres se muestran siempre en MAYÚSCULAS, incluso en datos
+      // guardados antes de este cambio.
+      input.value = (campo === "nombres" || campo === "apellidos")
+        ? limpiarNombre(c[campo] || "")
+        : (c[campo] || "");
     });
     var cedula = $("cuenta-cedula");
     var cedulaPref = $("cuenta-cedula-prefijo");
