@@ -20,7 +20,9 @@ from api.seguridad_cuentas import hash_clave
 from api.validacion_cuentas import (
     DOMINIOS_CORREO_PERMITIDOS,
     MENSAJE_CORREO_INVALIDO,
+    limpiar_nombre,
     validar_correo,
+    validar_nombre_persona,
 )
 from database.connection import get_db
 
@@ -101,6 +103,8 @@ async def test_registro_guarda_hash_y_devuelve_sesion(monkeypatch) -> None:
     assert len(cuerpo["token"]) >= 10
     assert cuerpo["pase"]["plan"] == "mensual"
     kwargs = crear.await_args.kwargs
+    assert kwargs["nombres"] == "ANA MARÍA"
+    assert kwargs["apellidos"] == "GONZÁLEZ PÉREZ"
     assert kwargs["correo"] == "ana.perez@gmail.com"
     assert kwargs["contrasena_hash"].startswith("pbkdf2_sha256$")
     assert "girasol123" not in kwargs["contrasena_hash"]
@@ -164,6 +168,12 @@ def test_validar_correo_rechaza_otros_dominios(correo: str) -> None:
     with pytest.raises(ValueError) as info:
         validar_correo(correo)
     assert str(info.value) == MENSAJE_CORREO_INVALIDO
+
+
+def test_nombres_y_apellidos_se_normalizan_en_mayusculas() -> None:
+    assert limpiar_nombre(" ana  maría ") == "ANA MARÍA"
+    assert validar_nombre_persona("jhon marioo", "nombres") == "JHON MARIOO"
+    assert validar_nombre_persona("benavides garcía", "apellidos") == "BENAVIDES GARCÍA"
 
 
 @pytest.mark.asyncio

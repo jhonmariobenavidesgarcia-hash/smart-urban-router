@@ -57,11 +57,13 @@ def primer_token(texto: Any) -> str:
 
 
 def limpiar_nombre(valor: Any) -> str:
+    """Limpia y deja TODOS los nombres y apellidos en mayúsculas."""
     bruto = re.sub(rf"[^{_LETRAS} ]+", "", str(valor if valor is not None else ""))
-    return re.sub(r"\s{2,}", " ", bruto).strip()[:50]
+    return re.sub(r"\s{2,}", " ", bruto).strip().upper()[:50]
 
 
 def validar_nombre_persona(valor: Any, etiqueta: str) -> str:
+    """Valida y devuelve el nombre ya normalizado en mayúsculas."""
     limpio = re.sub(r"\s+", " ", str(valor if valor is not None else "").strip())
     if len(limpio) < 2:
         raise ValueError(f"Escribe {etiqueta} (mínimo 2 letras).")
@@ -69,7 +71,7 @@ def validar_nombre_persona(valor: Any, etiqueta: str) -> str:
         raise ValueError(f"{etiqueta.capitalize()}: máximo 50 caracteres.")
     if not _RE_NOMBRE.fullmatch(limpio):
         raise ValueError(f"{etiqueta.capitalize()}: solo letras y espacios simples.")
-    return limpio
+    return limpio.upper()
 
 
 def normalizar_cedula(valor: Any, prefijo: Any = None) -> str:

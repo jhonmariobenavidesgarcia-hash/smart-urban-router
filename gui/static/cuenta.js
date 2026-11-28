@@ -66,7 +66,8 @@
 
   function limpiarNombre(valor) {
     var v = String(valor == null ? "" : valor).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüÑ ]+/g, "").replace(/\s{2,}/g, " ");
-    return v.slice(0, 50);
+    // Los cambios de perfil también se guardan en MAYÚSCULAS.
+    return v.toUpperCase().slice(0, 50);
   }
 
   function validarNombrePersona(valor, etiqueta) {

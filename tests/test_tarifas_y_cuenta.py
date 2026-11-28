@@ -72,6 +72,23 @@ def test_cuenta_valida_palabra_y_guarda_datos_personales() -> None:
     assert "aplicarMenu" in js  # el menú refleja el pase sin recargar
 
 
+def test_registro_y_perfil_guardan_nombres_en_mayusculas() -> None:
+    def bloque(ruta: str, inicio: str, fin: str) -> str:
+        texto = (ESTATICO / ruta).read_text(encoding="utf-8")
+        return texto.split(inicio, 1)[1].split(fin, 1)[0]
+
+    for archivo in ("usuario.js", "cuenta.js"):
+        cuerpo = bloque(
+            archivo, "function limpiarNombre(valor) {", "return v.slice(0, 50);"
+        )
+        assert ".toUpperCase()" in cuerpo, archivo
+
+    entrada = bloque(
+        "login.js", "function soloLetrasEspacios(valor) {", "slice(0, 50);"
+    )
+    assert ".toUpperCase()" in entrada
+
+
 def test_menu_usuario_vs_menu_consulta() -> None:
     html = (ESTATICO / "app.html").read_text(encoding="utf-8")
     assert 'id="menu-identidad"' in html       # cabecera del usuario
